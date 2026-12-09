@@ -144,7 +144,6 @@ export function HomeView(props: {
         <HomeUtilityNav
           class="flex"
           onOpenSettings={props.projects.utility.settings}
-          onOpenHelp={props.projects.utility.help}
           automations={
             settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
               ? undefined
