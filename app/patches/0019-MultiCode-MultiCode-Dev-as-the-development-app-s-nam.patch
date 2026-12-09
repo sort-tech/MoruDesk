@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Wed, 9 Dec 2026 23:34:13 +0900
+Subject: [PATCH 19/20] MultiCode: MultiCode Dev as the development app's name
+ in the Dock and menu bar
+
+---
+ packages/desktop/script/dev-electron.ts | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/packages/desktop/script/dev-electron.ts b/packages/desktop/script/dev-electron.ts
+index 9e493c8f..a9d3b9df 100644
+--- a/packages/desktop/script/dev-electron.ts
++++ b/packages/desktop/script/dev-electron.ts
+@@ -16,7 +16,7 @@ export async function prepareDevElectron() {
+     .slice(0, 16)
+ 
+   const root = join(import.meta.dirname, "../node_modules/.cache/opencode-dev", hash)
+-  const bundle = join(root, "OpenCode Dev.app")
++  const bundle = join(root, "MultiCode Dev.app")
+   // Electron uses the executable's name to distinguish development from packaged apps.
+   const executable = join(bundle, "Contents/MacOS/Electron")
+ 
+@@ -28,7 +28,7 @@ export async function prepareDevElectron() {
+   const plist = join(bundle, "Contents/Info.plist")
+ 
+   for (const key of ["CFBundleName", "CFBundleDisplayName"]) {
+-    await $`plutil -replace ${key} -string ${"OpenCode Dev"} ${plist}`
++    await $`plutil -replace ${key} -string ${"MultiCode Dev"} ${plist}`
+   }
+ 
+   await $`plutil -replace CFBundleIdentifier -string ai.opencode.desktop.dev ${plist}`

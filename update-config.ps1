@@ -31,7 +31,15 @@ try {
 }
 
 $current = if (Test-Path $VersionFile) { (Get-Content $VersionFile -Raw).Trim() } else { '' }
-if ($current -eq $version -and -not $Force) { Write-Host "이미 최신입니다 ($version)"; return }
+# 휴대용 파이썬도 새 버전이 있으면 갱신 (설치돼 있을 때만)
+function Update-Python {
+  $py = Join-Path $ConfigDir 'install-python.ps1'
+  if (Test-Path $py) {
+    try { & $py -Repo $Repo -UpdateOnly } catch { Write-Host "파이썬 업데이트 실패: $($_.Exception.Message)" }
+  }
+}
+
+if ($current -eq $version -and -not $Force) { Write-Host "이미 최신입니다 ($version)"; Update-Python; return }
 
 $tmp = Join-Path $env:TEMP ("multicode-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $tmp | Out-Null
@@ -46,11 +54,14 @@ try {
   New-Item -ItemType Directory -Force $ConfigDir | Out-Null
   foreach ($item in Get-ChildItem $cfg) { Copy-Item $item.FullName $ConfigDir -Recurse -Force }
   # 업데이트 스크립트 자신도 최신으로
-  $self = Join-Path $src.FullName 'update-config.ps1'
-  if (Test-Path $self) { Copy-Item $self (Join-Path $ConfigDir 'update-config.ps1') -Force }
+  foreach ($name in @('update-config.ps1', 'install-python.ps1')) {
+    $f = Join-Path $src.FullName $name
+    if (Test-Path $f) { Copy-Item $f (Join-Path $ConfigDir $name) -Force }
+  }
 
   Set-Content $VersionFile $version -Encoding ASCII
   Write-Host "업데이트 완료: $current -> $version"
 } finally {
   Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
+Update-Python

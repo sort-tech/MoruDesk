@@ -1,13 +1,14 @@
 ---
 name: office-xlsx
-description: 엑셀(.xlsx) 또는 CSV 파일을 읽어 정리·집계·분석하거나, 새 엑셀 표를 만들 때 사용. openpyxl / pandas 로 작업한다.
+description: 엑셀(.xlsx) 파일을 읽어 정리·집계하거나, 서식 있는 새 엑셀 표를 만들 때 사용. openpyxl / pandas 로 작업한다. 큰 CSV·데이터 분석은 data-analysis 스킬.
 ---
 
 # 엑셀 읽기 / 집계 / 만들기
 
 - 계산은 머릿속으로 하지 말고 반드시 파이썬으로 실제 실행해서 숫자를 얻는다.
-- 스크립트는 `generated/` 에 저장하고 `python 경로` 로 실행한다.
-- `No module named ...` 이면 사용자에게 확인받고 `python -m pip install --user openpyxl pandas` 실행.
+- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다.
+- 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 사용자에게 MultiCode 설치(install.cmd)를 다시 실행하라고 안내한다.
+- CSV 이거나 파일이 크면(수만 행 이상, 10MB 이상) data-analysis 스킬의 방법을 따른다.
 
 ## 읽고 요약
 ```python

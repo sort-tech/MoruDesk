@@ -1,0 +1,84 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 17:29:33 +0900
+Subject: [PATCH 08/20] MultiCode: show /command and the request instead of a
+ command's instructions
+
+---
+ .../src/session/timeline/message-timeline.tsx |  5 ++++-
+ .../timeline/multicode-command.test.ts        | 20 +++++++++++++++++++
+ .../src/session/timeline/multicode-command.ts | 15 ++++++++++++++
+ 3 files changed, 39 insertions(+), 1 deletion(-)
+ create mode 100644 packages/app/src/session/timeline/multicode-command.test.ts
+ create mode 100644 packages/app/src/session/timeline/multicode-command.ts
+
+diff --git a/packages/app/src/session/timeline/message-timeline.tsx b/packages/app/src/session/timeline/message-timeline.tsx
+index a88d36c2..55539712 100644
+--- a/packages/app/src/session/timeline/message-timeline.tsx
++++ b/packages/app/src/session/timeline/message-timeline.tsx
+@@ -29,6 +29,7 @@ import { createSelectedEffect } from "./selected-effect"
+ import { containsDirectory } from "@opencode/util/path"
+ import { isWorkspaceDirectory } from "@/workspaces/paths"
+ import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
++import { parseMultiCodeCommand } from "./multicode-command"
+ import { parseVoiceDelegation } from "./voice-delegation"
+ import { useCommand } from "@/shell/commands/command"
+ import { usePluginScoped } from "@/runtime/plugin/commands"
+@@ -355,7 +356,9 @@ function MessageTimelineView(
+       const voice = parseVoiceDelegation(value?.displayText ?? message.text)
+ 
+       return {
+-        displayText: voice ? (voice.framing ?? voice.instruction) : value?.displayText,
++        displayText: voice
++          ? (voice.framing ?? voice.instruction)
++          : (value?.displayText ?? parseMultiCodeCommand(message.text)),
+         comments: value?.comments ?? (parsed ? [parsed] : []),
+         references: value?.attachments,
+         voice: !!voice,
+diff --git a/packages/app/src/session/timeline/multicode-command.test.ts b/packages/app/src/session/timeline/multicode-command.test.ts
+new file mode 100644
+index 00000000..99254449
+--- /dev/null
++++ b/packages/app/src/session/timeline/multicode-command.test.ts
+@@ -0,0 +1,20 @@
++import { describe, expect, test } from "bun:test"
++import { parseMultiCodeCommand } from "./multicode-command"
++
++describe("parseMultiCodeCommand", () => {
++  test("shows the command and the request only", () => {
++    const text = '<multicode-instructions command="image">\n지시문\n- 규칙\n</multicode-instructions>\n\n요청: 나르는 치킨'
++    expect(parseMultiCodeCommand(text)).toBe("/image 나르는 치킨")
++  })
++
++  test("keeps an unlabeled request and a command without one", () => {
++    expect(parseMultiCodeCommand('<multicode-instructions command="excel">x</multicode-instructions>\n\n표 정리')).toBe(
++      "/excel 표 정리",
++    )
++    expect(parseMultiCodeCommand('<multicode-instructions command="review">x</multicode-instructions>')).toBe("/review")
++  })
++
++  test("leaves other messages alone", () => {
++    expect(parseMultiCodeCommand("안녕하세요")).toBeUndefined()
++  })
++})
+diff --git a/packages/app/src/session/timeline/multicode-command.ts b/packages/app/src/session/timeline/multicode-command.ts
+new file mode 100644
+index 00000000..c057cf3d
+--- /dev/null
++++ b/packages/app/src/session/timeline/multicode-command.ts
+@@ -0,0 +1,15 @@
++// MultiCode: MultiCode's command templates wrap their model-facing instructions in <multicode-instructions>. The
++// transcript shows only what the user typed, as `/command request`, and the model still reads the whole text.
++const BLOCK = /<multicode-instructions(?:\s+command="([^"]*)")?\s*>[\s\S]*?<\/multicode-instructions>/
++const LABEL = /^(요청|내용|대상|Request|Content|Target)\s*:\s*/
++
++/** The text to show for a MultiCode command message, or undefined for any other message. */
++export function parseMultiCodeCommand(text: string) {
++  const match = BLOCK.exec(text)
++
++  if (!match) return undefined
++  const request = text.replace(BLOCK, "").trim().replace(LABEL, "").trim()
++  const command = match[1] ? `/${match[1]}` : ""
++
++  return [command, request].filter(Boolean).join(" ") || undefined
++}

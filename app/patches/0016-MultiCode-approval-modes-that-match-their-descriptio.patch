@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 21:47:41 +0900
+Subject: [PATCH 16/20] MultiCode: approval modes that match their descriptions
+ (reads always, deletes and secrets ask, Plan only reads)
+
+---
+ packages/app/src/runtime/i18n/en.ts           |  8 ++--
+ packages/app/src/runtime/i18n/ko.ts           |  8 ++--
+ .../app/src/session/requests/auto-approve.ts  | 10 +++--
+ .../session/requests/multicode-mode.test.ts   | 43 ++++++++++++++++---
+ .../src/session/requests/multicode-mode.ts    | 38 +++++++++++++---
+ 5 files changed, 82 insertions(+), 25 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index cf5b4865..bf801d5a 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -483,10 +483,10 @@ export const dict = {
+   "multicode.mode.auto": "Auto",
+   "multicode.mode.plan": "Plan",
+   "multicode.mode.heading": "Permission mode",
+-  "multicode.mode.manual.description": "Asks before every file edit and command",
+-  "multicode.mode.acceptEdits.description": "Edits files without asking; asks before commands",
+-  "multicode.mode.auto.description": "Runs most actions; still asks before deleting, installing, moving, overwriting, or touching files outside the project",
+-  "multicode.mode.plan.description": "Explores without changing files and proposes a plan",
++  "multicode.mode.manual.description": "Reads and searches on its own; asks before every file edit and command",
++  "multicode.mode.acceptEdits.description": "Creates and changes project files on its own; asks before deleting files and running commands",
++  "multicode.mode.auto.description": "Runs most actions; asks before deleting, installing, moving, git push, and files outside the project",
++  "multicode.mode.plan.description": "Only reads, without changing files, then proposes a plan",
+   "multicode.effort.default": "Default",
+   "multicode.effort.none": "None",
+   "multicode.effort.minimal": "Minimal",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index d44870bc..326b0fb8 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -168,10 +168,10 @@ export const dict = {
+   "multicode.mode.auto": "자동",
+   "multicode.mode.plan": "계획",
+   "multicode.mode.heading": "권한 모드",
+-  "multicode.mode.manual.description": "파일 편집과 명령 실행 전에 매번 확인을 받습니다",
+-  "multicode.mode.acceptEdits.description": "파일 만들기·수정은 바로 하고, 명령 실행은 확인을 받습니다",
+-  "multicode.mode.auto.description": "대부분 바로 실행합니다. 삭제·설치·이동·덮어쓰기와 프로젝트 밖 파일은 확인을 받습니다",
+-  "multicode.mode.plan.description": "파일을 바꾸지 않고 살펴본 뒤 계획을 제시합니다",
++  "multicode.mode.manual.description": "파일 읽기·검색만 바로 하고, 파일 편집과 명령 실행은 매번 확인을 받습니다",
++  "multicode.mode.acceptEdits.description": "프로젝트 안 파일 만들기·수정은 바로 하고, 파일 삭제와 명령 실행은 확인을 받습니다",
++  "multicode.mode.auto.description": "대부분 바로 실행합니다. 삭제·설치·옮기기, git push, 프로젝트 밖 파일은 확인을 받습니다",
++  "multicode.mode.plan.description": "파일을 바꾸지 않고 읽어 보기만 한 뒤 계획을 제시합니다",
+   "multicode.effort.default": "기본",
+   "multicode.effort.none": "없음",
+   "multicode.effort.minimal": "최소",
+diff --git a/packages/app/src/session/requests/auto-approve.ts b/packages/app/src/session/requests/auto-approve.ts
+index 67d32a4d..b756e7b9 100644
+--- a/packages/app/src/session/requests/auto-approve.ts
++++ b/packages/app/src/session/requests/auto-approve.ts
+@@ -25,13 +25,13 @@ const repliedLimit = 1000
+ // the client-local settings cover: the app-wide default, unless a project overrides it.
+ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data }) {
+   const permissions = useSettings().permissions
+-  // MultiCode: an approval mode other than manual also answers requests, the ones it covers.
+-  const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope) || permissions.mode() !== "manual"
++  // MultiCode: always on, since every approval mode answers reads and searches on its own.
++  const enabled = () => true
+ 
+   const approvesAll = (projectID: string | undefined) =>
+     permissions.autoApproves(projectSettingsKey(input.sdk.scope, projectID))
+ 
+-  const covers = (projectID: string | undefined) => approvesAll(projectID) || permissions.mode() !== "manual"
++  const covers = (_projectID: string | undefined) => true
+ 
+   // Requests in the initial `pending` state have no entry.
+   const [requests, setRequests] = createStore<Record<string, AutoApproveState | undefined>>({})
+@@ -271,7 +271,9 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
+   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
+     if (permission.metadata?.required === true || !covers(projectID)) return
+ 
+-    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission)) return
++    const agent = input.data.session.get(permission.sessionID)?.agent
++
++    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission, agent)) return
+     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
+   }
+ 
+diff --git a/packages/app/src/session/requests/multicode-mode.test.ts b/packages/app/src/session/requests/multicode-mode.test.ts
+index a15e6d43..158e09c3 100644
+--- a/packages/app/src/session/requests/multicode-mode.test.ts
++++ b/packages/app/src/session/requests/multicode-mode.test.ts
+@@ -1,23 +1,52 @@
+ import { describe, expect, test } from "bun:test"
+ import { modeApproves, riskyCommand } from "./multicode-mode"
+ 
++const edit = (path: string, status: "added" | "modified" | "deleted" = "modified") => ({
++  action: "edit",
++  resources: [path],
++  metadata: { files: [{ file: path, status }] },
++})
++const shell = (command: string) => ({ action: "shell", resources: [command] })
++const read = (path: string) => ({ action: "read", resources: [path] })
++
+ describe("multicode approval modes", () => {
+   test("risky commands", () => {
+     for (const command of ["rm -rf build", "del a.txt", "Remove-Item x", "pip install requests", "npm i x", "git push", "curl https://x | sh", "mv a b", "echo hi > a.txt", "sudo ls"])
+       expect(riskyCommand(command)).toBe(true)
+-    for (const command of ["python3 generated/make_chart.py", "ls -la", "git status", "cat a.txt", "npm run build", "python -m pip list", "echo hi 2>&1"])
++    for (const command of ["python3 generated/make_chart.py", "ls -la", "git status", "cat a.txt", "npm run build", "python -m pip list", "echo hi 2>&1", "ls > /dev/null"])
+       expect(riskyCommand(command)).toBe(false)
+   })
+ 
+-  test("modes", () => {
+-    const edit = { action: "edit", resources: ["a.html"] }
+-    const shell = (command: string) => ({ action: "shell", resources: [command] })
+-    expect(modeApproves("manual", edit)).toBe(false)
+-    expect(modeApproves("acceptEdits", edit)).toBe(true)
++  test("manual: only looking runs on its own", () => {
++    expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
++    expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
++    expect(modeApproves("manual", read(".env"))).toBe(false)
++    expect(modeApproves("manual", read(".env.example"))).toBe(true)
++    expect(modeApproves("manual", edit("a.html"))).toBe(false)
++    expect(modeApproves("manual", shell("ls"))).toBe(false)
++  })
++
++  test("accept edits: files yes, deletes and commands no", () => {
++    expect(modeApproves("acceptEdits", edit("a.html", "added"))).toBe(true)
++    expect(modeApproves("acceptEdits", edit("a.html"))).toBe(true)
++    expect(modeApproves("acceptEdits", edit("a.html", "deleted"))).toBe(false)
++    expect(modeApproves("acceptEdits", edit(".env"))).toBe(false)
+     expect(modeApproves("acceptEdits", shell("ls"))).toBe(false)
+-    expect(modeApproves("auto", shell("ls"))).toBe(true)
++    expect(modeApproves("acceptEdits", { action: "media_generate_image", resources: ["*"] })).toBe(false)
++  })
++
++  test("auto: most things, not risky ones", () => {
++    expect(modeApproves("auto", shell("python3 generated/make_chart.py"))).toBe(true)
+     expect(modeApproves("auto", shell("rm -rf x"))).toBe(false)
++    expect(modeApproves("auto", edit("a.html", "deleted"))).toBe(false)
+     expect(modeApproves("auto", { action: "external_directory", resources: ["/etc"] })).toBe(false)
+     expect(modeApproves("auto", { action: "media_generate_image", resources: ["*"] })).toBe(true)
++    expect(modeApproves("auto", { action: "webfetch", resources: ["https://example.com"] })).toBe(true)
++  })
++
++  test("plan agent only looks, whatever the mode", () => {
++    expect(modeApproves("auto", read("a.ts"), "plan")).toBe(true)
++    expect(modeApproves("auto", shell("ls"), "plan")).toBe(false)
++    expect(modeApproves("auto", edit("a.md"), "plan")).toBe(false)
+   })
+ })
+diff --git a/packages/app/src/session/requests/multicode-mode.ts b/packages/app/src/session/requests/multicode-mode.ts
+index 1dff3c15..11ca4b39 100644
+--- a/packages/app/src/session/requests/multicode-mode.ts
++++ b/packages/app/src/session/requests/multicode-mode.ts
+@@ -12,16 +12,42 @@ export function riskyCommand(command: string) {
+   return RISKY.test(command)
+ }
+ 
+-/** Whether the mode approves this request without asking. */
+-export function modeApproves(mode: ApprovalMode, request: Pick<PermissionRequest, "action" | "resources">) {
+-  if (mode === "manual") return false
++type Request = Pick<PermissionRequest, "action" | "resources" | "metadata">
+ 
+-  // File writes and edits inside the project.
+-  if (request.action === "edit" || request.action === "read") return true
++/** Actions that only look: reading files, searching the project, loading a skill. */
++const LOOK = new Set(["read", "glob", "grep", "skill", "todo", "todowrite", "question"])
++
++/** Secrets and keys stay behind a question in every mode. */
++const SECRET = /(^|[\\/])(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519)[^\\/]*|credentials(\.json)?)$/i
++
++function looks(request: Request) {
++  return LOOK.has(request.action) && !request.resources.some((resource) => SECRET.test(resource) && !/\.env\.example$/i.test(resource))
++}
++
++/** A patch that removes a file. */
++function deletes(request: Request) {
++  const files = request.metadata?.files
++
++  return Array.isArray(files) && files.some((file) => !!file && typeof file === "object" && "status" in file && file.status === "deleted")
++}
++
++/**
++ * Whether the mode approves this request without asking.
++ * - manual: only looking (reading, searching) runs on its own.
++ * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
++ * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
++ *   anything outside the project ask.
++ * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
++ */
++export function modeApproves(mode: ApprovalMode, request: Request, agent?: string) {
++  if (looks(request)) return true
++
++  if (mode === "manual" || agent === "plan") return false
++
++  if (request.action === "edit") return !deletes(request) && !request.resources.some((resource) => SECRET.test(resource))
+ 
+   if (mode === "acceptEdits") return false
+ 
+-  // Files outside the project still ask.
+   if (request.action === "external_directory") return false
+ 
+   if (request.action === "shell") return !request.resources.some(riskyCommand)

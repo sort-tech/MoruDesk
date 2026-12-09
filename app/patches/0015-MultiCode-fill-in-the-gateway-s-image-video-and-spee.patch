@@ -1,0 +1,298 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 21:43:42 +0900
+Subject: [PATCH 15/20] MultiCode: fill in the gateway's image, video and
+ speech models for the media tools
+
+When the LiteLLM gateway's address or key changes, the media MCP server's
+LITELLM_IMAGE_MODEL / LITELLM_VIDEO_MODEL / LITELLM_TTS_MODEL are set to models the
+gateway serves (by /v1/model/info mode, else by name). A served name stays, a kind the
+gateway lacks is left alone, and the voice is never touched. Runs on the server, since
+the packaged renderer cannot reach an http gateway.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/core/src/plugin/internal.ts          |   4 +-
+ packages/core/src/plugin/provider/litellm.ts  | 117 +++++++++++++++++-
+ .../core/test/plugin/provider-litellm.test.ts | 107 +++++++++++++++-
+ 3 files changed, 225 insertions(+), 3 deletions(-)
+
+diff --git a/packages/core/src/plugin/internal.ts b/packages/core/src/plugin/internal.ts
+index 8f23c751..50181d0c 100644
+--- a/packages/core/src/plugin/internal.ts
++++ b/packages/core/src/plugin/internal.ts
+@@ -117,7 +117,7 @@ import { GoalPlugin } from "./goal.js"
+ import { ModelsDevPlugin } from "./models-dev.js"
+ import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
+ import { ProviderPlugins } from "./provider.js"
+-import { LiteLLMPlugin } from "./provider/litellm.js"
++import { LiteLLMMediaPlugin, LiteLLMPlugin } from "./provider/litellm.js"
+ import { DynamicProviderPlugin } from "./provider/dynamic.js"
+ import { OpencodePlugin } from "./provider/opencode.js"
+ import { WebSearchPlugins } from "./websearch/index.js"
+@@ -277,6 +277,8 @@ const post = [
+   ConfigProviderPlugin.Plugin,
+   // MultiCode: after the config provider, so the gateway's own model list replaces the static `models` in opencode.json.
+   LiteLLMPlugin,
++  // MultiCode: fills in the media tools' model names from the same gateway.
++  LiteLLMMediaPlugin,
+   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
+   DynamicProviderPlugin,
+   ConfigObservers.websearch,
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+index b2cd33ac..8ab13226 100644
+--- a/packages/core/src/plugin/provider/litellm.ts
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -1,7 +1,14 @@
+ // MultiCode: list the LiteLLM gateway's chat models from the gateway itself, so changing the address or key in
+ // Settings > Providers shows that gateway's models without editing opencode.json. Static `models` in the config
+ // stay as the fallback while the gateway can't be reached.
+-import { Effect, Schema } from "effect"
++import { define } from "@opencode/plugin/effect/plugin"
++import type { Document, Entry } from "@opencode/schema/config"
++import { Effect, Schema, Stream } from "effect"
++import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
++import { Config } from "../../config.js"
++import type { PluginInternal } from "../internal.js"
++import { foldSettings } from "./configured.js"
++import { activeCredential } from "./credential-settings.js"
+ import { createLocalProviderPlugin } from "./local.js"
+ 
+ const Info = Schema.Struct({
+@@ -73,3 +80,111 @@ export const make = createLocalProviderPlugin({
+ })
+ 
+ export const LiteLLMPlugin = make()
++
++// ---------------------------------------------------------------------------------------------------------------
++// MultiCode: the image, video and speech tools (the `media` MCP server) call gateway models by name. When the
++// gateway changes, fill in names the new gateway actually serves, so the tools work without editing them by hand.
++
++export const MEDIA_SERVER = "media"
++
++export const MEDIA_FIELDS = {
++  LITELLM_IMAGE_MODEL: { mode: "image_generation", name: /image/i },
++  LITELLM_VIDEO_MODEL: { mode: "video_generation", name: /video/i },
++  LITELLM_TTS_MODEL: { mode: "audio_speech", name: /tts|speech/i },
++} as const
++
++export type MediaVariable = keyof typeof MEDIA_FIELDS
++
++/**
++ * The media model names to change: a name the gateway serves for its kind stays, any other moves to the gateway's
++ * first model of that kind, and a kind the gateway lacks is left alone. Empty when nothing needs to change.
++ */
++export function pickMedia(
++  data: Schema.Schema.Type<typeof InfoResponse>["data"],
++  current: Readonly<Partial<Record<MediaVariable, string>>>,
++): Partial<Record<MediaVariable, string>> {
++  const changes: Partial<Record<MediaVariable, string>> = {}
++
++  for (const [variable, kind] of Object.entries(MEDIA_FIELDS) as [
++    MediaVariable,
++    (typeof MEDIA_FIELDS)[MediaVariable],
++  ][]) {
++    const served = data
++      .filter((item) => {
++        const mode = item.model_info?.mode ?? undefined
++        return item.model_name.length > 0 && (mode ? mode === kind.mode : kind.name.test(item.model_name))
++      })
++      .map((item) => item.model_name)
++    const first = served[0]
++
++    if (first === undefined || served.includes(current[variable] ?? "")) continue
++    changes[variable] = first
++  }
++
++  return changes
++}
++
++function mediaEnvironment(entries: readonly Entry[]): Record<string, string> | undefined {
++  const server = entries
++    .filter((entry): entry is Document => entry.type === "document")
++    .map((entry) => entry.info.mcp?.servers?.[MEDIA_SERVER])
++    .findLast((item) => item !== undefined)
++
++  if (!server) return undefined
++  return (server.type === "local" ? server.environment : undefined) ?? {}
++}
++
++export function makeMedia() {
++  return define({
++    id: "multicode.provider.litellm.media",
++    effect: Effect.fn(function* (ctx) {
++      const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
++      const config = yield* Config.Service
++      const update = config.update
++
++      if (!update) return
++      // Only one check at a time; the update it makes reloads config and runs it again, which then changes nothing.
++      let last = ""
++
++      const sync = Effect.fn("LiteLLMMedia.sync")(function* () {
++        const entries = yield* config.entries()
++        const environment = mediaEnvironment(entries)
++        const baseURL = foldSettings(entries, "litellm", undefined)?.["baseURL"]
++
++        if (!environment || typeof baseURL !== "string" || !URL.canParse(baseURL)) return
++        const active = yield* activeCredential(ctx, "litellm")
++        const key = active.credential?.type === "key" ? active.credential.key : environment["LITELLM_MEDIA_KEY"]
++        const current = Object.fromEntries(Object.keys(MEDIA_FIELDS).map((name) => [name, environment[name]]))
++        const state = JSON.stringify([baseURL, key, current])
++
++        if (state === last) return
++        last = state
++        const url = `${baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/model/info`
++        const request = HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson)
++        const response = yield* http
++          .execute(key ? HttpClientRequest.bearerToken(request, key) : request)
++          .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(InfoResponse)), Effect.timeout("15 seconds"))
++        const changes = pickMedia(response.data, current)
++
++        if (Object.keys(changes).length === 0) return
++        yield* Effect.logInfo("filled in the gateway's media models", { baseURL, changes })
++        yield* update({ mcpEnvironment: { server: MEDIA_SERVER, environment: changes } })
++      })
++
++      const attempt = sync().pipe(
++        Effect.catchCause((cause) => {
++          last = ""
++          return Effect.logWarning("failed to check the gateway's media models", { cause })
++        }),
++      )
++
++      yield* Effect.forkScoped(attempt, { startImmediately: true })
++      yield* ctx.event.subscribe({ types: ["config.updated"] }).pipe(
++        Stream.runForEach(() => attempt),
++        Effect.forkScoped({ startImmediately: true }),
++      )
++    }),
++  } satisfies PluginInternal.InternalPlugin)
++}
++
++export const LiteLLMMediaPlugin = makeMedia()
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index 03586f71..23170776 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -5,7 +5,7 @@ import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
+ import { Model } from "@opencode/core/model"
+ import { Plugin } from "@opencode/core/plugin"
+ import { PluginHost } from "@opencode/core/plugin/host"
+-import { chatModels, make } from "@opencode/core/plugin/provider/litellm"
++import { chatModels, make, makeMedia, pickMedia } from "@opencode/core/plugin/provider/litellm"
+ import { Provider } from "@opencode/core/provider"
+ import { Document, Event, Info } from "@opencode/schema/config"
+ import { describe, expect, test } from "bun:test"
+@@ -159,6 +159,111 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
+   )
+ })
+ 
++describe("LiteLLM media models", () => {
++  test("keeps served names and replaces the rest by kind", () => {
++    const data = gateway("gb")
++    expect(
++      pickMedia(data, {
++        LITELLM_IMAGE_MODEL: "sy-image",
++        LITELLM_VIDEO_MODEL: "gb-video",
++        LITELLM_TTS_MODEL: undefined,
++      }),
++    ).toEqual({ LITELLM_IMAGE_MODEL: "gb-image", LITELLM_TTS_MODEL: "gb-tts" })
++    expect(
++      pickMedia(data, {
++        LITELLM_IMAGE_MODEL: "gb-image",
++        LITELLM_VIDEO_MODEL: "gb-video",
++        LITELLM_TTS_MODEL: "gb-tts",
++      }),
++    ).toEqual({})
++    // No mode: names decide. A kind the gateway lacks is left alone.
++    expect(
++      pickMedia([{ model_name: "chat" }, { model_name: "new-image" }], {
++        LITELLM_IMAGE_MODEL: "old",
++        LITELLM_TTS_MODEL: "x",
++      }),
++    ).toEqual({
++      LITELLM_IMAGE_MODEL: "new-image",
++    })
++  })
++
++  it.live(
++    "writes the gateway's media models into the media server's environment",
++    () =>
++      Effect.acquireUseRelease(
++        Effect.sync(() => {
++          const auth: (string | null)[] = []
++          return {
++            auth,
++            server: Bun.serve({
++              port: 0,
++              fetch: (request) => {
++                auth.push(request.headers.get("authorization"))
++                return new URL(request.url).pathname === "/v1/model/info"
++                  ? Response.json({ data: gateway("gb") })
++                  : new Response(null, { status: 404 })
++              },
++            }),
++          }
++        }),
++        ({ auth, server }) =>
++          Effect.gen(function* () {
++            const config = yield* Config.Test
++            const result = ConfigNormalize.normalize({
++              provider: {
++                litellm: { npm: "@ai-sdk/openai-compatible", options: { baseURL: `${server.url.origin}/v1` } },
++              },
++              mcp: {
++                media: {
++                  type: "local",
++                  command: ["python3", "media-mcp.py"],
++                  environment: {
++                    LITELLM_IMAGE_MODEL: "sy-image",
++                    LITELLM_VIDEO_MODEL: "sy-video",
++                    LITELLM_TTS_MODEL: "sy-tts",
++                    LITELLM_TTS_VOICE: "M2",
++                    LITELLM_MEDIA_KEY: "media-key",
++                  },
++                },
++              },
++            })
++            if (result.type !== "normalized") throw new Error("Expected normalized config")
++            yield* config.setEntries([new Document({ type: "document", info: decode(result.encoded) })])
++            const patches: unknown[] = []
++            const plugin = yield* Plugin.Service
++            const host = yield* PluginHost.make(plugin, "test")
++            yield* makeMedia()
++              .effect(host)
++              .pipe(
++                Effect.provideService(Config.Service, {
++                  ...config,
++                  update: (patch) => Effect.sync(() => void patches.push(patch)),
++                }),
++              )
++            yield* eventually(
++              Effect.sync(() => patches.length),
++              (count) => count > 0,
++            )
++            expect(patches).toEqual([
++              {
++                mcpEnvironment: {
++                  server: "media",
++                  environment: {
++                    LITELLM_IMAGE_MODEL: "gb-image",
++                    LITELLM_VIDEO_MODEL: "gb-video",
++                    LITELLM_TTS_MODEL: "gb-tts",
++                  },
++                },
++              },
++            ])
++            expect(auth).toContain("Bearer media-key")
++          }),
++        ({ server }) => Effect.promise(() => server.stop(true)),
++      ),
++    10_000,
++  )
++})
++
+ function configuration(settings: { baseURL?: string; apiKey?: string }) {
+   return new Document({ type: "document", info: decode({ providers: { litellm: { settings } } }) })
+ }

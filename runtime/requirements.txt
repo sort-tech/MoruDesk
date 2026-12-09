@@ -1,0 +1,11 @@
+# 휴대용 파이썬(runtime/build-python.sh)에 미리 넣는 라이브러리. 버전을 바꾸면 런타임 버전도 바뀌어 각 PC 가 새로 받습니다.
+pandas==3.1.2
+duckdb==2.0.1
+openpyxl==3.1.5
+xlsxwriter==3.3.5
+xlrd==2.0.2
+python-docx==1.2.0
+python-pptx==1.0.2
+pypdf==7.3.1
+matplotlib==3.11.2
+pip==26.3
