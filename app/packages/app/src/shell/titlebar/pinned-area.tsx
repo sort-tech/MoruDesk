@@ -1,4 +1,14 @@
-import { createEffect, createMemo, For, Match, Show, startTransition, Switch, type JSX } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  For,
+  Match,
+  Show,
+  startTransition,
+  Switch,
+  type JSX,
+  type ParentProps,
+} from "solid-js"
 import { createOverlayFocus } from "@opencode/ui/context/overlay-focus"
 import { createStore } from "solid-js/store"
 import { Key } from "@solid-primitives/keyed"
@@ -42,6 +52,7 @@ import {
   type PinsState,
 } from "@/shell/tabs/pins"
 import { AUTO_TAB_GROUP_COLORS, nextManualGroupColor, type TabGroupColor } from "./tab-groups"
+import { PinActionsContext } from "./pins-context"
 import { TabNavItem } from "./tab-nav"
 import { syncInactiveSession, type TabStripLeading } from "./tab-strip"
 import "./tab-groups.css"
@@ -50,7 +61,7 @@ import "./pinned-area.css"
 type Orientation = "horizontal" | "vertical"
 
 /** Pinned sessions and their groups, shared by every tab position and the List layout. */
-export const { use: usePins, provider: PinsProvider } = createSimpleContext({
+export const { use: usePins, provider: PinsStateProvider } = createSimpleContext({
   name: "Pins",
   gate: false,
   init: (props: { currentTab: () => Tab | undefined }) => {
@@ -96,7 +107,8 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
 
     // Pins outside the loaded sessions load one at a time; a pin whose session is gone is dropped.
     createEffect(() => {
-      if (!ready() || !(settings.appearance.navigationPrototype() || settings.general.newNavigation())) return
+      // MultiCode: pins show in the default side tabs too, so their sessions load there as well.
+      if (!ready()) return
       const missing = (ref: PinRef) => !!ctxOf(ref)?.data.session.missing(ref.sessionId)
 
       apply((current) => prunePins(current, missing))
@@ -249,6 +261,21 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
   },
 })
 
+/** Pins for every tab position, also handed to the side tab rows' … menu (see `PinActionsContext`). */
+export function PinsProvider(props: ParentProps<{ currentTab: () => Tab | undefined }>) {
+  return (
+    <PinsStateProvider currentTab={props.currentTab}>
+      <PinActionsBridge>{props.children}</PinActionsBridge>
+    </PinsStateProvider>
+  )
+}
+
+function PinActionsBridge(props: ParentProps) {
+  const pins = usePins()
+
+  return <PinActionsContext.Provider value={pins}>{props.children}</PinActionsContext.Provider>
+}
+
 /**
  * Feeds the tab strip so pinned sessions share the ⌘1–9 numbers with the tabs after them. Side tabs render the pinned
  * area inside the strip's scroll; top tabs keep it outside, fixed while the tabs scroll (see `PinnedArea`).
@@ -256,15 +283,8 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
 export function createPinnedLeading(orientation: Orientation): () => TabStripLeading | undefined {
   const pins = usePins()
 
-  const settings = useSettings()
-
-  // Built once here, so it only renders while the experiment is on.
-  const content =
-    orientation === "vertical" ? (
-      <Show when={settings.appearance.navigationPrototype()}>
-        <PinnedArea orientation="vertical" divider />
-      </Show>
-    ) : undefined
+  // MultiCode: side tabs show pinned sessions on top in every layout, not only with the navigation prototype.
+  const content = orientation === "vertical" ? <PinnedArea orientation="vertical" divider /> : undefined
 
   return () =>
     pins.visibleItems().length === 0

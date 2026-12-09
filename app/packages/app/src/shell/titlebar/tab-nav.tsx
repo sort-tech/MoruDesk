@@ -1,4 +1,14 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type JSX, type Ref } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  Show,
+  untrack,
+  useContext,
+  type JSX,
+  type Ref,
+} from "solid-js"
 import { createStore } from "solid-js/store"
 import { Predicate } from "effect"
 import { makeEventListener } from "@solid-primitives/event-listener"
@@ -20,6 +30,7 @@ import { SessionCopyMenu } from "@/session/session-copy-menu"
 import { SessionReadMenuItem } from "@/session/session-read-menu-item"
 import { sessionTabTitle } from "./tab-title"
 import { TabPreviewPopover } from "./tab-popover"
+import { PinActionsContext } from "./pins-context"
 import {
   INITIAL_TAB_RENAME_STATE,
   isTabRenaming,
@@ -116,6 +127,27 @@ export function TabNavItem(
     event.preventDefault()
     event.stopPropagation()
     actions?.onClose()
+  }
+
+  // MultiCode: the row's … menu pins the session (pinned sessions sit at the top), closes the tab or deletes the
+  // session. Pins live in the titlebar's context; rows outside it offer no pin item.
+  const pins = useContext(PinActionsContext)
+  const pinRef = () => (props.session ? { server: props.server, sessionId: props.session.id } : undefined)
+  const pinned = () => {
+    const ref = pinRef()
+
+    return !!pins && !!ref && pins.pinned(ref)
+  }
+  const togglePin = () => {
+    const ref = pinRef()
+
+    if (!pins || !ref) return
+    if (pins.pinned(ref)) pins.unpin(ref)
+    else pins.pin(ref)
+  }
+  const stopRow = (event: Event) => {
+    event.preventDefault()
+    event.stopPropagation()
   }
 
   const servers = useServers()
@@ -593,7 +625,7 @@ export function TabNavItem(
         )}
       </Show>
 
-      <div data-slot="tab-close" classList={{ "pointer-events-none": !actions }}>
+      <div data-slot="tab-close" classList={{ "pointer-events-none": !actions && !pinned() }}>
         <span data-slot="tab-status" aria-hidden="true">
           <ActivityRing data-mark="busy" />
           <span data-mark="attention" data-slot="tab-status-dot" />
@@ -601,15 +633,47 @@ export function TabNavItem(
           <span data-mark="failed" data-slot="tab-status-dot" />
           <MutedIcon data-mark="muted" />
         </span>
-        <Show when={actions}>
+        <Show when={(actions || (pins && pinned())) && props.orientation === "vertical"}>
+          <Menu modal={false} gutter={4} placement="bottom-start">
+            <Menu.Trigger
+              as={IconButton}
+              size="small"
+              variant="ghost-muted"
+              class="hover-reveal relative z-10 data-[expanded]:opacity-100"
+              onClick={(event: MouseEvent) => event.stopPropagation()}
+              icon={<Icon name="outline-dots" />}
+              aria-label={language.t("common.moreOptions")}
+            />
+            <Menu.Portal>
+              <Menu.Content class="min-w-[140px]" onClick={(event: MouseEvent) => event.stopPropagation()}>
+                <Show when={pins && pinRef()}>
+                  <Menu.Item onSelect={togglePin}>
+                    {language.t(pinned() ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
+                  </Menu.Item>
+                </Show>
+                <Menu.Item onSelect={() => (actions ? actions.onClose() : props.onMiddleClick?.())}>
+                  {language.t("common.closeTab")}
+                </Menu.Item>
+                <Show when={actions}>
+                  {(tab) => (
+                    <>
+                      <Menu.Separator />
+                      <Menu.Item disabled={!props.session} onSelect={tab().onDelete}>
+                        {language.t("common.delete")}…
+                      </Menu.Item>
+                    </>
+                  )}
+                </Show>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu>
+        </Show>
+        <Show when={actions && props.orientation !== "vertical"}>
           <IconButton
             size="small"
             variant="ghost-muted"
             class="hover-reveal relative z-10"
-            onPointerDown={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-            }}
+            onPointerDown={stopRow}
             onClick={closeTab}
             icon={<Icon name="close" />}
             aria-label={language.t("common.closeTab")}

@@ -917,14 +917,15 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
   },
 })
 
-export function createVerticalTabGroupSections() {
+// MultiCode: `hidden` leaves out tabs shown elsewhere, such as pinned sessions listed above the groups.
+export function createVerticalTabGroupSections(hidden?: (tab: Tab) => boolean) {
   const tabGroups = useTabGroups()
 
   return createMemo(() =>
     tabGroups.plans()?.map(
       (plan): TabStripSection => ({
         key: plan.key,
-        tabs: plan.tabs,
+        tabs: hidden ? plan.tabs.filter((tab) => !hidden(tab)) : plan.tabs,
         header: plan.ungrouped ? undefined : <TabGroupHeaderLookup groupKey={plan.key} />,
         groupMeta: {
           color: plan.color,

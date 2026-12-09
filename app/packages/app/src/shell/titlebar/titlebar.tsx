@@ -793,13 +793,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                       />
                     )
 
-                    const verticalSections = createVerticalTabGroupSections()
+                    const verticalSections = createVerticalTabGroupSections(pins.holds)
 
                     const defaultVerticalTabStrip = () => (
                       <Show when={tabGroupsEnabled()} fallback={verticalTabStrip()}>
                         <TitlebarTabStrip
                           orientation="vertical"
                           sections={verticalSections()}
+                          leading={pinnedSide()}
+                          hidden={pins.holds}
                           customVerticalDrag={tabGroups.dragBinding}
                           tabContextMenu={
                             tabGroups.effectiveMode() === "none"
