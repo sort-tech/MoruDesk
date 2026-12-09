@@ -60,7 +60,7 @@
 ```
 install.cmd -ApiKey sk-xxxx                 # 키를 묻지 않고 바로 사용
 install.cmd -GatewayUrl http://10.0.0.5:4000
-install.cmd -DefaultModel sy-gemma
+install.cmd -DefaultModel gemma              # 기본 모델: 이름에 이 글자가 들어간 모델 (기본값 gpt-oss)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip
 ```

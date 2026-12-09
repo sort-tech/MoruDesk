@@ -20,8 +20,8 @@ param(
   [string]$ApiKey       = '',
   [string]$ProviderId   = 'litellm',
   [string]$ProviderName = '',   # 비우면 화면에 모델명만 표시
-  [string]$DefaultModel = 'sy-gpt-oss',
-  [string]$SmallModel   = 'sy-gemma',
+  [string]$DefaultModel = 'gpt-oss',  # 이름이 정확히 같거나, 이 글자가 들어간 첫 채팅 모델 (sy-gpt-oss, gb-gpt-oss-120b 등)
+  [string]$SmallModel   = 'gemma',    # 위와 같은 방식. 없으면 목록의 첫 모델
   [switch]$SkipInstall,
   [switch]$SkipTest,
   [switch]$SkipPython,
@@ -150,7 +150,15 @@ if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([ps
 if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
 $cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
 
-$pick = { param($want) if ($chatModels -contains $want) { $want } else { $chatModels[0] } }
+# 기본/보조 모델: 이름이 정확히 같으면 그것, 아니면 이름에 그 글자가 들어간 첫 모델(대소문자 무시), 없으면 첫 모델.
+# 게이트웨이 모델 이름의 앞뒤(sy-, gb-, -120b 등)가 바뀌어도 gpt-oss 가 기본으로 잡힌다.
+$pick = {
+  param($want)
+  if ($chatModels -contains $want) { return $want }
+  $hit = @($chatModels | Where-Object { $_ -like "*$want*" } | Sort-Object)
+  if ($hit.Count -gt 0) { return $hit[0] }
+  return $chatModels[0]
+}
 # 이미지/영상 생성 MCP 서버 (config\mcp\media-mcp.ps1 → 전역 설정 폴더로 복사됨)
 $mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.ps1'
 if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
