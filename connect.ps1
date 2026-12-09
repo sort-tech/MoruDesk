@@ -1,0 +1,144 @@
+﻿<#
+.SYNOPSIS
+  Cloudflare Access 터널로 외부 LiteLLM 게이트웨이에 연결하고, 처음이면 설치까지 한 뒤 OpenCode 를 실행합니다.
+
+.DESCRIPTION
+  1) site.txt 에서 hostname, localport 를 읽음 (인자로 덮어쓰기 가능)
+  2) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
+  3) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
+  4) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
+  5) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
+  6) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (API 키 입력)
+  7) OpenCode 데스크톱 앱 실행
+
+.EXAMPLE
+  connect.cmd
+  connect.cmd -Hostname llm.example.com -LocalPort 4200
+  connect.cmd -NoLaunch
+#>
+[CmdletBinding()]
+param(
+  [string]$Hostname  = '',
+  [int]   $LocalPort = 0,
+  [switch]$NoInstall,
+  [switch]$NoLaunch
+)
+
+$ErrorActionPreference = 'Stop'
+function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
+function Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
+function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
+
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# ---------------------------------------------------------------- 1. 접속 설정
+Step '접속 설정'
+$site = @{}
+$siteFile = Join-Path $ScriptDir 'site.txt'
+if (Test-Path $siteFile) {
+  foreach ($line in Get-Content -Encoding UTF8 $siteFile) {
+    $t = $line.Trim()
+    if (-not $t -or $t.StartsWith('#')) { continue }
+    $kv = $t -split '=', 2
+    if ($kv.Count -eq 2) { $site[$kv[0].Trim().ToLower()] = $kv[1].Trim() }
+  }
+}
+if (-not $Hostname)  { $Hostname  = $site['hostname'] }
+if (-not $LocalPort) { $LocalPort = [int]($(if ($site['localport']) { $site['localport'] } else { 4100 })) }
+if (-not $Hostname)  { throw 'site.txt 에 hostname 이 없습니다.' }
+$Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
+$GatewayUrl = "http://127.0.0.1:$LocalPort"
+Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
+
+function Test-Gateway {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "$GatewayUrl/health/liveliness"
+    return $r.StatusCode -eq 200
+  } catch { return $false }
+}
+function Test-PortInUse {
+  $c = New-Object Net.Sockets.TcpClient
+  try { $c.Connect('127.0.0.1', $LocalPort); return $true } catch { return $false } finally { $c.Close() }
+}
+
+# ---------------------------------------------------------------- 2~5. 터널
+if (Test-Gateway) {
+  Ok '이미 연결되어 있습니다.'
+} else {
+  if (Test-PortInUse) {
+    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, site.txt 의 localport 를 바꾸세요."
+  }
+
+  Step 'cloudflared 확인'
+  $cfDir = Join-Path $env:LOCALAPPDATA 'MultiCode'
+  $cf = $null
+  foreach ($p in @((Join-Path $ScriptDir 'cloudflared.exe'), (Join-Path $cfDir 'cloudflared.exe'))) {
+    if (Test-Path $p) { $cf = $p; break }
+  }
+  if (-not $cf) {
+    $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+    if ($cmd) { $cf = $cmd.Source }
+  }
+  if (-not $cf) {
+    New-Item -ItemType Directory -Force $cfDir | Out-Null
+    $cf  = Join-Path $cfDir 'cloudflared.exe'
+    $url = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+    Write-Host "    내려받는 중: $url"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $ProgressPreference = 'SilentlyContinue'
+    Invoke-WebRequest -UseBasicParsing $url -OutFile $cf
+  }
+  Ok "사용: $cf"
+
+  Step '로그인 (이메일 1회용 번호)'
+  Write-Host '    브라우저가 열리면: 등록된 이메일 입력 → 메일로 온 번호 입력 → 이 창으로 돌아오세요.'
+  & $cf access login "https://$Hostname" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw '로그인에 실패했습니다. 등록된 이메일인지 확인하세요.' }
+  Ok '로그인 완료'
+
+  Step '터널 열기'
+  $title = "MultiCode tunnel $Hostname - close this window to disconnect"
+  $inner = "title $title & `"$cf`" access tcp --hostname $Hostname --url 127.0.0.1:$LocalPort"
+  Start-Process -FilePath $env:ComSpec -ArgumentList '/c', $inner -WindowStyle Minimized | Out-Null
+
+  $ok = $false
+  for ($i = 0; $i -lt 20; $i++) {
+    Start-Sleep -Seconds 1
+    if (Test-Gateway) { $ok = $true; break }
+  }
+  if (-not $ok) {
+    throw '터널은 열렸지만 게이트웨이가 응답하지 않습니다. 관리자에게 서버(4100) 상태 확인을 요청하세요.'
+  }
+  Ok "연결됨 (작업 표시줄에 최소화된 'MultiCode tunnel' 창이 있습니다)"
+}
+
+# ---------------------------------------------------------------- 6. 처음이면 설치
+$savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
+$savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
+$installed = $savedKey -and $savedUrl -and ($savedUrl.TrimEnd('/') -eq $GatewayUrl)
+if (-not $installed -and -not $NoInstall) {
+  Step '처음 연결: 설치를 시작합니다 (API 키를 입력하세요)'
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'install-opencode.ps1') -GatewayUrl $GatewayUrl
+  if ($LASTEXITCODE -ne 0) { throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
+}
+
+# ---------------------------------------------------------------- 7. 프로그램 실행
+if (-not $NoLaunch) {
+  Step 'OpenCode 실행'
+  $appDir = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop"
+  $app = $null
+  if (Test-Path $appDir) {
+    $app = Get-ChildItem $appDir -Filter *.exe -File |
+           Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
+           Select-Object -First 1
+  }
+  if ($app) {
+    Start-Process $app.FullName | Out-Null
+    Ok "실행: $($app.Name)"
+  } else {
+    Warn '데스크톱 앱을 찾지 못했습니다. 터미널에서 opencode 를 실행하세요.'
+  }
+}
+
+Write-Host "`n준비 완료. 사용하는 동안 작업 표시줄의 'MultiCode tunnel' 창은 닫지 마세요." -ForegroundColor Green
+Start-Sleep -Seconds 3

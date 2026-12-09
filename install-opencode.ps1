@@ -50,10 +50,22 @@ try {
 
 # ---------------------------------------------------------------- 2. API 키
 Step 'API 키'
-if (-not $ApiKey) { $ApiKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User') }
 if ($ApiKey) {
-  Ok '기존 LITELLM_API_KEY 또는 인자로 받은 키 사용'
+  Ok '인자로 받은 키 사용'
 } else {
+  # 저장된 키는 같은 게이트웨이에 다시 설치할 때만 재사용 (주소가 바뀌면 새 키를 받음)
+  $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
+  $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
+  if ($savedUrl) { $savedUrl = $savedUrl.TrimEnd('/') }
+  if ($savedKey -and $savedUrl -eq $GatewayUrl) {
+    $ApiKey = $savedKey
+    Ok "기존 LITELLM_API_KEY 사용 (같은 게이트웨이: $GatewayUrl)"
+  } elseif ($savedKey) {
+    $prev = if ($savedUrl) { $savedUrl } else { '기록 없음' }
+    Warn "저장된 키는 다른 게이트웨이($prev)용이라 새 키를 입력받습니다."
+  }
+}
+if (-not $ApiKey) {
   $sec = Read-Host 'LiteLLM API 키(sk-...)를 입력하세요' -AsSecureString
   $ApiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
               [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))

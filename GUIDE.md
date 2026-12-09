@@ -262,7 +262,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 `install-opencode.ps1` 순서:
 
 1. 게이트웨이 `/health/liveliness` 확인
-2. 키 입력(화면에 안 보임) → `/v1/models` 로 검증 → `/v1/model/info` 의 `mode` 로 이미지/영상 모델 제외 → 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 등록
+2. 키 입력(화면에 안 보임. 저장된 `LITELLM_BASE_URL` 이 이번 `-GatewayUrl` 과 같을 때만 저장된 키를 재사용, 다르면 새로 물음) → `/v1/models` 로 검증 → `/v1/model/info` 의 `mode` 로 이미지/영상 모델 제외 → 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 등록
 3. OpenCode 찾기(PATH, 데스크톱 앱 CLI, npm). 없으면 `npm install -g opencode-ai`, npm 도 없으면 데스크톱 앱 설치 안내
 4. `opencode.json` 백업(`.bak-날짜`) 후 `provider.litellm`, `mcp.media`, `enabled_providers`, `model`, `small_model` 만 갱신 (다른 설정은 유지)
 5. `config\` 내용을 설정 폴더로 복사
@@ -279,6 +279,28 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 - 비공개 저장소로 바꾸면 PC 마다 `MULTICODE_GITHUB_TOKEN` 환경변수(읽기 전용 토큰)가 필요합니다.
 
 PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 ANSI 로 읽으므로 한글이 들어간 `.ps1` 은 **UTF-8 BOM** 으로 저장합니다. `opencode.json` 은 BOM 없이 저장합니다.
+
+### 외부 테스트용 터널 접속 (`connect.cmd`)
+
+사내망 밖의 테스트 유저는 Cloudflare Tunnel + Access(이메일 1회용 번호)로 게이트웨이에 붙습니다. 테스트 유저 PC 에서는 게이트웨이가 항상 `http://127.0.0.1:<localport>` 로 보이므로, 도메인이 바뀌어도 설치 설정은 같습니다.
+
+관리자 쪽 (Cloudflare 대시보드, 사이트마다 한 번):
+
+1. Zero Trust → Access controls → Applications: Self-hosted 앱 생성. 대상 `llm-test.opsora.dev`, 정책 Include → Emails 에 테스트 유저 이메일, 세션 24시간. **경로보다 앱을 먼저** 만들어 보호 없이 열리는 틈을 없앱니다.
+2. Networking → Tunnels → `gb10` → Routes → Published application: `llm-test.opsora.dev` → `tcp://host.docker.internal:4100`. (GB10 의 cloudflared 는 Docker 안에서 돌므로 `localhost` 가 아니라 `host.docker.internal`. GB10 의 LiteLLM 4100 은 `0.0.0.0` 으로 열려 있어야 합니다.)
+3. 테스트 유저마다 LiteLLM 키 발급(모델 제한, 만료, rpm 제한) 후 따로 전달. 1회용 번호는 터널 출입만 막고, 키는 그대로 필요합니다.
+
+테스트 유저 쪽: `connect.cmd` 더블클릭. 순서는 다음과 같습니다.
+
+1. `site.txt` 에서 `hostname`, `localport` 읽기 (`-Hostname`, `-LocalPort` 인자로 덮어쓰기 가능)
+2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
+3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
+4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MultiCode tunnel`)으로 실행
+5. `/health/liveliness` 응답 확인
+6. 저장된 `LITELLM_BASE_URL` 이 이 주소가 아니면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (키 입력)
+7. OpenCode 데스크톱 앱 실행
+
+옵션: `-NoInstall`, `-NoLaunch`
 
 ---
 
