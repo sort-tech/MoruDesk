@@ -152,6 +152,9 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
             expect(yield* modelState.get(providerID, Model.ID.make("sy-gpt-oss"))).toBeUndefined()
             expect(yield* modelState.get(providerID, Model.ID.make("sy-gemma"))).toBeUndefined()
             expect((yield* modelState.default())?.id).toBe(Model.ID.make("gb-qwen3.8"))
+            // Effort levels, as the configured sy-* models had, so the composer's effort menu stays.
+            const discovered = yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))
+            expect(discovered?.variants.map((variant) => variant.id)).toEqual(["low", "medium", "high"])
           }),
         (server) => Effect.promise(() => server.stop(true)),
       ),

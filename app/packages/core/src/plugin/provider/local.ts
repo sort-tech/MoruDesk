@@ -5,6 +5,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { Config } from "../../config.js"
 import { Environment } from "../../environment/index.js"
 import { Model } from "../../model.js"
+import { Variant } from "../../variant.js"
 import type { PluginInternal } from "../internal.js"
 import { foldSettings } from "./configured.js"
 import { activeCredential } from "./credential-settings.js"
@@ -105,8 +106,17 @@ export function createLocalProviderPlugin<Discovered>(input: {
           yield* ctx.model.transform((models) => {
             if (loaded.models.length === 0) return
             const served = new Set(loaded.models.map((item) => input.model(item).id))
+            const providerPackage = models.provider.get(input.providerID)?.provider.package
             for (const model of models.list(input.providerID)) {
-              if (!served.has(model.id)) models.remove(input.providerID, model.id)
+              if (!served.has(model.id)) {
+                models.remove(input.providerID, model.id)
+                continue
+              }
+              // Effort levels, as configured models get them, so the effort menu works for discovered models too.
+              if (model.variants.length > 0) continue
+              models.update(input.providerID, model.id, (item) => {
+                item.variants = [...Variant.resolve({ ...item, package: item.package ?? providerPackage })]
+              })
             }
             const current = models.default.get()
             const first = [...served].find((id) => models.get(input.providerID, id) !== undefined)

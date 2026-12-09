@@ -138,10 +138,11 @@ function ComposerFooter(props: {
         .toSorted((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({ id: key(item), label: item.name, providerID: item.provider.id }))
     },
+    // A Session keeps its model even after the gateway stops serving it; say "Choose model" then, not nothing.
     current: () => {
       const item = selection().current()
 
-      return item ? key(item) : ""
+      return item ? key(item) : language.t("command.model.choose")
     },
     onSelect: (id) => {
       const item = selection()
