@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 01:35:56 +0900
+Subject: [PATCH] MultiCode: show the app version at the bottom of the left
+ sidebar
+
+---
+ packages/app/src/shell/titlebar/titlebar.tsx | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index 1ce2f21f..81f51b92 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -1153,6 +1153,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                         <TitlebarItems items={titlebarItems} vertical />
+                                       </div>
+                                     </Show>
++                                    <Show when={platform.version}>
++                                      {(version) => (
++                                        <div
++                                          data-slot="vertical-tabs-version"
++                                          class="shrink-0 select-none px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
++                                        >
++                                          {`MultiCode v${version()}`}
++                                        </div>
++                                      )}
++                                    </Show>
+                                   </Portal>
+                                 )}
+                               </Show>
