@@ -97,7 +97,7 @@ type ServiceSource = {
   Footer: Component
 }
 
-export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; mcp: McpControllers }) {
+export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; inline?: boolean; mcp: McpControllers }) {
   const ctx = usePlugin()
   const name = () => (ctx.servers.list().length < 2 ? ctx.t("server") : props.session.server.name)
 
@@ -119,6 +119,7 @@ export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; mcp
             directory={directory}
             shown={props.shown}
             mobile={props.mobile}
+            inline={props.inline}
             name={name()}
             mcp={props.mcp}
             onClose={props.onClose}
@@ -139,7 +140,7 @@ function ServerHeading(props: { name: string }) {
   )
 }
 
-function ServiceMenu(props: ServiceProps & { mobile?: boolean; name: string; mcp: McpControllers }) {
+function ServiceMenu(props: ServiceProps & { mobile?: boolean; inline?: boolean; name: string; mcp: McpControllers }) {
   const ctx = usePlugin()
   const drawer = useDrawer()
   const id = createUniqueId()
@@ -396,6 +397,56 @@ function ServiceMenu(props: ServiceProps & { mobile?: boolean; name: string; mcp
   )
 
   onCleanup(() => observer.disconnect())
+
+  // MultiCode: in the session info side tab each list folds open in place, since there is no room beside it for a flyout.
+  if (props.inline) {
+    return (
+      <section class="session-summary-card" data-section="server">
+        <ServerHeading name={props.name} />
+        <div class="session-summary-rows">
+          <For each={services}>
+            {(service) => {
+              const source = sources[service.type]
+
+              return (
+                <details
+                  class="session-service-inline"
+                  onToggle={(event) => {
+                    if (event.currentTarget.open) source.refresh()
+                  }}
+                >
+                  <summary class="session-summary-row session-service-trigger">
+                    <Icon name={service.icon} class="shrink-0 text-v2-icon-icon-muted" />
+                    <span class="session-summary-label">{ctx.t(service.label)}</span>
+                    <Show when={source.view.status === "ready"}>
+                      <Show when={source.failed}>
+                        <span class="session-service-dot" data-status="failed" aria-hidden="true" />
+                      </Show>
+                      <Show when={source.count}>
+                        <span class="session-service-count" aria-hidden="true">
+                          {source.count}
+                        </span>
+                      </Show>
+                    </Show>
+                    <Icon
+                      name="chevron-right"
+                      class="session-summary-menu-indicator session-service-inline-chevron shrink-0 text-v2-icon-icon-muted"
+                    />
+                  </summary>
+                  <div class="session-service-inline-body" aria-busy={source.view.busy}>
+                    <ServiceBody source={source}>
+                      <source.Body />
+                    </ServiceBody>
+                    <ServiceFooter source={source} />
+                  </div>
+                </details>
+              )
+            }}
+          </For>
+        </div>
+      </section>
+    )
+  }
 
   if (props.mobile && drawer) {
     return (

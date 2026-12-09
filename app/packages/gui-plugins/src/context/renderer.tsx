@@ -1,5 +1,5 @@
 import { lazy, onCleanup, Show, Suspense } from "solid-js"
-import { Slot, usePanel, type Plugin } from "@opencode/plugin/gui"
+import { usePanel, type Plugin } from "@opencode/plugin/gui"
 import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
 import type definition from "./index"
 import { SessionContextUsage } from "./indicator"
@@ -17,8 +17,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return ctx.t("tab.title")
     },
     draggable: false,
-    first: true,
-    fallback: true,
+    // MultiCode: opened from the session info tab only; never picked when the review toggle opens the side panel.
     label: (state) => (
       <div class="flex items-center gap-2">
         <SessionContextUsage session={state.session} variant="indicator" />
@@ -27,13 +26,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     ),
   }
 
-  ctx.add(Slot, {
-    at: "session.header",
-    order: 10,
-    render: (input) => (
-      <SessionContextUsage session={input.session} active={input.active} placement="bottom" compact={input.compact} />
-    ),
-  })
+  // MultiCode: the header's usage button moved into the session details popover (details/context-summary.tsx), which
+  // opens this panel for every statistic and the raw messages.
 
   ctx.add(
     BuiltinPanel,
