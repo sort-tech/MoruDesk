@@ -29,6 +29,7 @@ import { createSelectedEffect } from "./selected-effect"
 import { containsDirectory } from "@opencode/util/path"
 import { isWorkspaceDirectory } from "@/workspaces/paths"
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
+import { parseMultiCodeCommand } from "./multicode-command"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
 import { usePluginScoped } from "@/runtime/plugin/commands"
@@ -355,7 +356,9 @@ function MessageTimelineView(
       const voice = parseVoiceDelegation(value?.displayText ?? message.text)
 
       return {
-        displayText: voice ? (voice.framing ?? voice.instruction) : value?.displayText,
+        displayText: voice
+          ? (voice.framing ?? voice.instruction)
+          : (value?.displayText ?? parseMultiCodeCommand(message.text)),
         comments: value?.comments ?? (parsed ? [parsed] : []),
         references: value?.attachments,
         voice: !!voice,
