@@ -269,6 +269,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 
 - `runtime\build-python.sh` 가 python.org 의 embeddable zip 과 윈도우용 wheel 을 받아 `multicode-python-win64.zip`(약 80MB)을 만듭니다. 어느 OS 에서나 돌아갑니다.
 - GitHub Actions `build-python` 이 Windows 에서 묶음을 만들고, `install-python.ps1` 로 실제 설치한 뒤 한글 CSV 집계·엑셀·그래프를 돌려 확인합니다.
+- 앱 빌드(`build-app`)도 같은 스크립트로 묶음을 만들어 앱에 넣고, `app-v*` 릴리즈에 zip 을 함께 올립니다.
 - `runtime\` 가 main 에 반영되면 같은 워크플로가 GitHub 릴리즈 **`python-runtime`**(사전 릴리즈, 매번 덮어씀)에 `multicode-python-win64.zip` 과 `.version` 파일을 올립니다. 사전 릴리즈라서 `update-config.ps1` 이 보는 "최신 릴리즈" 에는 잡히지 않습니다.
 
 ### 7-3. 설치 (`install-python.ps1`)
