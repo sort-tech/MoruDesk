@@ -14,6 +14,7 @@ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/selec
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useSettings } from "@/settings/model"
 import { useUsageFormat } from "@/usage/format"
 import type { ModelBadge } from "@/usage/limits"
 import type { ComposerModel } from "./model"
@@ -175,6 +176,45 @@ function ComposerFooter(props: {
       }),
   })
 
+  // Like Claude Code, one menu sets how much the agent may do on its own: ask for everything, accept file edits, run
+  // on its own (deletes and installs still ask), or only plan. Other agents a user added stay in the menu by name.
+  const settings = useSettings()
+  const BUILD = "build"
+  const PLAN = "plan"
+  const MODES = ["manual", "acceptEdits", "auto"] as const
+
+  const modes = (control: ComposerSelectControl): ComposerSelectControl => ({
+    ...control,
+    options: () => {
+      const agents = control.options()
+      const others = agents.filter((option) => option.id !== BUILD && option.id !== PLAN)
+      const base = agents.some((option) => option.id === BUILD)
+        ? MODES.map((mode) => ({ id: mode, label: language.t(`multicode.mode.${mode}`) }))
+        : []
+      const plan = agents.some((option) => option.id === PLAN) ? [{ id: "plan", label: language.t("multicode.mode.plan") }] : []
+
+      return [...base, ...plan, ...others]
+    },
+    current: () => {
+      const agent = control.current()
+
+      if (agent === PLAN) return "plan"
+
+      if (agent === BUILD) return settings.permissions.mode()
+
+      return agent
+    },
+    onSelect: (id) => {
+      if (id === "plan") return control.onSelect(PLAN)
+      const mode = MODES.find((item) => item === id)
+
+      if (!mode) return control.onSelect(id)
+      settings.permissions.setMode(mode)
+
+      if (control.current() !== BUILD) control.onSelect(BUILD)
+    },
+  })
+
   return (
     <Show when={!props.readOnly}>
       <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
@@ -206,9 +246,9 @@ function ComposerFooter(props: {
           {(control) => (
             <ComposerEditorConfiguredSelect
               fitMenuToOptions
-              title={language.t("ui.promptInput.chooseAgent")}
+              title={language.t("multicode.mode.title")}
               keybind={["Mod", "."]}
-              control={control}
+              control={modes(control)}
             />
           )}
         </Show>

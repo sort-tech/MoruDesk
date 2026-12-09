@@ -6,6 +6,7 @@ import { abort } from "@opencode/util/abort"
 import { uuid } from "@opencode/util/uuid"
 import type { ServerSDK } from "@/runtime/server/client"
 import { projectSettingsKey, useSettings } from "@/settings/model"
+import { modeApproves } from "./multicode-mode"
 import {
   INITIAL_AUTO_APPROVE_STATE,
   INITIAL_AUTO_APPROVE_SWEEP_STATE,
@@ -24,10 +25,13 @@ const repliedLimit = 1000
 // the client-local settings cover: the app-wide default, unless a project overrides it.
 export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data }) {
   const permissions = useSettings().permissions
-  const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope)
+  // MultiCode: an approval mode other than manual also answers requests, the ones it covers.
+  const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope) || permissions.mode() !== "manual"
 
-  const covers = (projectID: string | undefined) =>
+  const approvesAll = (projectID: string | undefined) =>
     permissions.autoApproves(projectSettingsKey(input.sdk.scope, projectID))
+
+  const covers = (projectID: string | undefined) => approvesAll(projectID) || permissions.mode() !== "manual"
 
   // Requests in the initial `pending` state have no entry.
   const [requests, setRequests] = createStore<Record<string, AutoApproveState | undefined>>({})
@@ -266,6 +270,8 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
 
   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
     if (permission.metadata?.required === true || !covers(projectID)) return
+
+    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission)) return
     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
   }
 

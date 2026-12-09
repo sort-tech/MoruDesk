@@ -187,6 +187,8 @@ const permissionsSchema = Persistence.struct({
   autoApproveProjects: Persistence.record(
     Schema.Boolean.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none()))),
   ),
+  // MultiCode: the approval mode picked under the composer (manual asks for everything).
+  mode: Schema.Literals(["manual", "acceptEdits", "auto"]),
 })
 
 const workspacesSchema = Persistence.struct({
@@ -377,7 +379,7 @@ export const defaultSettings: Settings = {
   },
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "vertical", reduceMotion: "system" },
   keybinds: {},
-  permissions: { autoApprove: false, autoApproveProjects: {} },
+  permissions: { autoApprove: false, autoApproveProjects: {}, mode: "manual" },
   workspaces: { defaultDestination: "last-used", lastUsed: {} },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {
@@ -698,6 +700,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         },
       },
       permissions: {
+        mode: withFallback(() => store.permissions?.mode, defaultSettings.permissions.mode),
+        setMode(value: "manual" | "acceptEdits" | "auto") {
+          setStore("permissions", "mode", value)
+        },
         autoApproveDefault,
         setAutoApproveDefault(value: boolean) {
           setStore("permissions", "autoApprove", value)
