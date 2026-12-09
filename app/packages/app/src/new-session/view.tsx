@@ -40,7 +40,7 @@ import {
 import { BaseBranchPicker } from "./workspace/selector"
 import { NewSessionBrickBreaker } from "./brick-breaker"
 import { NewSessionPinBoard } from "./pin-board"
-import { NewSessionWordmark } from "./wordmark"
+import { MultiCodeWordmark } from "./multicode-wordmark"
 import { NewSessionTaskCards } from "./task-cards"
 import {
   createWordmarkState,
@@ -69,7 +69,8 @@ export function NewSessionView(props: {
   const settings = useSettings()
 
   const [wordmark, setWordmark] = createSignal(createWordmarkState(false))
-  const [logo, setLogo] = createSignal<HTMLDivElement>()
+  // MultiCode: the static wordmark never hands a logo to the pin board, so its game stays off.
+  const [logo] = createSignal<HTMLDivElement>()
 
   const dispatchWordmark = (event: WordmarkEvent) =>
     untrack(() => {
@@ -103,13 +104,7 @@ export function NewSessionView(props: {
         />
         <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
           <div class={NEW_SESSION_CONTENT_WIDTH}>
-            <NewSessionWordmark
-              ref={setLogo}
-              state={wordmark}
-              onEvent={dispatchWordmark}
-              play
-              sound={settings.sounds.interfaceEnabled}
-            />
+            <MultiCodeWordmark />
             <div class="mt-8 flex flex-col gap-3">
               <div data-slot="new-session-composer" class="flex flex-col gap-1">
                 <div class="relative z-10">
