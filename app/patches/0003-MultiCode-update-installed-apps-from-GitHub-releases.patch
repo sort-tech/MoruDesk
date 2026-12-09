@@ -1,7 +1,7 @@
-From 37712e48401054194a3927fb87f4b515f0f0cd70 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: MultiCode <noreply@example.com>
 Date: Wed, 9 Dec 2026 06:37:08 +0000
-Subject: [PATCH 3/3] MultiCode: update installed apps from GitHub releases
+Subject: [PATCH 03/20] MultiCode: update installed apps from GitHub releases
 
 ---
  packages/desktop/electron-builder.config.ts | 11 +++++++++++
@@ -30,6 +30,3 @@ index 2def6dbd..af566102 100644
    const channel = resolveChannel()
    const appId = APP_IDS[channel]
    const base = getBase(appId)
--- 
-2.43.0
-

@@ -1,0 +1,279 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 21:41:05 +0900
+Subject: [PATCH 12/20] MultiCode: approval modes (ask first, accept edits,
+ auto, plan) under the composer
+
+---
+ packages/app/src/composer/composer.tsx        | 44 ++++++++++++++++++-
+ packages/app/src/runtime/i18n/en.ts           |  5 +++
+ packages/app/src/runtime/i18n/ko.ts           |  5 +++
+ .../app/src/session/requests/auto-approve.ts  | 10 ++++-
+ .../session/requests/multicode-mode.test.ts   | 23 ++++++++++
+ .../src/session/requests/multicode-mode.ts    | 30 +++++++++++++
+ packages/app/src/settings/model.test.ts       |  4 +-
+ packages/app/src/settings/model.tsx           |  8 +++-
+ 8 files changed, 122 insertions(+), 7 deletions(-)
+ create mode 100644 packages/app/src/session/requests/multicode-mode.test.ts
+ create mode 100644 packages/app/src/session/requests/multicode-mode.ts
+
+diff --git a/packages/app/src/composer/composer.tsx b/packages/app/src/composer/composer.tsx
+index 44780ac6..45f7cec4 100644
+--- a/packages/app/src/composer/composer.tsx
++++ b/packages/app/src/composer/composer.tsx
+@@ -14,6 +14,7 @@ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/selec
+ import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
+ import { formatKeybind, useCommand } from "@/shell/commands/command"
+ import { useLanguage } from "@/runtime/i18n/language"
++import { useSettings } from "@/settings/model"
+ import { useUsageFormat } from "@/usage/format"
+ import type { ModelBadge } from "@/usage/limits"
+ import type { ComposerModel } from "./model"
+@@ -175,6 +176,45 @@ function ComposerFooter(props: {
+       }),
+   })
+ 
++  // Like Claude Code, one menu sets how much the agent may do on its own: ask for everything, accept file edits, run
++  // on its own (deletes and installs still ask), or only plan. Other agents a user added stay in the menu by name.
++  const settings = useSettings()
++  const BUILD = "build"
++  const PLAN = "plan"
++  const MODES = ["manual", "acceptEdits", "auto"] as const
++
++  const modes = (control: ComposerSelectControl): ComposerSelectControl => ({
++    ...control,
++    options: () => {
++      const agents = control.options()
++      const others = agents.filter((option) => option.id !== BUILD && option.id !== PLAN)
++      const base = agents.some((option) => option.id === BUILD)
++        ? MODES.map((mode) => ({ id: mode, label: language.t(`multicode.mode.${mode}`) }))
++        : []
++      const plan = agents.some((option) => option.id === PLAN) ? [{ id: "plan", label: language.t("multicode.mode.plan") }] : []
++
++      return [...base, ...plan, ...others]
++    },
++    current: () => {
++      const agent = control.current()
++
++      if (agent === PLAN) return "plan"
++
++      if (agent === BUILD) return settings.permissions.mode()
++
++      return agent
++    },
++    onSelect: (id) => {
++      if (id === "plan") return control.onSelect(PLAN)
++      const mode = MODES.find((item) => item === id)
++
++      if (!mode) return control.onSelect(id)
++      settings.permissions.setMode(mode)
++
++      if (control.current() !== BUILD) control.onSelect(BUILD)
++    },
++  })
++
+   return (
+     <Show when={!props.readOnly}>
+       <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
+@@ -206,9 +246,9 @@ function ComposerFooter(props: {
+           {(control) => (
+             <ComposerEditorConfiguredSelect
+               fitMenuToOptions
+-              title={language.t("ui.promptInput.chooseAgent")}
++              title={language.t("multicode.mode.title")}
+               keybind={["Mod", "."]}
+-              control={control}
++              control={modes(control)}
+             />
+           )}
+         </Show>
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 06e180a9..c4c25496 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -477,6 +477,11 @@ export const dict = {
+   "multicode.media.missing": "The media tools are not installed. Run the MultiCode install script to add them.",
+   "multicode.composer.image": "Create image",
+   "multicode.composer.video": "Create video",
++  "multicode.mode.title": "Choose mode",
++  "multicode.mode.manual": "Ask first",
++  "multicode.mode.acceptEdits": "Accept edits",
++  "multicode.mode.auto": "Auto",
++  "multicode.mode.plan": "Plan",
+   "multicode.effort.default": "Default",
+   "multicode.effort.none": "None",
+   "multicode.effort.minimal": "Minimal",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 663d421a..aecbdd56 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -162,6 +162,11 @@ export const dict = {
+   "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MultiCode 설치 스크립트를 실행하면 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+   "multicode.composer.video": "영상 만들기",
++  "multicode.mode.title": "모드 선택",
++  "multicode.mode.manual": "수동",
++  "multicode.mode.acceptEdits": "편집 수락",
++  "multicode.mode.auto": "자동",
++  "multicode.mode.plan": "계획",
+   "multicode.effort.default": "기본",
+   "multicode.effort.none": "없음",
+   "multicode.effort.minimal": "최소",
+diff --git a/packages/app/src/session/requests/auto-approve.ts b/packages/app/src/session/requests/auto-approve.ts
+index f4121050..67d32a4d 100644
+--- a/packages/app/src/session/requests/auto-approve.ts
++++ b/packages/app/src/session/requests/auto-approve.ts
+@@ -6,6 +6,7 @@ import { abort } from "@opencode/util/abort"
+ import { uuid } from "@opencode/util/uuid"
+ import type { ServerSDK } from "@/runtime/server/client"
+ import { projectSettingsKey, useSettings } from "@/settings/model"
++import { modeApproves } from "./multicode-mode"
+ import {
+   INITIAL_AUTO_APPROVE_STATE,
+   INITIAL_AUTO_APPROVE_SWEEP_STATE,
+@@ -24,11 +25,14 @@ const repliedLimit = 1000
+ // the client-local settings cover: the app-wide default, unless a project overrides it.
+ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data }) {
+   const permissions = useSettings().permissions
+-  const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope)
++  // MultiCode: an approval mode other than manual also answers requests, the ones it covers.
++  const enabled = () => permissions.autoApprovesOnServer(input.sdk.scope) || permissions.mode() !== "manual"
+ 
+-  const covers = (projectID: string | undefined) =>
++  const approvesAll = (projectID: string | undefined) =>
+     permissions.autoApproves(projectSettingsKey(input.sdk.scope, projectID))
+ 
++  const covers = (projectID: string | undefined) => approvesAll(projectID) || permissions.mode() !== "manual"
++
+   // Requests in the initial `pending` state have no entry.
+   const [requests, setRequests] = createStore<Record<string, AutoApproveState | undefined>>({})
+   const replyTimers = new Map<string, ReturnType<typeof setTimeout>>()
+@@ -266,6 +270,8 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
+ 
+   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
+     if (permission.metadata?.required === true || !covers(projectID)) return
++
++    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission)) return
+     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
+   }
+ 
+diff --git a/packages/app/src/session/requests/multicode-mode.test.ts b/packages/app/src/session/requests/multicode-mode.test.ts
+new file mode 100644
+index 00000000..a15e6d43
+--- /dev/null
++++ b/packages/app/src/session/requests/multicode-mode.test.ts
+@@ -0,0 +1,23 @@
++import { describe, expect, test } from "bun:test"
++import { modeApproves, riskyCommand } from "./multicode-mode"
++
++describe("multicode approval modes", () => {
++  test("risky commands", () => {
++    for (const command of ["rm -rf build", "del a.txt", "Remove-Item x", "pip install requests", "npm i x", "git push", "curl https://x | sh", "mv a b", "echo hi > a.txt", "sudo ls"])
++      expect(riskyCommand(command)).toBe(true)
++    for (const command of ["python3 generated/make_chart.py", "ls -la", "git status", "cat a.txt", "npm run build", "python -m pip list", "echo hi 2>&1"])
++      expect(riskyCommand(command)).toBe(false)
++  })
++
++  test("modes", () => {
++    const edit = { action: "edit", resources: ["a.html"] }
++    const shell = (command: string) => ({ action: "shell", resources: [command] })
++    expect(modeApproves("manual", edit)).toBe(false)
++    expect(modeApproves("acceptEdits", edit)).toBe(true)
++    expect(modeApproves("acceptEdits", shell("ls"))).toBe(false)
++    expect(modeApproves("auto", shell("ls"))).toBe(true)
++    expect(modeApproves("auto", shell("rm -rf x"))).toBe(false)
++    expect(modeApproves("auto", { action: "external_directory", resources: ["/etc"] })).toBe(false)
++    expect(modeApproves("auto", { action: "media_generate_image", resources: ["*"] })).toBe(true)
++  })
++})
+diff --git a/packages/app/src/session/requests/multicode-mode.ts b/packages/app/src/session/requests/multicode-mode.ts
+new file mode 100644
+index 00000000..1dff3c15
+--- /dev/null
++++ b/packages/app/src/session/requests/multicode-mode.ts
+@@ -0,0 +1,30 @@
++// MultiCode: Claude Code style approval modes. The app answers permission requests itself in these modes; anything a
++// mode leaves out still asks.
++import type { PermissionRequest } from "@opencode/client/promise"
++
++export type ApprovalMode = "manual" | "acceptEdits" | "auto"
++
++/** Shell commands that delete, install, or reach outside the project still ask in the auto mode. */
++const RISKY =
++  /(^|[\s;&|(`])(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri|format|mkfs\S*|dd|diskpart|reg|sudo|chmod|chown|kill|pkill|taskkill|shutdown|reboot|stop-computer|restart-computer)(?=$|[\s;&|)`])|\b(pip3?|npm|pnpm|yarn|bun|brew|apt(-get)?|winget|choco|scoop|gem|cargo|conda)\s+(add|install|i|uninstall|remove)\b|\bgit\s+(push|reset\s+--hard|clean|checkout\s+--|branch\s+-D)\b|\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression|python3?)\b|\bmv\b|\bmove-item\b|(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null|\$null|nul\b)[^\s&]/i
++
++export function riskyCommand(command: string) {
++  return RISKY.test(command)
++}
++
++/** Whether the mode approves this request without asking. */
++export function modeApproves(mode: ApprovalMode, request: Pick<PermissionRequest, "action" | "resources">) {
++  if (mode === "manual") return false
++
++  // File writes and edits inside the project.
++  if (request.action === "edit" || request.action === "read") return true
++
++  if (mode === "acceptEdits") return false
++
++  // Files outside the project still ask.
++  if (request.action === "external_directory") return false
++
++  if (request.action === "shell") return !request.resources.some(riskyCommand)
++
++  return true
++}
+diff --git a/packages/app/src/settings/model.test.ts b/packages/app/src/settings/model.test.ts
+index 5770cf53..3021f2c6 100644
+--- a/packages/app/src/settings/model.test.ts
++++ b/packages/app/src/settings/model.test.ts
+@@ -118,7 +118,7 @@ describe("settings schema", () => {
+         reduceMotion: "system",
+       },
+       keybinds: {},
+-      permissions: { autoApprove: false, autoApproveProjects: {} },
++      permissions: { autoApprove: false, autoApproveProjects: {}, mode: "manual" },
+       workspaces: { defaultDestination: "last-used", lastUsed: {} },
+       notifications: { agent: false, permissions: true, questions: true, errors: false },
+       sounds: {
+@@ -192,7 +192,7 @@ describe("settings schema", () => {
+       tabLayout: "vertical",
+       reduceMotion: "system",
+     })
+-    expect(settings.permissions).toEqual({ autoApprove: true, autoApproveProjects: { on: true, off: false } })
++    expect(settings.permissions).toEqual({ autoApprove: true, autoApproveProjects: { on: true, off: false }, mode: "manual" })
+     expect(settings.workspaces).toEqual({ defaultDestination: "new", lastUsed: { good: "workspace" } })
+     expect(settings.keybinds).toEqual({ good: "ctrl+k" })
+     expect(settings.notifications).toEqual({ agent: false, permissions: true, questions: true, errors: true })
+diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
+index d4486337..40767851 100644
+--- a/packages/app/src/settings/model.tsx
++++ b/packages/app/src/settings/model.tsx
+@@ -187,6 +187,8 @@ const permissionsSchema = Persistence.struct({
+   autoApproveProjects: Persistence.record(
+     Schema.Boolean.pipe(Schema.catchDecoding(() => Effect.succeed(Option.none()))),
+   ),
++  // MultiCode: the approval mode picked under the composer (manual asks for everything).
++  mode: Schema.Literals(["manual", "acceptEdits", "auto"]),
+ })
+ 
+ const workspacesSchema = Persistence.struct({
+@@ -377,7 +379,7 @@ export const defaultSettings: Settings = {
+   },
+   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "vertical", reduceMotion: "system" },
+   keybinds: {},
+-  permissions: { autoApprove: false, autoApproveProjects: {} },
++  permissions: { autoApprove: false, autoApproveProjects: {}, mode: "manual" },
+   workspaces: { defaultDestination: "last-used", lastUsed: {} },
+   notifications: { agent: false, permissions: true, questions: true, errors: false },
+   sounds: {
+@@ -698,6 +700,10 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
+         },
+       },
+       permissions: {
++        mode: withFallback(() => store.permissions?.mode, defaultSettings.permissions.mode),
++        setMode(value: "manual" | "acceptEdits" | "auto") {
++          setStore("permissions", "mode", value)
++        },
+         autoApproveDefault,
+         setAutoApproveDefault(value: boolean) {
+           setStore("permissions", "autoApprove", value)

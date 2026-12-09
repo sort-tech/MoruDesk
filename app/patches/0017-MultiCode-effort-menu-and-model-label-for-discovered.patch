@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 21:51:21 +0900
+Subject: [PATCH 17/20] MultiCode: effort menu and model label for discovered
+ gateway models
+
+Discovered LiteLLM models had no effort levels, so the effort menu under the composer
+disappeared; they now get the same low/medium/high levels configured models get. A
+Session whose remembered model the gateway no longer serves showed an empty model
+button; it now reads "Choose model".
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/composer/composer.tsx             |  3 ++-
+ packages/core/src/plugin/provider/local.ts         | 12 +++++++++++-
+ packages/core/test/plugin/provider-litellm.test.ts |  3 +++
+ 3 files changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/packages/app/src/composer/composer.tsx b/packages/app/src/composer/composer.tsx
+index 46c9e44b..89d6621b 100644
+--- a/packages/app/src/composer/composer.tsx
++++ b/packages/app/src/composer/composer.tsx
+@@ -138,10 +138,11 @@ function ComposerFooter(props: {
+         .toSorted((a, b) => a.name.localeCompare(b.name))
+         .map((item) => ({ id: key(item), label: item.name, providerID: item.provider.id }))
+     },
++    // A Session keeps its model even after the gateway stops serving it; say "Choose model" then, not nothing.
+     current: () => {
+       const item = selection().current()
+ 
+-      return item ? key(item) : ""
++      return item ? key(item) : language.t("command.model.choose")
+     },
+     onSelect: (id) => {
+       const item = selection()
+diff --git a/packages/core/src/plugin/provider/local.ts b/packages/core/src/plugin/provider/local.ts
+index ed2b647d..566e7d40 100644
+--- a/packages/core/src/plugin/provider/local.ts
++++ b/packages/core/src/plugin/provider/local.ts
+@@ -5,6 +5,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+ import { Config } from "../../config.js"
+ import { Environment } from "../../environment/index.js"
+ import { Model } from "../../model.js"
++import { Variant } from "../../variant.js"
+ import type { PluginInternal } from "../internal.js"
+ import { foldSettings } from "./configured.js"
+ import { activeCredential } from "./credential-settings.js"
+@@ -105,8 +106,17 @@ export function createLocalProviderPlugin<Discovered>(input: {
+           yield* ctx.model.transform((models) => {
+             if (loaded.models.length === 0) return
+             const served = new Set(loaded.models.map((item) => input.model(item).id))
++            const providerPackage = models.provider.get(input.providerID)?.provider.package
+             for (const model of models.list(input.providerID)) {
+-              if (!served.has(model.id)) models.remove(input.providerID, model.id)
++              if (!served.has(model.id)) {
++                models.remove(input.providerID, model.id)
++                continue
++              }
++              // Effort levels, as configured models get them, so the effort menu works for discovered models too.
++              if (model.variants.length > 0) continue
++              models.update(input.providerID, model.id, (item) => {
++                item.variants = [...Variant.resolve({ ...item, package: item.package ?? providerPackage })]
++              })
+             }
+             const current = models.default.get()
+             const first = [...served].find((id) => models.get(input.providerID, id) !== undefined)
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index 23170776..73986325 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -152,6 +152,9 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
+             expect(yield* modelState.get(providerID, Model.ID.make("sy-gpt-oss"))).toBeUndefined()
+             expect(yield* modelState.get(providerID, Model.ID.make("sy-gemma"))).toBeUndefined()
+             expect((yield* modelState.default())?.id).toBe(Model.ID.make("gb-qwen3.8"))
++            // Effort levels, as the configured sy-* models had, so the composer's effort menu stays.
++            const discovered = yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))
++            expect(discovered?.variants.map((variant) => variant.id)).toEqual(["low", "medium", "high"])
+           }),
+         (server) => Effect.promise(() => server.stop(true)),
+       ),

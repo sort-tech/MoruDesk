@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Wed, 9 Dec 2026 23:36:52 +0900
+Subject: [PATCH 20/20] MultiCode: compare effort level ids as strings in the
+ gateway discovery test
+
+---
+ packages/core/test/plugin/provider-litellm.test.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index 73986325..8698b15f 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -154,7 +154,7 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
+             expect((yield* modelState.default())?.id).toBe(Model.ID.make("gb-qwen3.8"))
+             // Effort levels, as the configured sy-* models had, so the composer's effort menu stays.
+             const discovered = yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))
+-            expect(discovered?.variants.map((variant) => variant.id)).toEqual(["low", "medium", "high"])
++            expect(discovered?.variants.map((variant) => String(variant.id))).toEqual(["low", "medium", "high"])
+           }),
+         (server) => Effect.promise(() => server.stop(true)),
+       ),

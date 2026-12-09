@@ -1,0 +1,255 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 21:42:25 +0900
+Subject: [PATCH 13/20] MultiCode: remove the Discord and help/feedback links
+
+The help menu's Discord support forum, the error page's "report on Discord" link, the
+Settings "Help & feedback" link and search entry, and the Help buttons in the home
+sidebar and mobile drawer all sent users to OpenCode's Discord (opencode.ai/desktop-feedback).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/home/home.standalone.lab.tsx   |  2 +-
+ packages/app/src/home/projects/controller.tsx   |  5 +----
+ packages/app/src/home/projects/region.tsx       |  1 -
+ packages/app/src/home/projects/view.tsx         | 11 -----------
+ packages/app/src/home/route.tsx                 |  1 -
+ packages/app/src/settings/general/general.tsx   | 12 ------------
+ packages/app/src/settings/search-catalog.ts     |  6 ------
+ packages/app/src/shell/commands/desktop-menu.ts |  1 -
+ packages/app/src/shell/errors/error.tsx         | 12 ------------
+ packages/app/src/shell/titlebar/titlebar.tsx    | 12 ------------
+ 10 files changed, 2 insertions(+), 61 deletions(-)
+
+diff --git a/packages/app/src/home/home.standalone.lab.tsx b/packages/app/src/home/home.standalone.lab.tsx
+index e3ee3d8e..e325e66a 100644
+--- a/packages/app/src/home/home.standalone.lab.tsx
++++ b/packages/app/src/home/home.standalone.lab.tsx
+@@ -208,7 +208,7 @@ function HomeLab(props: HomeArgs) {
+       <HomeView
+         projects={{
+           ...navigation,
+-          utility: { settings: () => setActivity("Opened settings"), help: () => setActivity("Opened help") },
++          utility: { settings: () => setActivity("Opened settings") },
+           project: {
+             ...navigation.project,
+             openNewSession: home.project.openProjectNewSession,
+diff --git a/packages/app/src/home/projects/controller.tsx b/packages/app/src/home/projects/controller.tsx
+index 1dfcb764..849a0dac 100644
+--- a/packages/app/src/home/projects/controller.tsx
++++ b/packages/app/src/home/projects/controller.tsx
+@@ -2,7 +2,6 @@ import { useDirectoryPicker } from "@/workspaces/selection/picker"
+ import { useServerActionsController } from "@/servers/registry/controller"
+ import { useSettingsCommand } from "@/settings/command"
+ import { useLanguage } from "@/runtime/i18n/language"
+-import { usePlatform } from "@/runtime/platform/platform"
+ import { ServerConnection } from "@/runtime/server/registry"
+ import { isServerFailed } from "@/runtime/server/health-machine"
+ import { homeProjectDirectories } from "@/shell/layout/helpers"
+@@ -14,7 +13,7 @@ import type { HomeController } from "../model"
+ import { createProjectActions } from "./actions"
+ import type { HomeAutomationsEntry } from "./view"
+ 
+-export type HomeProjectsUtility = { settings: () => void; help: () => void; automations?: HomeAutomationsEntry }
++export type HomeProjectsUtility = { settings: () => void; automations?: HomeAutomationsEntry }
+ 
+ export const HomeServersSchema = Schema.Struct({
+   collapsed: Persistence.record(Persistence.fallback(Schema.Boolean, () => false)),
+@@ -22,7 +21,6 @@ export const HomeServersSchema = Schema.Struct({
+ 
+ // Automations come from the shell's AutomationSource; surfaces mounted without it (pages) leave the entry out.
+ export function createHomeProjectsController(home: HomeController, options?: { automations?: HomeAutomationsEntry }) {
+-  const platform = usePlatform()
+ 
+   const pickDirectory = useDirectoryPicker()
+ 
+@@ -53,7 +51,6 @@ export function createHomeProjectsController(home: HomeController, options?: { a
+ 
+   const utility: HomeProjectsUtility = {
+     settings: openSettings,
+-    help: () => platform.openExternal("https://opencode.ai/desktop-feedback"),
+   }
+ 
+   if (options?.automations) utility.automations = options.automations
+diff --git a/packages/app/src/home/projects/region.tsx b/packages/app/src/home/projects/region.tsx
+index 6034c950..200985d3 100644
+--- a/packages/app/src/home/projects/region.tsx
++++ b/packages/app/src/home/projects/region.tsx
+@@ -60,7 +60,6 @@ export function HomeProjects(props: {
+       onClearNotifications={props.projects.project.clearNotifications}
+       onHideProject={props.projects.project.hide}
+       onOpenSettings={props.projects.utility.settings}
+-      onOpenHelp={props.projects.utility.help}
+       automations={sidebarDocked() ? undefined : props.projects.utility.automations}
+     />
+   )
+diff --git a/packages/app/src/home/projects/view.tsx b/packages/app/src/home/projects/view.tsx
+index 7fc8f630..738799c4 100644
+--- a/packages/app/src/home/projects/view.tsx
++++ b/packages/app/src/home/projects/view.tsx
+@@ -80,7 +80,6 @@ export type HomeProjectsViewProps = {
+   onClearNotifications: (server: ServerConnection.Any, project: LocalProject) => void
+   onHideProject: (server: ServerConnection.Any, project: LocalProject) => void
+   onOpenSettings: () => void
+-  onOpenHelp: () => void
+   /** Opens Automations; surfaces without it (pages) leave the entry out. */
+   automations?: HomeAutomationsEntry
+   /** With `dropdown`, opens the panel from a compact picker at the end of Home's search field. */
+@@ -379,7 +378,6 @@ function HomeProjectsPanel(props: HomeProjectsViewProps) {
+         class="mb-8 mt-4 hidden shrink-0 lg:flex"
+         classList={{ "!hidden": !!props.dropdown }}
+         onOpenSettings={props.onOpenSettings}
+-        onOpenHelp={props.onOpenHelp}
+         automations={props.automations}
+         language={props.language}
+       />
+@@ -393,7 +391,6 @@ export function HomeUtilityNav(props: {
+   class?: string
+   classList?: Record<string, boolean>
+   onOpenSettings: () => void
+-  onOpenHelp: () => void
+   automations?: HomeAutomationsEntry
+   language: ReturnType<typeof useLanguage>
+ }) {
+@@ -421,14 +418,6 @@ export function HomeUtilityNav(props: {
+         <Icon name="settings-gear" />
+         <span class={HOME_PROJECT_NAV_LABEL}>{props.language.t("sidebar.settings")}</span>
+       </HomeProjectNavButton>
+-      <HomeProjectNavButton
+-        type="button"
+-        class="text-v2-text-text-faint [&>[data-slot=icon-svg]]:text-v2-icon-icon-muted"
+-        onClick={props.onOpenHelp}
+-      >
+-        <Icon name="help" />
+-        <span class={HOME_PROJECT_NAV_LABEL}>{props.language.t("sidebar.help")}</span>
+-      </HomeProjectNavButton>
+     </div>
+   )
+ }
+diff --git a/packages/app/src/home/route.tsx b/packages/app/src/home/route.tsx
+index 6a795877..15704c0c 100644
+--- a/packages/app/src/home/route.tsx
++++ b/packages/app/src/home/route.tsx
+@@ -144,7 +144,6 @@ export function HomeView(props: {
+         <HomeUtilityNav
+           class="flex"
+           onOpenSettings={props.projects.utility.settings}
+-          onOpenHelp={props.projects.utility.help}
+           automations={
+             settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
+               ? undefined
+diff --git a/packages/app/src/settings/general/general.tsx b/packages/app/src/settings/general/general.tsx
+index 04f8c410..9d06134f 100644
+--- a/packages/app/src/settings/general/general.tsx
++++ b/packages/app/src/settings/general/general.tsx
+@@ -2,11 +2,9 @@ import { Component, Show, createMemo } from "solid-js"
+ import { createMediaQuery } from "@solid-primitives/media"
+ import { Select } from "@opencode/ui/select"
+ import { Switch } from "@opencode/ui/switch"
+-import { Icon } from "@opencode/ui/icon"
+ import { TimelineDetailControl } from "@/settings/timeline-detail"
+ import { useLanguage } from "@/runtime/i18n/language"
+ import { usePlatform } from "@/runtime/platform/platform"
+-import { ExternalLink } from "@/runtime/platform/external-link"
+ import { PluginSettingsSections } from "@/runtime/plugin/settings-page-view"
+ import {
+   type BackgroundActivity,
+@@ -407,16 +405,6 @@ export const SettingsGeneral: Component = () => {
+               {language.t("settings.preferences.description")}
+             </span>
+           </div>
+-          <div class="settings-tab-header-actions">
+-            <ExternalLink
+-              data-action="settings-help-feedback"
+-              href="https://opencode.ai/desktop-feedback"
+-              class="inline-flex items-center gap-1.5 text-13-regular text-v2-text-text-muted no-underline hover:text-v2-text-text-base hover:underline"
+-            >
+-              {language.t("settings.helpFeedback")}
+-              <Icon name="arrow-up-right" size="small" />
+-            </ExternalLink>
+-          </div>
+         </div>
+       </div>
+       <div class="settings-tab-body settings-tab-body--sectioned">
+diff --git a/packages/app/src/settings/search-catalog.ts b/packages/app/src/settings/search-catalog.ts
+index 78d788d8..4651dc42 100644
+--- a/packages/app/src/settings/search-catalog.ts
++++ b/packages/app/src/settings/search-catalog.ts
+@@ -17,12 +17,6 @@ type Entry<Tab> = {
+ 
+ export const clientSettings: Entry<SettingsRootTab>[] = [
+   { tab: "general", label: "settings.tab.preferences" },
+-  {
+-    tab: "general",
+-    label: "settings.helpFeedback",
+-    target: "settings-help-feedback",
+-    keywords: "support report issue",
+-  },
+   { tab: "appearance", label: "settings.general.section.appearance" },
+   { tab: "notifications", label: "settings.tab.notifications" },
+   { tab: "shortcuts", label: "settings.shortcuts.title", keywords: "keybind keyboard hotkey" },
+diff --git a/packages/app/src/shell/commands/desktop-menu.ts b/packages/app/src/shell/commands/desktop-menu.ts
+index b85a79aa..831fc875 100644
+--- a/packages/app/src/shell/commands/desktop-menu.ts
++++ b/packages/app/src/shell/commands/desktop-menu.ts
+@@ -273,7 +273,6 @@ export const DESKTOP_MENU: DesktopMenu[] = [
+     labelKey: "desktop.menu.help",
+     items: [
+       { type: "item", labelKey: "desktop.menu.documentation", href: "https://opencode.ai/docs" },
+-      { type: "item", labelKey: "desktop.menu.supportForum", href: "https://discord.com/invite/opencode" },
+       { type: "item", labelKey: "desktop.menu.exportLogs", command: "logs.export" },
+       { type: "separator" },
+       {
+diff --git a/packages/app/src/shell/errors/error.tsx b/packages/app/src/shell/errors/error.tsx
+index 176b01cb..27891919 100644
+--- a/packages/app/src/shell/errors/error.tsx
++++ b/packages/app/src/shell/errors/error.tsx
+@@ -8,7 +8,6 @@ import { Updater } from "@opencode/plugin/gui/updater"
+ import { usePlatform } from "@/runtime/platform/platform"
+ import { useLanguage } from "@/runtime/i18n/language"
+ import { createIpcClients } from "@/runtime/plugin/ipc"
+-import { Icon } from "@opencode/ui/icon"
+ import { errorDescriptionKey, errorStatus } from "./description"
+ import {
+   INITIAL_ERROR_PAGE_STATE,
+@@ -492,17 +491,6 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
+           {(message) => <p class="text-xs text-text-danger-base text-center max-w-2xl">{message()}</p>}
+         </Show>
+         <div class="flex flex-col items-center gap-2 text-xs text-center">
+-          <div class="flex flex-wrap items-center justify-center gap-1">
+-            {language.t("error.page.report.prefix")}
+-            <button
+-              type="button"
+-              class="flex items-center text-text-interactive-base gap-1"
+-              onClick={() => platform.openExternal("https://opencode.ai/desktop-feedback")}
+-            >
+-              <div>{language.t("error.page.report.discord")}</div>
+-              <Icon name="discord" class="text-text-interactive-base" />
+-            </button>
+-          </div>
+           <Show when={platform.version}>
+             {(version) => (
+               <p class="text-xs text-text-weak">{language.t("error.page.version", { version: version() })}</p>
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index d51f75ad..1ce2f21f 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -967,18 +967,6 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                         <Icon name="settings-gear" />
+                                         {language.t("sidebar.settings")}
+                                       </button>
+-                                      <button
+-                                        type="button"
+-                                        data-action="mobile-tabs-help"
+-                                        class="flex h-7 shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-faint hover:bg-v2-background-bg-layer-02 focus-visible:-outline-offset-2"
+-                                        onClick={() => {
+-                                          closeMobileTabs()
+-                                          platform.openExternal("https://opencode.ai/desktop-feedback")
+-                                        }}
+-                                      >
+-                                        <Icon name="help" />
+-                                        {language.t("sidebar.help")}
+-                                      </button>
+                                     </div>
+                                   </div>
+                                 </div>

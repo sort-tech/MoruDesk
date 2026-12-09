@@ -1,0 +1,488 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 17:10:32 +0900
+Subject: [PATCH 07/20] MultiCode: image, video and speech gateway settings in
+ Settings > Providers
+
+---
+ packages/app/src/runtime/i18n/en.ts           |  17 ++-
+ packages/app/src/runtime/i18n/ko.ts           |  17 ++-
+ .../src/settings/providers/gateway-model.ts   |  38 ++++++
+ .../app/src/settings/providers/gateway.tsx    |  32 ++++-
+ packages/app/src/settings/providers/media.tsx | 129 ++++++++++++++++++
+ .../app/src/settings/providers/providers.tsx  |   2 +
+ packages/client/src/effect/api/api.ts         |   3 +
+ .../client/src/effect/generated/client.ts     |   2 +-
+ .../client/src/promise/generated/client.ts    |   2 +-
+ .../client/src/promise/generated/types.ts     |   3 +
+ packages/core/src/config.ts                   |  23 +++-
+ .../config/multicode-mcp-environment.test.ts  |  22 +++
+ packages/schema/src/config.ts                 |   5 +
+ 13 files changed, 284 insertions(+), 11 deletions(-)
+ create mode 100644 packages/app/src/settings/providers/media.tsx
+ create mode 100644 packages/core/test/config/multicode-mcp-environment.test.ts
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 7ed45acb..a066301b 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -458,10 +458,23 @@ export const dict = {
+   "multicode.gateway.address.hint": "For example http://192.168.0.3:4000. /v1 is added for you.",
+   "multicode.gateway.address.invalid": "Enter an http:// or https:// address.",
+   "multicode.gateway.key": "API key",
+-  "multicode.gateway.key.placeholder": "Leave empty to keep the current key",
+-  "multicode.gateway.key.hint": "Stored in MultiCode's credential store, not in a config file.",
++  "multicode.gateway.key.placeholder": "Enter the API key",
++  "multicode.gateway.key.saved": "A key is saved. Type a new one only to change it.",
++  "multicode.gateway.key.hint": "The key is kept in MultiCode's credential store, and also in the media tool entry of the global config file so the image, video and speech tools use the same key.",
+   "multicode.gateway.saved": "Gateway settings saved",
+   "multicode.gateway.missing": "No {{provider}} provider in the global config yet. Saving adds its address.",
++  "multicode.media.title": "Images, video and speech",
++  "multicode.media.description": "Connects the gateway's image, video and speech models to /image, /video, /voice and the task cards. They use the gateway address and API key above.",
++  "multicode.media.image": "Image model",
++  "multicode.media.video": "Video model",
++  "multicode.media.speech": "Speech model",
++  "multicode.media.voice": "Default voice",
++  "multicode.media.voice.female": "Female {{n}}",
++  "multicode.media.voice.male": "Male {{n}}",
++  "multicode.media.key.shared": "Uses the gateway API key above.",
++  "multicode.media.key.none": "No key is connected yet. Save the API key in the LiteLLM gateway section above once and it is used here too.",
++  "multicode.media.saved": "Image, video and speech settings saved",
++  "multicode.media.missing": "The media tools are not installed. Run the MultiCode install script to add them.",
+   "multicode.composer.image": "Create image",
+   "multicode.composer.video": "Create video",
+   "multicode.card.voice.title": "Make speech",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 6b402d13..8e8a76da 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -143,10 +143,23 @@ export const dict = {
+   "multicode.gateway.address.hint": "예: http://192.168.0.3:4000 (끝의 /v1은 자동으로 붙습니다)",
+   "multicode.gateway.address.invalid": "http:// 또는 https:// 주소를 입력하세요.",
+   "multicode.gateway.key": "API 키",
+-  "multicode.gateway.key.placeholder": "비워 두면 지금 키를 그대로 씁니다",
+-  "multicode.gateway.key.hint": "키는 설정 파일이 아니라 MultiCode 자격 증명 저장소에 보관됩니다.",
++  "multicode.gateway.key.placeholder": "API 키를 입력하세요",
++  "multicode.gateway.key.saved": "저장된 키가 있습니다. 바꿀 때만 새 키를 입력하세요.",
++  "multicode.gateway.key.hint": "키는 MultiCode 자격 증명 저장소에 보관되고, 이미지·영상·음성 도구도 같은 키를 쓰도록 전역 설정 파일의 media 도구 항목에도 저장됩니다.",
+   "multicode.gateway.saved": "게이트웨이 설정을 저장했습니다",
+   "multicode.gateway.missing": "전역 설정에 {{provider}} 프로바이더가 아직 없습니다. 저장하면 주소가 추가됩니다.",
++  "multicode.media.title": "이미지·영상·음성",
++  "multicode.media.description": "게이트웨이의 이미지·영상·음성 모델을 /image, /video, /voice 와 작업 카드에 연결합니다. 주소와 API 키는 위의 LiteLLM 게이트웨이 것을 같이 씁니다.",
++  "multicode.media.image": "이미지 모델",
++  "multicode.media.video": "영상 모델",
++  "multicode.media.speech": "음성 모델",
++  "multicode.media.voice": "기본 목소리",
++  "multicode.media.voice.female": "여성 {{n}}",
++  "multicode.media.voice.male": "남성 {{n}}",
++  "multicode.media.key.shared": "위의 게이트웨이 API 키를 같이 씁니다.",
++  "multicode.media.key.none": "아직 키가 연결되지 않았습니다. 위의 LiteLLM 게이트웨이에서 API 키를 한 번 저장하면 여기에도 같이 연결됩니다.",
++  "multicode.media.saved": "이미지·영상·음성 설정을 저장했습니다",
++  "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MultiCode 설치 스크립트를 실행하면 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+   "multicode.composer.video": "영상 만들기",
+   "multicode.card.voice.title": "음성 만들기",
+diff --git a/packages/app/src/settings/providers/gateway-model.ts b/packages/app/src/settings/providers/gateway-model.ts
+index 4b14f994..093409d9 100644
+--- a/packages/app/src/settings/providers/gateway-model.ts
++++ b/packages/app/src/settings/providers/gateway-model.ts
+@@ -50,3 +50,41 @@ function globalDocuments(entries: readonly ConfigEntry[]) {
+ 
+   return global.filter((entry): entry is Extract<ConfigEntry, { type: "document" }> => entry.type === "document")
+ }
++
++/** MultiCode: the MCP server that runs the gateway's image, video and speech tools. */
++export const MEDIA_SERVER = "media"
++
++export const MEDIA_DEFAULTS = { image: "sy-image", video: "sy-video", speech: "sy-tts", voice: "F1" } as const
++
++export const MEDIA_VOICES = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const
++
++type Media = {
++  image: string
++  video: string
++  speech: string
++  voice: string
++  /** True when a media key is saved for the tools, without revealing it. */
++  hasKey: boolean
++}
++
++/** The global config's media MCP server and its gateway settings, or undefined when it is not installed. */
++export function findMedia(entries: readonly ConfigEntry[]): Media | undefined {
++  const servers = globalDocuments(entries).map((entry) => entry.info.mcp?.servers?.[MEDIA_SERVER])
++  const server = servers.findLast((item) => item !== undefined)
++
++  if (!server) return undefined
++  const environment = (server.type === "local" ? server.environment : undefined) ?? {}
++
++  return {
++    image: environment["LITELLM_IMAGE_MODEL"] ?? MEDIA_DEFAULTS.image,
++    video: environment["LITELLM_VIDEO_MODEL"] ?? MEDIA_DEFAULTS.video,
++    speech: environment["LITELLM_TTS_MODEL"] ?? MEDIA_DEFAULTS.speech,
++    voice: environment["LITELLM_TTS_VOICE"] ?? MEDIA_DEFAULTS.voice,
++    hasKey: !!environment["LITELLM_MEDIA_KEY"],
++  }
++}
++
++/** The gateway's root address for the media tools, which add `/v1` themselves. */
++export function mediaBaseURL(baseURL: string) {
++  return baseURL.replace(/\/v1\/?$/, "")
++}
+diff --git a/packages/app/src/settings/providers/gateway.tsx b/packages/app/src/settings/providers/gateway.tsx
+index b08743ad..10776673 100644
+--- a/packages/app/src/settings/providers/gateway.tsx
++++ b/packages/app/src/settings/providers/gateway.tsx
+@@ -8,7 +8,7 @@ import { useServerSDK } from "@/runtime/server/client"
+ import { useData } from "@/runtime/server/current"
+ import { formatServerError } from "@/runtime/server/errors"
+ import { showToast } from "@/shell/notifications/toast"
+-import { DEFAULT_PROVIDER_ID, findGateway, normalizeBaseURL } from "./gateway-model"
++import { DEFAULT_PROVIDER_ID, findGateway, MEDIA_SERVER, mediaBaseURL, normalizeBaseURL } from "./gateway-model"
+ 
+ export function SettingsGateway(props: { directory: string | undefined }) {
+   const language = useLanguage()
+@@ -20,6 +20,16 @@ export function SettingsGateway(props: { directory: string | undefined }) {
+ 
+   onCleanup(sdk.event.on("config.updated", () => void refetch()))
+ 
++  // Whether a key is already saved, to show it masked. The key itself never comes back to the app.
++  const [saved, { refetch: refetchSaved }] = createResource(
++    () => gateway()?.providerID ?? (gateway.loading ? undefined : DEFAULT_PROVIDER_ID),
++    async (integrationID) => {
++      const integration = await sdk.api.integration.get({ integrationID, location: location() }).catch(() => undefined)
++
++      return !!integration?.data?.connections.some((item) => item.type === "credential")
++    },
++  )
++
+   const [address, setAddress] = createSignal<string>()
+   const [key, setKey] = createSignal("")
+   const [saving, setSaving] = createSignal(false)
+@@ -47,9 +57,22 @@ export function SettingsGateway(props: { directory: string | undefined }) {
+         data.location.integration.invalidate(location())
+       }
+ 
++      // One key for everything: the image, video and speech tools run as their own process and cannot read the
++      // credential store, so they get the same address and key in their environment. No-op without the media tools.
++      const media: Record<string, string> = {}
++
++      if (next && next !== gateway()?.baseURL) media["LITELLM_BASE_URL"] = mediaBaseURL(next)
++
++      if (typedKey) media["LITELLM_MEDIA_KEY"] = typedKey
++
++      if (Object.keys(media).length > 0) {
++        await sdk.api.experimental.config.update({ mcpEnvironment: { server: MEDIA_SERVER, environment: media } })
++      }
++
+       setAddress(undefined)
+       setKey("")
+       await refetch()
++      await refetchSaved()
+       showToast({ variant: "success", title: language.t("multicode.gateway.saved") })
+     } catch (error) {
+       showToast({
+@@ -94,12 +117,15 @@ export function SettingsGateway(props: { directory: string | undefined }) {
+           <TextInput
+             type="password"
+             value={key()}
+-            placeholder={language.t("multicode.gateway.key.placeholder")}
++            placeholder={saved() ? "**********" : language.t("multicode.gateway.key.placeholder")}
+             disabled={saving()}
+             autocomplete="off"
+             onInput={(event) => setKey(event.currentTarget.value)}
+           />
+-          <span class="text-11-regular text-v2-text-text-muted">{language.t("multicode.gateway.key.hint")}</span>
++          <span class="text-11-regular text-v2-text-text-muted">
++            {saved() ? `${language.t("multicode.gateway.key.saved")} ` : ""}
++            {language.t("multicode.gateway.key.hint")}
++          </span>
+         </label>
+         <div class="flex items-center gap-2">
+           <Button type="submit" variant="neutral" size="normal" disabled={!changed() || addressInvalid() || saving()}>
+diff --git a/packages/app/src/settings/providers/media.tsx b/packages/app/src/settings/providers/media.tsx
+new file mode 100644
+index 00000000..1bd278a3
+--- /dev/null
++++ b/packages/app/src/settings/providers/media.tsx
+@@ -0,0 +1,129 @@
++// MultiCode: connect the gateway's image, video and speech models to the media tools from Settings > Providers.
++// Model names and the voice go into the media MCP server's environment in the global config. The tools use the
++// gateway's own key, which the gateway section above copies there when it is saved.
++import { Button } from "@opencode/ui/button"
++import { TextInput } from "@opencode/ui/text-input"
++import { createResource, createSignal, For, onCleanup, Show } from "solid-js"
++import { createStore } from "solid-js/store"
++import { useLanguage } from "@/runtime/i18n/language"
++import { useServerSDK } from "@/runtime/server/client"
++import { formatServerError } from "@/runtime/server/errors"
++import { showToast } from "@/shell/notifications/toast"
++import { findGateway, findMedia, MEDIA_SERVER, MEDIA_VOICES, mediaBaseURL } from "./gateway-model"
++
++type Draft = { image?: string; video?: string; speech?: string; voice?: string }
++
++export function SettingsMedia() {
++  const language = useLanguage()
++  const sdk = useServerSDK()
++  const [state, { refetch }] = createResource(async () => {
++    const entries = await sdk.api.config.get()
++
++    return { media: findMedia(entries), gateway: findGateway(entries) }
++  })
++  onCleanup(sdk.event.on("config.updated", () => void refetch()))
++  const [draft, setDraft] = createStore<Draft>({})
++  const [saving, setSaving] = createSignal(false)
++
++  const media = () => state()?.media
++  const value = (field: keyof Draft) => draft[field] ?? media()?.[field] ?? ""
++  const changed = () =>
++    (Object.keys(draft) as (keyof Draft)[]).some((field) => draft[field] !== undefined && draft[field] !== media()?.[field])
++
++  const save = async () => {
++    if (saving() || !changed() || !media()) return
++    setSaving(true)
++
++    try {
++      const environment: Record<string, string | null> = {
++        LITELLM_IMAGE_MODEL: value("image").trim() || null,
++        LITELLM_VIDEO_MODEL: value("video").trim() || null,
++        LITELLM_TTS_MODEL: value("speech").trim() || null,
++        LITELLM_TTS_VOICE: value("voice") || null,
++      }
++      const baseURL = state()?.gateway?.baseURL
++
++      if (baseURL) environment["LITELLM_BASE_URL"] = mediaBaseURL(baseURL)
++      await sdk.api.experimental.config.update({ mcpEnvironment: { server: MEDIA_SERVER, environment } })
++      setDraft({ image: undefined, video: undefined, speech: undefined, voice: undefined })
++      await refetch()
++      showToast({ variant: "success", title: language.t("multicode.media.saved") })
++    } catch (error) {
++      showToast({
++        variant: "error",
++        title: language.t("common.requestFailed"),
++        description: formatServerError(error, language.t, language.t("common.requestFailed")),
++      })
++    } finally {
++      setSaving(false)
++    }
++  }
++
++  const ModelField = (field: "image" | "video" | "speech") => (
++    <label class="flex min-w-0 flex-1 flex-col gap-1">
++      <span class="text-12-medium">{language.t(`multicode.media.${field}`)}</span>
++      <TextInput
++        value={value(field)}
++        disabled={saving() || !media()}
++        spellcheck={false}
++        autocomplete="off"
++        onInput={(event) => setDraft(field, event.currentTarget.value)}
++      />
++    </label>
++  )
++
++  return (
++    <div class="settings-section" data-component="multicode-media-section">
++      <h3 class="settings-section-title">{language.t("multicode.media.title")}</h3>
++      <Show
++        when={state.loading || media()}
++        fallback={<p class="px-1 text-12-regular text-v2-text-text-muted">{language.t("multicode.media.missing")}</p>}
++      >
++        <form
++          class="flex flex-col gap-3 px-1"
++          onSubmit={(event) => {
++            event.preventDefault()
++            void save()
++          }}
++        >
++          <span class="text-11-regular text-v2-text-text-muted">{language.t("multicode.media.description")}</span>
++          <div class="flex flex-wrap gap-3">
++            {ModelField("image")}
++            {ModelField("video")}
++            {ModelField("speech")}
++          </div>
++          <label class="flex flex-col gap-1">
++            <span class="text-12-medium">{language.t("multicode.media.voice")}</span>
++            <div class="flex flex-wrap gap-1" role="radiogroup">
++              <For each={MEDIA_VOICES}>
++                {(voice) => (
++                  <Button
++                    type="button"
++                    role="radio"
++                    aria-checked={value("voice") === voice}
++                    variant={value("voice") === voice ? "neutral" : "ghost-muted"}
++                    size="small"
++                    disabled={saving() || !media()}
++                    onClick={() => setDraft("voice", voice)}
++                  >
++                    {language.t(voice.startsWith("F") ? "multicode.media.voice.female" : "multicode.media.voice.male", {
++                      n: voice.slice(1),
++                    })}
++                  </Button>
++                )}
++              </For>
++            </div>
++          </label>
++          <span class="text-11-regular text-v2-text-text-muted">
++            {language.t(media()?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
++          </span>
++          <div class="flex items-center gap-2">
++            <Button type="submit" variant="neutral" size="normal" disabled={!changed() || saving() || !media()}>
++              {saving() ? language.t("common.saving") : language.t("common.save")}
++            </Button>
++          </div>
++        </form>
++      </Show>
++    </div>
++  )
++}
+diff --git a/packages/app/src/settings/providers/providers.tsx b/packages/app/src/settings/providers/providers.tsx
+index f700a4a9..17cee74d 100644
+--- a/packages/app/src/settings/providers/providers.tsx
++++ b/packages/app/src/settings/providers/providers.tsx
+@@ -20,6 +20,7 @@ import { activeProviderAccount, providerAccounts, type ProviderAccount } from ".
+ import { AccountNameInput } from "./account-name"
+ import { SettingsGoUsage } from "./go-usage"
+ import { SettingsGateway } from "./gateway"
++import { SettingsMedia } from "./media"
+ import { useProviderAccountActions } from "./account-actions"
+ import {
+   availableProviders,
+@@ -488,6 +489,7 @@ export const SettingsProviders: Component<{
+ 
+       <div class="settings-tab-body settings-tab-body--sectioned settings-providers">
+         <SettingsGateway directory={props.directory} />
++        <SettingsMedia />
+         <div class="settings-section" data-component="connected-providers-section">
+           <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+           <SettingsList variant="catalog">
+diff --git a/packages/client/src/effect/api/api.ts b/packages/client/src/effect/api/api.ts
+index 13e649ea..aa164a05 100644
+--- a/packages/client/src/effect/api/api.ts
++++ b/packages/client/src/effect/api/api.ts
+@@ -3229,6 +3229,9 @@ export type ExperimentalConfigUpdateInput = {
+   readonly shell?: string | null | undefined
+   readonly agents?: { readonly title?: { readonly model?: string | null | undefined } | undefined } | undefined
+   readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
++  readonly mcpEnvironment?:
++    | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
++    | undefined
+ }
+ export type ExperimentalConfigUpdateOutput = void
+ export type ExperimentalConfigUpdateOperation<E = never> = (
+diff --git a/packages/client/src/effect/generated/client.ts b/packages/client/src/effect/generated/client.ts
+index 464e4e13..aa2f7599 100644
+--- a/packages/client/src/effect/generated/client.ts
++++ b/packages/client/src/effect/generated/client.ts
+@@ -2388,7 +2388,7 @@ const adaptGroupConfig = (raw: RawClient["server.config"]) => ({
+ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (input?: ExperimentalConfigUpdateInput) =>
+   preserveEffect<ExperimentalConfigUpdateOutput>()(
+     raw["config.update"]({
+-      payload: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"] },
++      payload: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+     }).pipe(Effect.mapError(mapClientError)),
+   )
+ 
+diff --git a/packages/client/src/promise/generated/client.ts b/packages/client/src/promise/generated/client.ts
+index 8080cdd7..cb92f641 100644
+--- a/packages/client/src/promise/generated/client.ts
++++ b/packages/client/src/promise/generated/client.ts
+@@ -2276,7 +2276,7 @@ export function make(options: ClientOptions) {
+             {
+               method: "PATCH",
+               path: `/api/experimental/config`,
+-              body: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"] },
++              body: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+               successStatus: 204,
+               declaredStatuses: [400, 401, 404],
+               empty: true,
+diff --git a/packages/client/src/promise/generated/types.ts b/packages/client/src/promise/generated/types.ts
+index 681199fd..23b50c91 100644
+--- a/packages/client/src/promise/generated/types.ts
++++ b/packages/client/src/promise/generated/types.ts
+@@ -5610,6 +5610,9 @@ export type ExperimentalConfigUpdateInput = {
+   readonly shell?: string | null | undefined
+   readonly agents?: { readonly title?: { readonly model?: string | null } } | undefined
+   readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
++  readonly mcpEnvironment?:
++    | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
++    | undefined
+ }
+ 
+ export type ExperimentalConfigUpdateOutput = void
+diff --git a/packages/core/src/config.ts b/packages/core/src/config.ts
+index 2f4b6962..22ce2c17 100644
+--- a/packages/core/src/config.ts
++++ b/packages/core/src/config.ts
+@@ -616,8 +616,27 @@ export const node = configured()
+ function applyPatch(text: string, patch: Patch) {
+   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
+   const withBaseURL = patch.providerBaseURL ? applyProviderBaseURLPatch(withShell, patch.providerBaseURL) : withShell
+-  if (patch.agents?.title?.model === undefined) return withBaseURL
+-  return applyTitleModelPatch(withBaseURL, patch.agents.title.model)
++  const withMcp = patch.mcpEnvironment ? applyMcpEnvironmentPatch(withBaseURL, patch.mcpEnvironment) : withBaseURL
++  if (patch.agents?.title?.model === undefined) return withMcp
++  return applyTitleModelPatch(withMcp, patch.agents.title.model)
++}
++
++// MultiCode: sets each variable on the MCP server, in V1 (`mcp.<name>`) or native (`mcp.servers.<name>`) form,
++// leaving the file alone when the server is not there. A null value removes the variable.
++export function applyMcpEnvironmentPatch(
++  text: string,
++  input: { server: string; environment: Readonly<Record<string, string | null>> },
++) {
++  const parsed: unknown = parse(text, [], { allowTrailingComma: true })
++  if (!isRecord(parsed) || !isRecord(parsed.mcp)) return text
++  const native = isRecord(parsed.mcp.servers) && isRecord(parsed.mcp.servers[input.server])
++  const legacy = !native && isRecord(parsed.mcp[input.server])
++  if (!native && !legacy) return text
++  const base = native ? ["mcp", "servers", input.server, "environment"] : ["mcp", input.server, "environment"]
++  return Object.entries(input.environment).reduce(
++    (next, [name, value]) => editConfigJson(next, [...base, name], value ?? undefined),
++    text,
++  )
+ }
+ 
+ // MultiCode: a V1 file keeps `provider.<id>.options.baseURL`; a native file, or one without that provider, gets
+diff --git a/packages/core/test/config/multicode-mcp-environment.test.ts b/packages/core/test/config/multicode-mcp-environment.test.ts
+new file mode 100644
+index 00000000..60170768
+--- /dev/null
++++ b/packages/core/test/config/multicode-mcp-environment.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, test } from "bun:test"
++import { applyMcpEnvironmentPatch } from "../../src/config"
++
++describe("MultiCode MCP environment patch", () => {
++  test("sets and clears variables on a V1 server", () => {
++    const text = JSON.stringify({ mcp: { media: { type: "local", command: ["x"], environment: { A: "1", B: "2" } } } })
++    const next = JSON.parse(applyMcpEnvironmentPatch(text, { server: "media", environment: { A: "9", B: null, C: "3" } }))
++    expect(next.mcp.media.environment).toEqual({ A: "9", C: "3" })
++    expect(next.mcp.media.command).toEqual(["x"])
++  })
++
++  test("sets variables on a native server", () => {
++    const text = JSON.stringify({ mcp: { servers: { media: { type: "local", command: ["x"] } } } })
++    const next = JSON.parse(applyMcpEnvironmentPatch(text, { server: "media", environment: { A: "1" } }))
++    expect(next.mcp.servers.media.environment).toEqual({ A: "1" })
++  })
++
++  test("leaves the file alone when the server is missing", () => {
++    const text = JSON.stringify({ provider: {} })
++    expect(applyMcpEnvironmentPatch(text, { server: "media", environment: { A: "1" } })).toBe(text)
++  })
++})
+diff --git a/packages/schema/src/config.ts b/packages/schema/src/config.ts
+index 68758842..02f9f8ee 100644
+--- a/packages/schema/src/config.ts
++++ b/packages/schema/src/config.ts
+@@ -132,6 +132,11 @@ export const Patch = Schema.Struct({
+     providerID: Schema.String,
+     baseURL: Schema.String,
+   }).pipe(optional),
++  /** MultiCode: set or clear (null) environment variables of one MCP server already in the global config file. */
++  mcpEnvironment: Schema.Struct({
++    server: Schema.String,
++    environment: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
++  }).pipe(optional),
+ }).annotate({ identifier: "Config.Patch" })
+ export interface Patch extends Schema.Schema.Type<typeof Patch> {}
+ 
