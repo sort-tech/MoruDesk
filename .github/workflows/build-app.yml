@@ -93,7 +93,8 @@ jobs:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
 
       - name: Check Python is in the app
-        run: find "$RUNNER_TEMP/opencode" -path '*/resources/python/python.exe' | grep .
+        # The installer wraps $RUNNER_TEMP/app, the unpacked app the first pack made; the second pack removes its own dist.
+        run: test -f "$RUNNER_TEMP/app/resources/python/python.exe" && cat "$RUNNER_TEMP/app/resources/python/multicode-runtime.txt"
 
       - uses: actions/upload-artifact@v4
         with:
