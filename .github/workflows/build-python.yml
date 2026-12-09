@@ -1,0 +1,76 @@
+# Builds the portable Python bundle (runtime/build-python.sh) that install-opencode.ps1 unpacks, checks it on
+# Windows, and publishes it to the rolling "python-runtime" GitHub release when runtime/ changes on main.
+name: build-python
+
+on:
+  pull_request:
+    paths: ["runtime/**", ".github/workflows/build-python.yml"]
+  push:
+    branches: [main]
+    paths: ["runtime/**", ".github/workflows/build-python.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-x64:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build bundle
+        run: PYTHON=python runtime/build-python.sh "$RUNNER_TEMP/out"
+
+      # Installs the bundle the way users get it (Windows PowerShell 5.1, install-python.ps1) and runs mc-python.
+      - name: Install and smoke test
+        shell: powershell
+        run: |
+          .\install-python.ps1 -Zip "$env:RUNNER_TEMP\out\multicode-python-win64.zip"
+          $mc = "$env:LOCALAPPDATA\MultiCode\bin\mc-python.cmd"
+          $dir = "$env:RUNNER_TEMP\check"; New-Item -ItemType Directory -Force $dir | Out-Null
+          # ASCII only here: the runner's script file encoding must not matter. Korean text comes from \u escapes.
+          [IO.File]::WriteAllText("$dir\t.py", @"
+          import sys, pandas as pd, duckdb, docx, pptx, pypdf, matplotlib.pyplot as plt
+          d = sys.argv[1]
+          region, sales, seoul, busan = '\uc9c0\uc5ed', '\ub9e4\ucd9c', '\uc11c\uc6b8', '\ubd80\uc0b0'
+          with open(d + r'\a.csv', 'w', encoding='cp949') as f:
+              f.write(f'{region},{sales}\n{seoul},100\n{busan},50\n{seoul},30\n')
+          df = pd.read_csv(d + r'\a.csv', encoding='cp949')
+          assert df[sales].sum() == 180
+          df.to_csv(d + r'\b.csv', index=False, encoding='utf-8')
+          print(duckdb.sql(f"SELECT \"{region}\", SUM(\"{sales}\") AS s FROM read_csv('{d}/b.csv') GROUP BY 1 ORDER BY 2").fetchall())
+          df.to_excel(d + r'\a.xlsx', index=False)
+          plt.bar(df[region], df[sales]); plt.savefig(d + r'\a.png')
+          print('ok', sys.version)
+          "@, (New-Object Text.UTF8Encoding $false))
+          & $mc "$dir\t.py" $dir
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$dir\a.xlsx") -or -not (Test-Path "$dir\a.png")) { exit 1 }
+          # second run must notice the same version and skip unpacking
+          .\install-python.ps1 -Zip "$env:RUNNER_TEMP\out\multicode-python-win64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multicode-python-win64
+          path: ${{ runner.temp }}/out/*
+
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: python-runtime
+          name: Portable Python runtime
+          prerelease: true
+          body: install-opencode.ps1 이 내려받아 %LOCALAPPDATA%\MultiCode\python 에 푸는 휴대용 파이썬입니다. 인터넷이 안 되는 PC 는 multicode-python-win64.zip 을 install.cmd 옆에 두고 설치하세요.
+          files: |
+            ${{ runner.temp }}/out/multicode-python-win64.zip
+            ${{ runner.temp }}/out/multicode-python-win64.version

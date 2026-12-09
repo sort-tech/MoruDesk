@@ -7,10 +7,12 @@
 ## 설치
 1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
 2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
+   - 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
 
 ## 업데이트
 - 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
 - 배포하는 쪽: `config\` 를 고쳐 커밋한 뒤 GitHub 에서 새 릴리즈(예: `v1.1.0`)를 만들면 각 PC 에 다음 날 반영됩니다.
+- 휴대용 파이썬도 같은 작업에서 `python-runtime` 릴리즈에 새 버전이 있으면 갱신합니다.
 - 바로 받으려면: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\.config\opencode\update-config.ps1 -Force`
 - 자동 업데이트를 원하지 않으면 `install.cmd -NoAutoUpdate`
 
@@ -23,7 +25,9 @@
    - 이미지/영상 생성 MCP 서버(`media`) 등록
    - 기존 파일은 `opencode.json.bak-날짜` 로 백업
 5. `config\` 폴더 내용(지침, 명령, 스킬, MCP 스크립트)을 전역 설정 폴더로 복사
-6. Python 이 있으면 문서 작업용 라이브러리 설치 (python-pptx, python-docx, openpyxl, pandas, pypdf)
+6. 휴대용 파이썬 설치: `%LOCALAPPDATA%\MultiCode\python` 에 압축만 풀고 `mc-python` 명령을 PATH 에 추가 (PC 에 파이썬이 없어도 됨, 관리자 권한 불필요)
+   - pandas, duckdb, openpyxl, python-docx, python-pptx, pypdf, matplotlib 포함 (`runtime\requirements.txt`)
+   - 묶음은 `install.cmd` 옆의 zip → GitHub 릴리즈 `python-runtime` 순으로 찾음
 7. OpenCode 백그라운드 서버 재시작 후 테스트 질문 1회
 
 ## 기본으로 들어가는 기능
@@ -37,6 +41,7 @@
 | 명령 | `/image` `/video` | 이미지·영상 생성 (sy-image, sy-video) |
 | 명령 | `/review` | 코드 변경사항 리뷰 |
 | 스킬 | office-pptx, office-docx, office-xlsx, pdf | 문서 파일 만들기·읽기 방법 |
+| 스킬 | data-analysis | 큰 CSV·엑셀 집계·그래프 (pandas / duckdb) |
 | MCP | media | 게이트웨이 이미지/영상 생성 도구 |
 | 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
 
@@ -46,6 +51,7 @@ install.cmd -ApiKey sk-xxxx                 # 키를 묻지 않고 바로 사용
 install.cmd -GatewayUrl http://10.0.0.5:4000
 install.cmd -DefaultModel sy-gemma
 install.cmd -SkipInstall -SkipTest -SkipPython
+install.cmd -PythonZip D:\multicode-python-win64.zip
 ```
 키를 스크립트나 이 폴더에 적어 두지 마세요. 사람마다 자기 키를 쓰는 것을 권장합니다.
 

@@ -229,7 +229,7 @@ Select-String -Path "$env:USERPROFILE\.local\share\opencode\log\opencode.log" -P
 
 ---
 
-## 7. 문서 스킬 (`skills\`)
+## 7. 문서·데이터 스킬 (`skills\`)과 휴대용 파이썬
 
 v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 읽습니다(Claude Code 스킬과 같은 형식: frontmatter 의 `name`, `description` + 본문).
 
@@ -239,12 +239,40 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 | `office-docx` | python-docx |
 | `office-xlsx` | openpyxl, pandas |
 | `pdf` | pypdf |
+| `data-analysis` | pandas, duckdb, matplotlib (큰 CSV: 구조만 보고 → 코드로 처리 → 결과만 읽기) |
 
-스킬은 "파이썬 스크립트를 `generated\` 에 쓰고 실행" 하는 방법을 알려 줍니다. 그래서 PC 에 Python 3 와 라이브러리가 필요합니다:
+스킬은 "파이썬 스크립트를 `generated\` 에 쓰고 `mc-python` 으로 실행" 하는 방법을 알려 줍니다. 사용자 PC 에 파이썬이 없어도 되도록 **휴대용 파이썬**을 함께 설치합니다.
 
-```powershell
-python -m pip install --user python-pptx python-docx openpyxl pandas pypdf
+### 7-1. 휴대용 파이썬 구성
+
 ```
+%LOCALAPPDATA%\MultiCode\python\      공식 embeddable 파이썬 3.12 + 라이브러리 (Lib\site-packages)
+  multicode-runtime.txt               버전 (파이썬 버전 + 라이브러리 목록 해시)
+%LOCALAPPDATA%\MultiCode\bin\         사용자 PATH 에 추가됨
+  mc-python.cmd                       cmd/PowerShell 용 (UTF-8 출력, matplotlib Agg 설정 후 python.exe 실행)
+  mc-python                           Git Bash 용
+```
+
+- 라이브러리 목록: `runtime\requirements.txt` (pandas, duckdb, openpyxl, xlsxwriter, xlrd, python-docx, python-pptx, pypdf, matplotlib, pip)
+- 관리자 권한·인터넷 없이 압축만 풀어 설치합니다. PC 에 이미 있는 Python 과 부딪히지 않습니다.
+- 라이브러리를 더 넣어야 하면: `mc-python -m pip install 이름` (휴대용 폴더에 설치됨). 모든 PC 에 넣으려면 `runtime\requirements.txt` 에 추가합니다.
+
+### 7-2. 묶음 만들기와 배포
+
+- `runtime\build-python.sh` 가 python.org 의 embeddable zip 과 윈도우용 wheel 을 받아 `multicode-python-win64.zip`(약 80MB)을 만듭니다. 어느 OS 에서나 돌아갑니다.
+- GitHub Actions `build-python` 이 Windows 에서 묶음을 만들고, `install-python.ps1` 로 실제 설치한 뒤 한글 CSV 집계·엑셀·그래프를 돌려 확인합니다.
+- `runtime\` 가 main 에 반영되면 같은 워크플로가 GitHub 릴리즈 **`python-runtime`**(사전 릴리즈, 매번 덮어씀)에 `multicode-python-win64.zip` 과 `.version` 파일을 올립니다. 사전 릴리즈라서 `update-config.ps1` 이 보는 "최신 릴리즈" 에는 잡히지 않습니다.
+
+### 7-3. 설치 (`install-python.ps1`)
+
+묶음을 찾는 순서:
+1. `-Zip` 인자, 또는 `install.cmd` 옆의 `multicode-python-win64.zip` (인터넷이 안 되는 PC)
+2. GitHub 릴리즈 `python-runtime` 에서 내려받기 (`.version` 이 설치된 버전과 같으면 받지 않음)
+3. 둘 다 안 되고 PC 에 Python 이 있으면 그 Python 에 pip 로 라이브러리 설치 (예전 방식)
+
+새 폴더에 푼 뒤 바꿔치기하므로, 파이썬이 실행 중이면 실패하고 기존 것은 그대로 남습니다. `update-config.ps1` 도 매일 `install-python.ps1 -UpdateOnly` 를 불러, 이미 설치된 PC 만 새 버전으로 갱신합니다.
+
+PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCode 가 켜져 있었다면 완전히 종료 후 다시 실행해야 `mc-python` 이 잡힙니다.
 
 ---
 
@@ -255,7 +283,9 @@ python -m pip install --user python-pptx python-docx openpyxl pandas pypdf
 ```
 install.cmd               더블클릭 실행 (install-opencode.ps1 호출)
 install-opencode.ps1      설치 본체
+install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
 update-config.ps1         config\ 자동 업데이트
+runtime\                  휴대용 파이썬 묶음 만들기 (build-python.sh, requirements.txt)
 config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더로 복사됨
 ```
 
@@ -267,14 +297,15 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 4. `opencode.json` 백업(`.bak-날짜`) 후 `provider.litellm`, `mcp.media`, `enabled_providers`, `model`, `small_model` 만 갱신 (다른 설정은 유지)
 5. `config\` 내용을 설정 폴더로 복사
 6. `update-config.ps1` 복사 + 작업 스케줄러 `MultiCode-ConfigUpdate` (매일 09:00) 등록
-7. Python 이 있으면 문서 라이브러리 설치
+7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장)
 8. `opencode service restart` 후 테스트 질문
 
-옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-NoAutoUpdate`
+옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
 자동 업데이트(`update-config.ps1`):
 - GitHub `sort-tech/MultiCode` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
 - 받은 버전은 `.config\opencode\.multicode-version` 에 기록, 같으면 건너뜀.
+- 끝에 휴대용 파이썬도 새 버전이 있으면 갱신합니다(설치돼 있는 PC 만).
 - 배포: `config\` 수정 → 커밋 → GitHub 에서 새 릴리즈(`v1.1.0` 등) 생성 → 각 PC 다음 날 09:00 반영.
 - 비공개 저장소로 바꾸면 PC 마다 `MULTICODE_GITHUB_TOKEN` 환경변수(읽기 전용 토큰)가 필요합니다.
 

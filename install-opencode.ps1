@@ -7,7 +7,7 @@
   2) API 키를 사용자 환경변수 LITELLM_API_KEY 로 등록 (설정 파일에는 키를 적지 않음)
   3) 게이트웨이에서 채팅용 모델 목록을 읽어 %USERPROFILE%\.config\opencode\opencode.json 에 공급자 등록
      (기존 파일이 있으면 .bak-날짜 로 백업 후 litellm 공급자 부분만 갱신)
-  4) config 폴더(지침/명령/스킬/MCP)를 전역 설정 폴더로 복사, Python 문서 라이브러리 설치
+  4) config 폴더(지침/명령/스킬/MCP)를 전역 설정 폴더로 복사, 휴대용 파이썬(install-python.ps1) 설치
   5) OpenCode 백그라운드 서버 재시작 후 테스트 호출
 
 .EXAMPLE
@@ -25,6 +25,7 @@ param(
   [switch]$SkipInstall,
   [switch]$SkipTest,
   [switch]$SkipPython,
+  [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
   [switch]$NoAutoUpdate
 )
 
@@ -177,16 +178,13 @@ if (-not $NoAutoUpdate -and (Test-Path $updater)) {
   if ($LASTEXITCODE -eq 0) { Ok '작업 스케줄러에 MultiCode-ConfigUpdate 등록' } else { Warn '작업 스케줄러 등록 실패 (수동 업데이트: update-config.ps1 실행)' }
 }
 
-# ---------------------------------------------------------------- 5-1. 문서 스킬용 파이썬 라이브러리
-if (-not $SkipPython) {
-  Step '문서 작업용 파이썬 라이브러리 (워드/엑셀/파워포인트/PDF)'
-  $py = Get-Command python -ErrorAction SilentlyContinue
-  if ($py -and $py.Source -notmatch 'WindowsApps') {
-    & $py.Source -m pip install --user --quiet --disable-pip-version-check python-pptx python-docx openpyxl pandas pypdf
-    if ($LASTEXITCODE -eq 0) { Ok '설치 완료' } else { Warn 'pip 설치 실패. 문서 스킬은 처음 쓸 때 다시 설치를 시도합니다.' }
-  } else {
-    Warn 'Python 이 없어 건너뜁니다. 워드/엑셀/파워포인트/PDF 기능을 쓰려면 Python 3 를 설치한 뒤 이 스크립트를 다시 실행하세요.'
-  }
+# ---------------------------------------------------------------- 5-1. 휴대용 파이썬 (문서·데이터 스킬용)
+$pyInstaller = Join-Path $ScriptDir 'install-python.ps1'
+if (-not $SkipPython -and (Test-Path $pyInstaller)) {
+  Step '휴대용 파이썬 (워드/엑셀/파워포인트/PDF/데이터 분석)'
+  Copy-Item $pyInstaller (Join-Path $ConfigDir 'install-python.ps1') -Force   # 자동 업데이트가 사용
+  try { & $pyInstaller -Zip $PythonZip }
+  catch { Warn ("파이썬 설치 실패: " + $_.Exception.Message + "  (나중에 install-python.ps1 만 다시 실행해도 됩니다)") }
 }
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
@@ -205,4 +203,4 @@ if ($cli) {
   }
 }
 
-Write-Host "`n완료. OpenCode 를 열어 사용하세요." -ForegroundColor Green
+Write-Host "`n완료. OpenCode 를 열어 사용하세요. (이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
