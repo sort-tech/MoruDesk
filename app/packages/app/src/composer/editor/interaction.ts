@@ -857,6 +857,19 @@ export function createComposerEditor(input: {
     setQuery(value: string) {
       dispatch({ type: "popover.query", value })
     },
+    /** MultiCode: put `/name ` in front of what is typed, replacing a leading slash command, and focus the editor. */
+    startCommand(name: string) {
+      const typed = draft.state.prompt
+        .filter((part) => !isAttachment(part))
+        .map((part) => ("content" in part ? part.content : ""))
+        .join("")
+      const rest = typed.replace(/^\/\S+\s*/, "")
+      const text = `/${name} ${rest}`
+      draft.setText(text)
+      dispatch({ type: "popover.close" })
+      dispatch(DRAFT_EDITED)
+      restoreFocus(text.length)
+    },
   }
 }
 

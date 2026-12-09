@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Badge } from "@opencode/ui/badge"
@@ -89,7 +89,44 @@ export function Composer(props: {
           />
         }
       />
+      <ComposerMediaActions model={props.model} disabled={props.readOnly} />
     </div>
+  )
+}
+
+// MultiCode: one-click starts for the gateway's image and video commands, shown when the server has them.
+const MEDIA_COMMANDS = [
+  { name: "image", icon: "outline-photo", label: "multicode.composer.image" },
+  { name: "video", icon: "outline-video", label: "multicode.composer.video" },
+] as const
+
+function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean }) {
+  const language = useLanguage()
+  const available = createMemo(() => {
+    const names = new Set(props.model.serverCommands ?? [])
+
+    return MEDIA_COMMANDS.filter((item) => names.has(item.name))
+  })
+
+  return (
+    <Show when={!props.disabled && available().length > 0}>
+      <div data-slot="composer-media-actions" class="flex items-center gap-1 px-1">
+        <For each={available()}>
+          {(item) => (
+            <Button
+              variant="ghost-muted"
+              size="small"
+              icon={item.icon}
+              data-action={`composer-${item.name}`}
+              onMouseDown={(event: MouseEvent) => event.preventDefault()}
+              onClick={() => props.model.startCommand(item.name)}
+            >
+              {language.t(item.label)}
+            </Button>
+          )}
+        </For>
+      </div>
+    </Show>
   )
 }
 

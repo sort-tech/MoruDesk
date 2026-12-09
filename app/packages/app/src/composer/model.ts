@@ -72,6 +72,8 @@ function sameAttachmentMentions(a: readonly AttachmentMentionPart[], b: readonly
 
 export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
+  /** MultiCode: names of the server's slash commands for this directory, such as `image` or `video`. */
+  readonly serverCommands?: readonly string[]
 }
 
 const sendFailedTitle = {
@@ -682,6 +684,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })
+  Object.defineProperty(controller, "serverCommands", {
+    get: () => (data.location.command.list({ directory: sdk().directory }) ?? []).map((item) => item.name),
+  })
 
   command.register("composer-editor", () => [
     {

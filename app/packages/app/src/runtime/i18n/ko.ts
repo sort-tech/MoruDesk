@@ -138,6 +138,8 @@ export const dict = {
   "prompt.placeholder.normal": '무엇이든 물어보세요… "{{example}}"',
   "prompt.mode.shell": "Shell",
   "prompt.mode.normal": "프롬프트",
+  "multicode.composer.image": "이미지 만들기",
+  "multicode.composer.video": "영상 만들기",
   "prompt.action.attachFile": "파일 추가",
   "prompt.toast.attachmentDuplicate.title": "이 파일은 이미 업로드되었습니다",
   "prompt.toast.uploading.percent": "{{percent}}%",

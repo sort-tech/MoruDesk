@@ -453,6 +453,8 @@ export const dict = {
   "session.child.status.failed": "Failed",
   "session.child.status.interrupted": "Interrupted",
 
+  "multicode.composer.image": "Create image",
+  "multicode.composer.video": "Create video",
   "prompt.action.attachFile": "Add files",
 
   "prompt.toast.attachmentDuplicate.title": "This file has already been uploaded",
