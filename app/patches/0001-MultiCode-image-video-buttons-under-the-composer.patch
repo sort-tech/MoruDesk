@@ -1,0 +1,147 @@
+From 1dcba3ff0a9f86ec4530fd8f4340ee96dd76647b Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 06:33:17 +0000
+Subject: [PATCH 1/3] MultiCode: image/video buttons under the composer
+
+---
+ packages/app/src/composer/composer.tsx        | 39 ++++++++++++++++++-
+ .../app/src/composer/editor/interaction.ts    | 13 +++++++
+ packages/app/src/composer/model.ts            |  5 +++
+ packages/app/src/runtime/i18n/en.ts           |  2 +
+ packages/app/src/runtime/i18n/ko.ts           |  2 +
+ 5 files changed, 60 insertions(+), 1 deletion(-)
+
+diff --git a/packages/app/src/composer/composer.tsx b/packages/app/src/composer/composer.tsx
+index 6ffe6d23..0440c120 100644
+--- a/packages/app/src/composer/composer.tsx
++++ b/packages/app/src/composer/composer.tsx
+@@ -1,4 +1,4 @@
+-import { Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
++import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+ import { makeEventListener } from "@solid-primitives/event-listener"
+ import { createMediaQuery } from "@solid-primitives/media"
+ import { Badge } from "@opencode/ui/badge"
+@@ -89,10 +89,47 @@ export function Composer(props: {
+           />
+         }
+       />
++      <ComposerMediaActions model={props.model} disabled={props.readOnly} />
+     </div>
+   )
+ }
+ 
++// MultiCode: one-click starts for the gateway's image and video commands, shown when the server has them.
++const MEDIA_COMMANDS = [
++  { name: "image", icon: "outline-photo", label: "multicode.composer.image" },
++  { name: "video", icon: "outline-video", label: "multicode.composer.video" },
++] as const
++
++function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean }) {
++  const language = useLanguage()
++  const available = createMemo(() => {
++    const names = new Set(props.model.serverCommands ?? [])
++
++    return MEDIA_COMMANDS.filter((item) => names.has(item.name))
++  })
++
++  return (
++    <Show when={!props.disabled && available().length > 0}>
++      <div data-slot="composer-media-actions" class="flex items-center gap-1 px-1">
++        <For each={available()}>
++          {(item) => (
++            <Button
++              variant="ghost-muted"
++              size="small"
++              icon={item.icon}
++              data-action={`composer-${item.name}`}
++              onMouseDown={(event: MouseEvent) => event.preventDefault()}
++              onClick={() => props.model.startCommand(item.name)}
++            >
++              {language.t(item.label)}
++            </Button>
++          )}
++        </For>
++      </div>
++    </Show>
++  )
++}
++
+ function ComposerModelControl(props: {
+   loading: boolean
+   preview: boolean
+diff --git a/packages/app/src/composer/editor/interaction.ts b/packages/app/src/composer/editor/interaction.ts
+index 0279d1cc..44468eb8 100644
+--- a/packages/app/src/composer/editor/interaction.ts
++++ b/packages/app/src/composer/editor/interaction.ts
+@@ -857,6 +857,19 @@ export function createComposerEditor(input: {
+     setQuery(value: string) {
+       dispatch({ type: "popover.query", value })
+     },
++    /** MultiCode: put `/name ` in front of what is typed, replacing a leading slash command, and focus the editor. */
++    startCommand(name: string) {
++      const typed = draft.state.prompt
++        .filter((part) => !isAttachment(part))
++        .map((part) => ("content" in part ? part.content : ""))
++        .join("")
++      const rest = typed.replace(/^\/\S+\s*/, "")
++      const text = `/${name} ${rest}`
++      draft.setText(text)
++      dispatch({ type: "popover.close" })
++      dispatch(DRAFT_EDITED)
++      restoreFocus(text.length)
++    },
+   }
+ }
+ 
+diff --git a/packages/app/src/composer/model.ts b/packages/app/src/composer/model.ts
+index cd048116..9409125c 100644
+--- a/packages/app/src/composer/model.ts
++++ b/packages/app/src/composer/model.ts
+@@ -72,6 +72,8 @@ function sameAttachmentMentions(a: readonly AttachmentMentionPart[], b: readonly
+ 
+ export type ComposerModel = ComposerEditorModel & {
+   readonly model: ComposerControls["model"]
++  /** MultiCode: names of the server's slash commands for this directory, such as `image` or `video`. */
++  readonly serverCommands?: readonly string[]
+ }
+ 
+ const sendFailedTitle = {
+@@ -682,6 +684,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
+   })
+ 
+   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })
++  Object.defineProperty(controller, "serverCommands", {
++    get: () => (data.location.command.list({ directory: sdk().directory }) ?? []).map((item) => item.name),
++  })
+ 
+   command.register("composer-editor", () => [
+     {
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index a4c38ee0..c2aee011 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -453,6 +453,8 @@ export const dict = {
+   "session.child.status.failed": "Failed",
+   "session.child.status.interrupted": "Interrupted",
+ 
++  "multicode.composer.image": "Create image",
++  "multicode.composer.video": "Create video",
+   "prompt.action.attachFile": "Add files",
+ 
+   "prompt.toast.attachmentDuplicate.title": "This file has already been uploaded",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 5921455d..f3478d2f 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -138,6 +138,8 @@ export const dict = {
+   "prompt.placeholder.normal": '무엇이든 물어보세요… "{{example}}"',
+   "prompt.mode.shell": "Shell",
+   "prompt.mode.normal": "프롬프트",
++  "multicode.composer.image": "이미지 만들기",
++  "multicode.composer.video": "영상 만들기",
+   "prompt.action.attachFile": "파일 추가",
+   "prompt.toast.attachmentDuplicate.title": "이 파일은 이미 업로드되었습니다",
+   "prompt.toast.uploading.percent": "{{percent}}%",
+-- 
+2.43.0
+

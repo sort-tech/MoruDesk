@@ -1,0 +1,423 @@
+From 626ae7b2c8442e2cff61ec4e0234956b45ccd5ad Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 06:36:37 +0000
+Subject: [PATCH 2/3] MultiCode: LiteLLM gateway address and key in Settings >
+ Providers
+
+---
+ packages/app/src/runtime/i18n/en.ts           |   9 ++
+ packages/app/src/runtime/i18n/ko.ts           |   9 ++
+ .../settings/providers/gateway-model.test.ts  |  22 ++++
+ .../src/settings/providers/gateway-model.ts   |  52 ++++++++
+ .../app/src/settings/providers/gateway.tsx    | 117 ++++++++++++++++++
+ .../app/src/settings/providers/providers.tsx  |   2 +
+ packages/client/src/effect/api/api.ts         |   1 +
+ .../client/src/effect/generated/client.ts     |   6 +-
+ .../client/src/promise/generated/client.ts    |   2 +-
+ .../client/src/promise/generated/types.ts     |   1 +
+ packages/core/src/config.ts                   |  16 ++-
+ .../test/config/multicode-base-url.test.ts    |  22 ++++
+ packages/schema/src/config.ts                 |   5 +
+ 13 files changed, 258 insertions(+), 6 deletions(-)
+ create mode 100644 packages/app/src/settings/providers/gateway-model.test.ts
+ create mode 100644 packages/app/src/settings/providers/gateway-model.ts
+ create mode 100644 packages/app/src/settings/providers/gateway.tsx
+ create mode 100644 packages/core/test/config/multicode-base-url.test.ts
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index c2aee011..54c60d1a 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -453,6 +453,15 @@ export const dict = {
+   "session.child.status.failed": "Failed",
+   "session.child.status.interrupted": "Interrupted",
+ 
++  "multicode.gateway.title": "LiteLLM gateway",
++  "multicode.gateway.address": "Gateway address",
++  "multicode.gateway.address.hint": "For example http://192.168.0.3:4000. /v1 is added for you.",
++  "multicode.gateway.address.invalid": "Enter an http:// or https:// address.",
++  "multicode.gateway.key": "API key",
++  "multicode.gateway.key.placeholder": "Leave empty to keep the current key",
++  "multicode.gateway.key.hint": "Stored in OpenCode's credential store, not in a config file.",
++  "multicode.gateway.saved": "Gateway settings saved",
++  "multicode.gateway.missing": "No {{provider}} provider in the global config yet. Saving adds its address.",
+   "multicode.composer.image": "Create image",
+   "multicode.composer.video": "Create video",
+   "prompt.action.attachFile": "Add files",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index f3478d2f..65b6fd5e 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -138,6 +138,15 @@ export const dict = {
+   "prompt.placeholder.normal": '무엇이든 물어보세요… "{{example}}"',
+   "prompt.mode.shell": "Shell",
+   "prompt.mode.normal": "프롬프트",
++  "multicode.gateway.title": "LiteLLM 게이트웨이",
++  "multicode.gateway.address": "게이트웨이 주소",
++  "multicode.gateway.address.hint": "예: http://192.168.0.3:4000 (끝의 /v1은 자동으로 붙습니다)",
++  "multicode.gateway.address.invalid": "http:// 또는 https:// 주소를 입력하세요.",
++  "multicode.gateway.key": "API 키",
++  "multicode.gateway.key.placeholder": "비워 두면 지금 키를 그대로 씁니다",
++  "multicode.gateway.key.hint": "키는 설정 파일이 아니라 OpenCode 자격 증명 저장소에 보관됩니다.",
++  "multicode.gateway.saved": "게이트웨이 설정을 저장했습니다",
++  "multicode.gateway.missing": "전역 설정에 {{provider}} 프로바이더가 아직 없습니다. 저장하면 주소가 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+   "multicode.composer.video": "영상 만들기",
+   "prompt.action.attachFile": "파일 추가",
+diff --git a/packages/app/src/settings/providers/gateway-model.test.ts b/packages/app/src/settings/providers/gateway-model.test.ts
+new file mode 100644
+index 00000000..3ea6790e
+--- /dev/null
++++ b/packages/app/src/settings/providers/gateway-model.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, test } from "bun:test"
++import { findGateway, normalizeBaseURL } from "./gateway-model"
++
++describe("MultiCode gateway settings", () => {
++  test("normalizes addresses to the /v1 route", () => {
++    expect(normalizeBaseURL("192.168.0.3:4000")).toBe("http://192.168.0.3:4000/v1")
++    expect(normalizeBaseURL("http://192.168.0.3:4000/")).toBe("http://192.168.0.3:4000/v1")
++    expect(normalizeBaseURL("https://gw.example/v1")).toBe("https://gw.example/v1")
++    expect(normalizeBaseURL("  ")).toBeUndefined()
++    expect(normalizeBaseURL("http://")).toBeUndefined()
++  })
++
++  test("finds the LiteLLM provider in global documents only", () => {
++    const entries = [
++      { type: "document", info: { providers: { litellm: { name: "LiteLLM", settings: { baseURL: "http://a/v1" } } } } },
++      { type: "directory", path: "/project" },
++      { type: "document", info: { providers: { litellm: { settings: { baseURL: "http://project/v1" } } } } },
++    ] as never
++    expect(findGateway(entries)).toEqual({ providerID: "litellm", baseURL: "http://a/v1" })
++    expect(findGateway([] as never)).toBeUndefined()
++  })
++})
+diff --git a/packages/app/src/settings/providers/gateway-model.ts b/packages/app/src/settings/providers/gateway-model.ts
+new file mode 100644
+index 00000000..4b14f994
+--- /dev/null
++++ b/packages/app/src/settings/providers/gateway-model.ts
+@@ -0,0 +1,52 @@
++// MultiCode: pure helpers for the LiteLLM gateway settings.
++import type { ConfigEntry } from "@opencode/client/promise"
++
++export const DEFAULT_PROVIDER_ID = "litellm"
++
++type Gateway = { providerID: string; baseURL: string }
++
++/** The global config's LiteLLM provider: the one whose id or name says LiteLLM, else `litellm`. */
++export function findGateway(entries: readonly ConfigEntry[]): Gateway | undefined {
++  const providers = globalDocuments(entries).flatMap((entry) => Object.entries(entry.info.providers ?? {}))
++  const match =
++    providers.findLast(([id]) => id === DEFAULT_PROVIDER_ID) ??
++    providers.findLast(([id, info]) => /litellm/i.test(id) || /litellm/i.test(info.name ?? ""))
++
++  if (!match) return undefined
++  const [providerID] = match
++  // Later documents win, so read the last one that sets the address.
++  const baseURL = providers
++    .filter(([id]) => id === providerID)
++    .map(([, info]) => info.settings?.["baseURL"])
++    .findLast((value): value is string => typeof value === "string")
++
++  return { providerID, baseURL: baseURL ?? "" }
++}
++
++export function normalizeBaseURL(value: string) {
++  const trimmed = value.trim()
++
++  if (!trimmed) return undefined
++  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `http://${trimmed}`
++  let url: URL
++
++  try {
++    url = new URL(withScheme)
++  } catch {
++    return undefined
++  }
++
++  if ((url.protocol !== "http:" && url.protocol !== "https:") || !url.hostname) return undefined
++  const base = `${url.origin}${url.pathname}`.replace(/\/+$/, "")
++
++  // LiteLLM's OpenAI-compatible routes live under /v1.
++  return /\/v1$/i.test(base) ? base : `${base}/v1`
++}
++
++// The global documents come before the first directory entry, as in `globalConfigDocuments`.
++function globalDocuments(entries: readonly ConfigEntry[]) {
++  const boundary = entries.findIndex((entry) => entry.type === "directory")
++  const global = boundary === -1 ? entries : entries.slice(0, boundary)
++
++  return global.filter((entry): entry is Extract<ConfigEntry, { type: "document" }> => entry.type === "document")
++}
+diff --git a/packages/app/src/settings/providers/gateway.tsx b/packages/app/src/settings/providers/gateway.tsx
+new file mode 100644
+index 00000000..b08743ad
+--- /dev/null
++++ b/packages/app/src/settings/providers/gateway.tsx
+@@ -0,0 +1,117 @@
++// MultiCode: change the LiteLLM gateway's address and API key from Settings > Providers.
++// The address goes into the global config file; the key goes into OpenCode's own credential store, never a file.
++import { Button } from "@opencode/ui/button"
++import { TextInput } from "@opencode/ui/text-input"
++import { createResource, createSignal, onCleanup, Show } from "solid-js"
++import { useLanguage } from "@/runtime/i18n/language"
++import { useServerSDK } from "@/runtime/server/client"
++import { useData } from "@/runtime/server/current"
++import { formatServerError } from "@/runtime/server/errors"
++import { showToast } from "@/shell/notifications/toast"
++import { DEFAULT_PROVIDER_ID, findGateway, normalizeBaseURL } from "./gateway-model"
++
++export function SettingsGateway(props: { directory: string | undefined }) {
++  const language = useLanguage()
++  const sdk = useServerSDK()
++  const data = useData()
++  const location = () => (props.directory ? { directory: props.directory } : undefined)
++
++  const [gateway, { refetch }] = createResource(async () => findGateway(await sdk.api.config.get()))
++
++  onCleanup(sdk.event.on("config.updated", () => void refetch()))
++
++  const [address, setAddress] = createSignal<string>()
++  const [key, setKey] = createSignal("")
++  const [saving, setSaving] = createSignal(false)
++
++  const currentAddress = () => address() ?? gateway()?.baseURL ?? ""
++  const providerID = () => gateway()?.providerID ?? DEFAULT_PROVIDER_ID
++  const addressInvalid = () => address() !== undefined && !normalizeBaseURL(address()!)
++  const changed = () => (address() !== undefined && address() !== gateway()?.baseURL) || key().trim().length > 0
++
++  const save = async () => {
++    if (saving() || !changed() || addressInvalid()) return
++    setSaving(true)
++
++    try {
++      const next = address() === undefined ? undefined : normalizeBaseURL(address()!)
++
++      if (next && next !== gateway()?.baseURL) {
++        await sdk.api.experimental.config.update({ providerBaseURL: { providerID: providerID(), baseURL: next } })
++      }
++
++      const typedKey = key().trim()
++
++      if (typedKey) {
++        await sdk.api.integration.connect.key({ integrationID: providerID(), location: location(), key: typedKey })
++        data.location.integration.invalidate(location())
++      }
++
++      setAddress(undefined)
++      setKey("")
++      await refetch()
++      showToast({ variant: "success", title: language.t("multicode.gateway.saved") })
++    } catch (error) {
++      showToast({
++        variant: "error",
++        title: language.t("common.requestFailed"),
++        description: formatServerError(error, language.t, language.t("common.requestFailed")),
++      })
++    } finally {
++      setSaving(false)
++    }
++  }
++
++  return (
++    <div class="settings-section" data-component="multicode-gateway-section">
++      <h3 class="settings-section-title">{language.t("multicode.gateway.title")}</h3>
++      <form
++        class="flex flex-col gap-3 px-1"
++        onSubmit={(event) => {
++          event.preventDefault()
++          void save()
++        }}
++      >
++        <label class="flex flex-col gap-1">
++          <span class="text-12-medium">{language.t("multicode.gateway.address")}</span>
++          <TextInput
++            value={currentAddress()}
++            placeholder="http://192.168.0.3:4000"
++            invalid={addressInvalid()}
++            disabled={saving()}
++            spellcheck={false}
++            autocomplete="off"
++            onInput={(event) => setAddress(event.currentTarget.value)}
++          />
++          <span class="text-11-regular text-v2-text-text-muted">
++            {addressInvalid()
++              ? language.t("multicode.gateway.address.invalid")
++              : language.t("multicode.gateway.address.hint")}
++          </span>
++        </label>
++        <label class="flex flex-col gap-1">
++          <span class="text-12-medium">{language.t("multicode.gateway.key")}</span>
++          <TextInput
++            type="password"
++            value={key()}
++            placeholder={language.t("multicode.gateway.key.placeholder")}
++            disabled={saving()}
++            autocomplete="off"
++            onInput={(event) => setKey(event.currentTarget.value)}
++          />
++          <span class="text-11-regular text-v2-text-text-muted">{language.t("multicode.gateway.key.hint")}</span>
++        </label>
++        <div class="flex items-center gap-2">
++          <Button type="submit" variant="neutral" size="normal" disabled={!changed() || addressInvalid() || saving()}>
++            {saving() ? language.t("common.saving") : language.t("common.save")}
++          </Button>
++          <Show when={!gateway.loading && !gateway()}>
++            <span class="text-11-regular text-v2-text-text-muted">
++              {language.t("multicode.gateway.missing", { provider: DEFAULT_PROVIDER_ID })}
++            </span>
++          </Show>
++        </div>
++      </form>
++    </div>
++  )
++}
+diff --git a/packages/app/src/settings/providers/providers.tsx b/packages/app/src/settings/providers/providers.tsx
+index 1060e64b..f700a4a9 100644
+--- a/packages/app/src/settings/providers/providers.tsx
++++ b/packages/app/src/settings/providers/providers.tsx
+@@ -19,6 +19,7 @@ import { SettingsList } from "@/settings/list"
+ import { activeProviderAccount, providerAccounts, type ProviderAccount } from "./accounts"
+ import { AccountNameInput } from "./account-name"
+ import { SettingsGoUsage } from "./go-usage"
++import { SettingsGateway } from "./gateway"
+ import { useProviderAccountActions } from "./account-actions"
+ import {
+   availableProviders,
+@@ -486,6 +487,7 @@ export const SettingsProviders: Component<{
+       </div>
+ 
+       <div class="settings-tab-body settings-tab-body--sectioned settings-providers">
++        <SettingsGateway directory={props.directory} />
+         <div class="settings-section" data-component="connected-providers-section">
+           <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
+           <SettingsList variant="catalog">
+diff --git a/packages/client/src/effect/api/api.ts b/packages/client/src/effect/api/api.ts
+index f8b20e85..13e649ea 100644
+--- a/packages/client/src/effect/api/api.ts
++++ b/packages/client/src/effect/api/api.ts
+@@ -3228,6 +3228,7 @@ export interface ConfigApi<E = never> {
+ export type ExperimentalConfigUpdateInput = {
+   readonly shell?: string | null | undefined
+   readonly agents?: { readonly title?: { readonly model?: string | null | undefined } | undefined } | undefined
++  readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
+ }
+ export type ExperimentalConfigUpdateOutput = void
+ export type ExperimentalConfigUpdateOperation<E = never> = (
+diff --git a/packages/client/src/effect/generated/client.ts b/packages/client/src/effect/generated/client.ts
+index 09b256d0..464e4e13 100644
+--- a/packages/client/src/effect/generated/client.ts
++++ b/packages/client/src/effect/generated/client.ts
+@@ -2387,9 +2387,9 @@ const adaptGroupConfig = (raw: RawClient["server.config"]) => ({
+ 
+ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (input?: ExperimentalConfigUpdateInput) =>
+   preserveEffect<ExperimentalConfigUpdateOutput>()(
+-    raw["config.update"]({ payload: { shell: input?.["shell"], agents: input?.["agents"] } }).pipe(
+-      Effect.mapError(mapClientError),
+-    ),
++    raw["config.update"]({
++      payload: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"] },
++    }).pipe(Effect.mapError(mapClientError)),
+   )
+ 
+ const adaptGroupExperimentalConfig = (raw: RawClient["server.config"]) => ({
+diff --git a/packages/client/src/promise/generated/client.ts b/packages/client/src/promise/generated/client.ts
+index dc1d0dc9..8080cdd7 100644
+--- a/packages/client/src/promise/generated/client.ts
++++ b/packages/client/src/promise/generated/client.ts
+@@ -2276,7 +2276,7 @@ export function make(options: ClientOptions) {
+             {
+               method: "PATCH",
+               path: `/api/experimental/config`,
+-              body: { shell: input?.["shell"], agents: input?.["agents"] },
++              body: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"] },
+               successStatus: 204,
+               declaredStatuses: [400, 401, 404],
+               empty: true,
+diff --git a/packages/client/src/promise/generated/types.ts b/packages/client/src/promise/generated/types.ts
+index a8076664..681199fd 100644
+--- a/packages/client/src/promise/generated/types.ts
++++ b/packages/client/src/promise/generated/types.ts
+@@ -5609,6 +5609,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
+ export type ExperimentalConfigUpdateInput = {
+   readonly shell?: string | null | undefined
+   readonly agents?: { readonly title?: { readonly model?: string | null } } | undefined
++  readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
+ }
+ 
+ export type ExperimentalConfigUpdateOutput = void
+diff --git a/packages/core/src/config.ts b/packages/core/src/config.ts
+index d262e902..2f4b6962 100644
+--- a/packages/core/src/config.ts
++++ b/packages/core/src/config.ts
+@@ -615,8 +615,20 @@ export const node = configured()
+ 
+ function applyPatch(text: string, patch: Patch) {
+   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
+-  if (patch.agents?.title?.model === undefined) return withShell
+-  return applyTitleModelPatch(withShell, patch.agents.title.model)
++  const withBaseURL = patch.providerBaseURL ? applyProviderBaseURLPatch(withShell, patch.providerBaseURL) : withShell
++  if (patch.agents?.title?.model === undefined) return withBaseURL
++  return applyTitleModelPatch(withBaseURL, patch.agents.title.model)
++}
++
++// MultiCode: a V1 file keeps `provider.<id>.options.baseURL`; a native file, or one without that provider, gets
++// `providers.<id>.settings.baseURL`.
++export function applyProviderBaseURLPatch(text: string, input: { providerID: string; baseURL: string }) {
++  const parsed: unknown = parse(text, [], { allowTrailingComma: true })
++  const legacy = isRecord(parsed) && isRecord(parsed.provider) && isRecord(parsed.provider[input.providerID])
++  const jsonPath = legacy
++    ? ["provider", input.providerID, "options", "baseURL"]
++    : ["providers", input.providerID, "settings", "baseURL"]
++  return editConfigJson(text, jsonPath, input.baseURL)
+ }
+ 
+ function applyTitleModelPatch(text: string, model: string | null) {
+diff --git a/packages/core/test/config/multicode-base-url.test.ts b/packages/core/test/config/multicode-base-url.test.ts
+new file mode 100644
+index 00000000..6f64398f
+--- /dev/null
++++ b/packages/core/test/config/multicode-base-url.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, test } from "bun:test"
++import { applyProviderBaseURLPatch } from "../../src/config"
++
++describe("MultiCode provider base URL patch", () => {
++  test("edits a V1 provider's options.baseURL", () => {
++    const text = `{
++  // comment kept
++  "provider": { "litellm": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "http://old:4000/v1", "apiKey": "{env:LITELLM_API_KEY}" } } }
++}
++`
++    const next = applyProviderBaseURLPatch(text, { providerID: "litellm", baseURL: "http://new:4000/v1" })
++    expect(next).toContain("// comment kept")
++    expect(next).toContain('"baseURL": "http://new:4000/v1"')
++    expect(next).toContain('"apiKey": "{env:LITELLM_API_KEY}"')
++    expect(next).not.toContain("providers")
++  })
++
++  test("writes native settings.baseURL when the provider is not in V1 form", () => {
++    const next = applyProviderBaseURLPatch("{}\n", { providerID: "litellm", baseURL: "http://new:4000/v1" })
++    expect(JSON.parse(next)).toEqual({ providers: { litellm: { settings: { baseURL: "http://new:4000/v1" } } } })
++  })
++})
+diff --git a/packages/schema/src/config.ts b/packages/schema/src/config.ts
+index aa81aa12..68758842 100644
+--- a/packages/schema/src/config.ts
++++ b/packages/schema/src/config.ts
+@@ -127,6 +127,11 @@ export const Patch = Schema.Struct({
+       model: Schema.NullOr(ConfigModel.Short).pipe(optional),
+     }).pipe(optional),
+   }).pipe(optional),
++  /** MultiCode: set one provider's base URL, in whichever provider format the global config file already uses. */
++  providerBaseURL: Schema.Struct({
++    providerID: Schema.String,
++    baseURL: Schema.String,
++  }).pipe(optional),
+ }).annotate({ identifier: "Config.Patch" })
+ export interface Patch extends Schema.Schema.Type<typeof Patch> {}
+ 
+-- 
+2.43.0
+

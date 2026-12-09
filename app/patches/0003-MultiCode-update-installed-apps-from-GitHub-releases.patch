@@ -1,0 +1,35 @@
+From 37712e48401054194a3927fb87f4b515f0f0cd70 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 06:37:08 +0000
+Subject: [PATCH 3/3] MultiCode: update installed apps from GitHub releases
+
+---
+ packages/desktop/electron-builder.config.ts | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/packages/desktop/electron-builder.config.ts b/packages/desktop/electron-builder.config.ts
+index 2def6dbd..af566102 100644
+--- a/packages/desktop/electron-builder.config.ts
++++ b/packages/desktop/electron-builder.config.ts
+@@ -244,7 +244,18 @@ const getBase = (appId: string): Configuration => {
+   }
+ }
+ 
++// MultiCode: with MULTICODE_GITHUB_REPO=owner/repo, installed apps update from that repository's GitHub releases
++// instead of opencode.ai, so an official release never replaces the custom build.
+ export function getConfig() {
++  const config = getChannelConfig()
++  const repository = process.env.MULTICODE_GITHUB_REPO?.split("/")
++
++  if (!repository || repository.length !== 2 || !repository[0] || !repository[1]) return config
++
++  return { ...config, publish: { provider: "github" as const, owner: repository[0], repo: repository[1] } }
++}
++
++function getChannelConfig() {
+   const channel = resolveChannel()
+   const appId = APP_IDS[channel]
+   const base = getBase(appId)
+-- 
+2.43.0
+
