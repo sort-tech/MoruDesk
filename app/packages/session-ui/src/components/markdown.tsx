@@ -633,6 +633,31 @@ const publicFaviconHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,6
 
 const privateFaviconSuffix = /\.(?:alt|example|internal|invalid|local|localhost|onion|test|ts\.net)$/
 
+// MultiCode: a reply that names an audio or video file, such as generated speech, gets a player under the path. The
+// player loads through the same local reader as images and stays hidden until it has the file.
+const mediaPathPattern = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
+
+function addMediaPlayers(root: HTMLElement) {
+  for (const code of root.querySelectorAll<HTMLElement>(":not(pre) > code")) {
+    if (code.closest("a") || code.closest('[data-markdown-mode="live"]')) continue
+    const text = (code.textContent ?? "").trim()
+    const match = text.match(mediaPathPattern)
+
+    if (!match || inlineCodeKind(text) !== "path") continue
+    const next = code.nextElementSibling
+
+    if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
+    const video = /^(mp4|webm|mov)$/i.test(match[1] ?? "")
+    const player = document.createElement(video ? "video" : "audio")
+    player.controls = true
+    player.preload = "metadata"
+    player.className = "markdown-media-player"
+    player.dataset.markdownMedia = text
+    player.dataset.localImage = text
+    code.after(player)
+  }
+}
+
 function markExternalLinkFavicons(root: HTMLDivElement) {
   root.querySelectorAll<HTMLAnchorElement>("a.external-link[href]").forEach((link) => {
     if (!link.textContent?.trim() || link.querySelector("img")) return
@@ -1268,6 +1293,7 @@ export function Markdown(
       child.remove()
     }
 
+    addMediaPlayers(container)
     images?.update(container)
     previewImages(container)
     container.querySelectorAll<HTMLImageElement>("img[data-markdown-favicon]").forEach((image) => {

@@ -78,8 +78,13 @@ export function createMarkdownImages(read: ReadMarkdownImage) {
   let root: HTMLElement | undefined
   const pending = new Map<number, { controller?: AbortController; timer: ReturnType<typeof setTimeout> }>()
 
+  // MultiCode: local audio and video load the same way as images.
   const images = (container: HTMLElement) =>
-    Array.from(container.querySelectorAll<HTMLImageElement>("img[data-local-image]"))
+    Array.from(
+      container.querySelectorAll<HTMLImageElement | HTMLMediaElement>(
+        "img[data-local-image], audio[data-local-image], video[data-local-image]",
+      ),
+    )
 
   const syncDom = (container: HTMLElement) =>
     images(container).forEach((image) => {

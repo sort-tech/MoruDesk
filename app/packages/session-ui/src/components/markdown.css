@@ -670,3 +670,24 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* MultiCode: players under audio and video file paths, shown once the file is loaded. */
+[data-component="markdown"] .markdown-media-player {
+  display: block;
+  margin-top: 6px;
+  max-width: min(100%, 420px);
+}
+
+[data-component="markdown"] audio.markdown-media-player {
+  width: 100%;
+  height: 36px;
+}
+
+[data-component="markdown"] video.markdown-media-player {
+  max-height: 360px;
+  border-radius: 8px;
+}
+
+[data-component="markdown"] .markdown-media-player:not([src]) {
+  display: none;
+}

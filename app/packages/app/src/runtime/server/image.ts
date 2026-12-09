@@ -11,6 +11,18 @@ const types = new Map([
   ["avif", "image/avif"],
   ["bmp", "image/bmp"],
   ["ico", "image/x-icon"],
+  // MultiCode: generated speech and video play inline in chat replies.
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["m4a", "audio/mp4"],
+  ["aac", "audio/aac"],
+  ["ogg", "audio/ogg"],
+  ["oga", "audio/ogg"],
+  ["opus", "audio/ogg"],
+  ["flac", "audio/flac"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["mov", "video/quicktime"],
 ])
 
 export async function readLocalImage(

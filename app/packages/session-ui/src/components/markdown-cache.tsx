@@ -50,7 +50,7 @@ const renderedFragments = new Map<string, Node>()
 if (typeof window !== "undefined" && purifier.isSupported) {
   const appLinks = new WeakMap<HTMLAnchorElement, string>()
   const files = new WeakMap<HTMLAnchorElement, string>()
-  const images = new WeakMap<HTMLImageElement, string>()
+  const images = new WeakMap<HTMLImageElement | HTMLMediaElement, string>()
 
   const prose = new Set(
     "a abbr b bdi bdo blockquote br caption center cite code col colgroup data dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s samp small span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr".split(
@@ -60,7 +60,10 @@ if (typeof window !== "undefined" && purifier.isSupported) {
 
   // The rest of what the chat rendered before this allow-list: legacy, sectioning and media markup. Outside `prose`,
   // each is marked for paint containment, so none can lay itself out over the app.
-  const contained = "acronym address article aside audio big blink dir font footer header hgroup main marquee menu nav nobr picture search section source spacer strike track tt video".split(" ")
+  const contained =
+    "acronym address article aside audio big blink dir font footer header hgroup main marquee menu nav nobr picture search section source spacer strike track tt video".split(
+      " ",
+    )
 
   const paint = [
     "fill",
@@ -227,7 +230,7 @@ if (typeof window !== "undefined" && purifier.isSupported) {
       return
     }
 
-    if (!(node instanceof HTMLImageElement)) return
+    if (!(node instanceof HTMLImageElement) && !(node instanceof HTMLMediaElement)) return
     // Local paths are not browser URLs. Keep them inert until the host reads them.
     const path = localImagePath(node.getAttribute("src") ?? "")
 
@@ -245,7 +248,7 @@ if (typeof window !== "undefined" && purifier.isSupported) {
     )
       node.setAttribute("data-markdown-contain", "")
 
-    if (node instanceof HTMLImageElement) {
+    if (node instanceof HTMLImageElement || node instanceof HTMLMediaElement) {
       const path = images.get(node)
 
       if (path) node.dataset.localImage = path
