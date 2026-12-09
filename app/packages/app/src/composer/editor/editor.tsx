@@ -1200,6 +1200,8 @@ export function ComposerEditorConfiguredSelect(props: {
   control: ComposerSelectControl
   model?: boolean
   class?: string
+  /** MultiCode: a heading above the options. */
+  heading?: string
 }) {
   const current = () => props.control.current()
   const providerID = () => props.control.options().find((option) => option.id === current())?.providerID
@@ -1209,6 +1211,7 @@ export function ComposerEditorConfiguredSelect(props: {
       mobileDrawer={props.mobileDrawer}
       fitMenuToOptions={props.fitMenuToOptions}
       title={props.title}
+      heading={props.heading}
       class={props.class}
       keybind={props.control.keybind?.() ?? props.keybind}
       options={props.control.options()}
@@ -1233,6 +1236,7 @@ function ComposerEditorSelect(props: {
   current: string
   currentIcon?: JSX.Element
   class?: string
+  heading?: string
   onOpenChange?: (open: boolean) => void
   onSelect: (id: string) => void
 }) {
@@ -1295,14 +1299,22 @@ function ComposerEditorSelect(props: {
                 class={props.fitMenuToOptions ? "!min-w-0" : undefined}
               >
                 <Menu.RadioGroup value={props.current} onChange={props.onSelect}>
+                  <Show when={props.heading}>
+                    <Menu.GroupLabel>{props.heading}</Menu.GroupLabel>
+                  </Show>
                   <For each={props.options}>
                     {(option) => (
                       <Menu.RadioItem
                         value={option.id}
-                        class={props.fitMenuToOptions ? "capitalize !gap-6" : "capitalize"}
+                        class={`${props.fitMenuToOptions ? "capitalize !gap-6" : "capitalize"} ${option.description ? "!h-auto !items-start py-2" : ""}`}
                         closeOnSelect
                       >
-                        {option.label}
+                        <Show when={option.description} fallback={option.label}>
+                          <span class="flex w-[300px] flex-col gap-0.5 normal-case [word-break:keep-all]">
+                            <span>{option.label}</span>
+                            <span class="text-12-regular whitespace-normal text-v2-text-text-faint">{option.description}</span>
+                          </span>
+                        </Show>
                       </Menu.RadioItem>
                     )}
                   </For>

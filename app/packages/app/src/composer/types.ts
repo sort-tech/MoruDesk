@@ -46,6 +46,8 @@ export type ComposerOption = {
   id: string
   label: string
   providerID?: string
+  /** MultiCode: a second line under the label in the menu. */
+  description?: string
 }
 
 export type ComposerSuggestion = {

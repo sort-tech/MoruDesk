@@ -189,9 +189,15 @@ function ComposerFooter(props: {
       const agents = control.options()
       const others = agents.filter((option) => option.id !== BUILD && option.id !== PLAN)
       const base = agents.some((option) => option.id === BUILD)
-        ? MODES.map((mode) => ({ id: mode, label: language.t(`multicode.mode.${mode}`) }))
+        ? MODES.map((mode) => ({
+            id: mode,
+            label: language.t(`multicode.mode.${mode}`),
+            description: language.t(`multicode.mode.${mode}.description`),
+          }))
         : []
-      const plan = agents.some((option) => option.id === PLAN) ? [{ id: "plan", label: language.t("multicode.mode.plan") }] : []
+      const plan = agents.some((option) => option.id === PLAN)
+        ? [{ id: "plan", label: language.t("multicode.mode.plan"), description: language.t("multicode.mode.plan.description") }]
+        : []
 
       return [...base, ...plan, ...others]
     },
@@ -247,6 +253,7 @@ function ComposerFooter(props: {
             <ComposerEditorConfiguredSelect
               fitMenuToOptions
               title={language.t("multicode.mode.title")}
+              heading={language.t("multicode.mode.heading")}
               keybind={["Mod", "."]}
               control={modes(control)}
             />
