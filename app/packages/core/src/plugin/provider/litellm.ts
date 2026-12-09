@@ -48,7 +48,8 @@ export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]
     })
   }
 
-  return [...byID.values()].toSorted((a, b) => a.id.localeCompare(b.id))
+  // The gateway's own order, so its first chat model becomes the default when the configured one is gone.
+  return [...byID.values()]
 }
 
 export const make = createLocalProviderPlugin({

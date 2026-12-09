@@ -1,5 +1,7 @@
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
+import { ConfigNormalize } from "@opencode/core/config/normalize"
+import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
 import { Model } from "@opencode/core/model"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
@@ -36,8 +38,8 @@ const gateway = (prefix: string) => [
 describe("LiteLLMPlugin", () => {
   test("keeps chat models only", () => {
     expect(chatModels(gateway("gb"))).toEqual([
-      { id: "gb-qwen3-vl", tools: true, vision: true, context: undefined },
       { id: "gb-qwen3.8", tools: true, vision: undefined, context: undefined },
+      { id: "gb-qwen3-vl", tools: true, vision: true, context: undefined },
     ])
     // Without a mode, names decide.
     expect(chatModels([{ model_name: "sy-gemma" }, { model_name: "sy-image" }, { model_name: "sy-tts" }])).toEqual([
@@ -101,6 +103,57 @@ describe("LiteLLMPlugin", () => {
             })
           }),
         ({ old, next }) => Effect.promise(() => Promise.all([old.stop(true), next.stop(true)])),
+      ),
+    10_000,
+  )
+})
+
+describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
+  it.live(
+    "replaces the static models and moves the default to the gateway's first chat model",
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() =>
+          Bun.serve({
+            port: 0,
+            fetch: (request) =>
+              new URL(request.url).pathname === "/v1/model/info"
+                ? Response.json({ data: gateway("gb") })
+                : new Response(null, { status: 404 }),
+          }),
+        ),
+        (server) =>
+          Effect.gen(function* () {
+            const modelState = yield* Model.Service
+            const config = yield* Config.Test
+            // The v1 file the installer writes, pointed at a gateway that serves other models.
+            const result = ConfigNormalize.normalize({
+              provider: {
+                litellm: {
+                  npm: "@ai-sdk/openai-compatible",
+                  name: "",
+                  options: { baseURL: `${server.url.origin}/v1`, apiKey: "key" },
+                  models: { "sy-gpt-oss": { name: "sy-gpt-oss", tool_call: true }, "sy-gemma": { name: "sy-gemma" } },
+                },
+              },
+              model: "litellm/sy-gpt-oss",
+            })
+            if (result.type !== "normalized") throw new Error("Expected normalized config")
+            yield* config.setEntries([new Document({ type: "document", info: decode(result.encoded) })])
+
+            const plugin = yield* Plugin.Service
+            const host = yield* PluginHost.make(plugin, "test")
+            yield* ConfigProviderPlugin.Plugin.effect(host)
+            // Before discovery the static models are what there is.
+            expect(yield* modelState.get(providerID, Model.ID.make("sy-gpt-oss"))).toBeDefined()
+            yield* make("http://127.0.0.1:9").effect(host)
+
+            yield* eventually(modelState.get(providerID, Model.ID.make("gb-qwen3.8")), (model) => model !== undefined)
+            expect(yield* modelState.get(providerID, Model.ID.make("sy-gpt-oss"))).toBeUndefined()
+            expect(yield* modelState.get(providerID, Model.ID.make("sy-gemma"))).toBeUndefined()
+            expect((yield* modelState.default())?.id).toBe(Model.ID.make("gb-qwen3.8"))
+          }),
+        (server) => Effect.promise(() => server.stop(true)),
       ),
     10_000,
   )
