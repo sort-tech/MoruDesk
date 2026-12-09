@@ -870,6 +870,17 @@ export function createComposerEditor(input: {
       dispatch(DRAFT_EDITED)
       restoreFocus(text.length)
     },
+    /** MultiCode: replace the draft with a ready-made request from a home task card and focus the editor. */
+    fillText(text: string) {
+      draft.setText(text)
+      dispatch({ type: "popover.close" })
+      dispatch(DRAFT_EDITED)
+      restoreFocus(text.length)
+    },
+    /** MultiCode: true while nothing has been typed or attached. */
+    isBlank() {
+      return draft.state.prompt.every((part) => !("content" in part) || part.content.trim().length === 0)
+    },
   }
 }
 

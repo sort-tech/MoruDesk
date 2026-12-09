@@ -41,6 +41,7 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { NewSessionBrickBreaker } from "./brick-breaker"
 import { NewSessionPinBoard } from "./pin-board"
 import { NewSessionWordmark } from "./wordmark"
+import { NewSessionTaskCards } from "./task-cards"
 import {
   createWordmarkState,
   selectBrickBreaker,
@@ -130,6 +131,7 @@ export function NewSessionView(props: {
               <Show when={props.project.empty()}>
                 <PromptProjectAddButton controller={props.project} />
               </Show>
+              <NewSessionTaskCards composer={props.composer} />
             </div>
           </div>
         </div>
