@@ -1,0 +1,551 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 21:05:50 +0900
+Subject: [PATCH 09/20] MultiCode: model and effort menus under the composer,
+ agent at the right
+
+---
+ packages/app/src/composer/composer.tsx        | 134 +++++++++++++++++-
+ packages/app/src/composer/editor/editor.tsx   |   6 +-
+ packages/app/src/runtime/i18n/en.ts           |   8 ++
+ packages/app/src/runtime/i18n/ko.ts           |   8 ++
+ packages/core/src/plugin/internal.ts          |   3 +
+ packages/core/src/plugin/provider/litellm.ts  |  74 ++++++++++
+ packages/core/src/plugin/provider/local.ts    |  19 +++
+ .../core/test/plugin/provider-litellm.test.ts | 111 +++++++++++++++
+ packages/ui/src/i18n/en.ts                    |   2 +-
+ packages/ui/src/i18n/ko.ts                    |   2 +-
+ 10 files changed, 358 insertions(+), 9 deletions(-)
+ create mode 100644 packages/core/src/plugin/provider/litellm.ts
+ create mode 100644 packages/core/test/plugin/provider-litellm.test.ts
+
+diff --git a/packages/app/src/composer/composer.tsx b/packages/app/src/composer/composer.tsx
+index 0440c120..44780ac6 100644
+--- a/packages/app/src/composer/composer.tsx
++++ b/packages/app/src/composer/composer.tsx
+@@ -1,4 +1,4 @@
+-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
++import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
+ import { makeEventListener } from "@solid-primitives/event-listener"
+ import { createMediaQuery } from "@solid-primitives/media"
+ import { Badge } from "@opencode/ui/badge"
+@@ -8,7 +8,8 @@ import { Icon } from "@opencode/ui/icon"
+ import { Keybind } from "@opencode/ui/keybind"
+ import { Slash } from "@opencode/ui/slash"
+ import { Tooltip } from "@opencode/ui/tooltip"
+-import { ComposerEditor } from "./editor/editor"
++import { ComposerEditor, ComposerEditorConfiguredSelect } from "./editor/editor"
++import type { ComposerSelectControl } from "./editor/interaction"
+ import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
+ import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
+ import { formatKeybind, useCommand } from "@/shell/commands/command"
+@@ -66,7 +67,8 @@ export function Composer(props: {
+         borderUnderlay={props.borderUnderlay}
+         readOnly={props.readOnly}
+         class={props.class}
+-        modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
++        modelControlsVisible={false}
++        agentControlVisible={false}
+         attachKeybind={command.keybindParts("file.attach")}
+         attachShortcut={command.keybind("file.attach")}
+         alternateKeybind={[formatKeybind("mod", language.t), "↵"]}
+@@ -89,11 +91,132 @@ export function Composer(props: {
+           />
+         }
+       />
+-      <ComposerMediaActions model={props.model} disabled={props.readOnly} />
++      <ComposerFooter
++        model={props.model}
++        readOnly={props.readOnly}
++        loading={props.model.model.loading && !props.model.model.preview}
++        fallback={
++          <ComposerModelControl
++            loading={props.model.model.loading}
++            preview={!!props.model.model.preview}
++            paid={props.model.model.paid}
++            badge={(props.model.model.preview ?? props.model.model).badge}
++            title={language.t("command.model.choose")}
++            keybind={command.keybindParts("model.choose")}
++            model={props.model.model.selection}
++            label={modelLabel()}
++            onClose={props.model.restoreFocus}
++            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
++          />
++        }
++      />
+     </div>
+   )
+ }
+ 
++// MultiCode: like Claude Code, the model and effort pickers sit under the box in that order, as menus, and the agent
++// (Build / Plan) sits at the far right. Without a paid model the old chip stays, so its sign-up dialog still opens.
++function ComposerFooter(props: {
++  model: ComposerModel
++  readOnly?: boolean
++  loading: boolean
++  fallback: JSX.Element
++}) {
++  const language = useLanguage()
++  const command = useCommand()
++  const view = props.model.view
++  const selection = () => props.model.model.selection
++  const key = (item: { id: string; provider: { id: string } }) => `${item.provider.id}:${item.id}`
++
++  const models: ComposerSelectControl = {
++    options: () => {
++      const all = selection().list()
++      const shown = all.filter((item) => selection().visible({ providerID: item.provider.id, modelID: item.id }))
++
++      return (shown.length > 0 ? shown : all)
++        .toSorted((a, b) => a.name.localeCompare(b.name))
++        .map((item) => ({ id: key(item), label: item.name, providerID: item.provider.id }))
++    },
++    current: () => {
++      const item = selection().current()
++
++      return item ? key(item) : ""
++    },
++    onSelect: (id) => {
++      const item = selection()
++        .list()
++        .find((entry) => key(entry) === id)
++
++      if (item) selection().set({ providerID: item.provider.id, modelID: item.id }, { recent: true })
++      props.model.restoreFocus()
++    },
++    keybind: () => command.keybindParts("model.choose"),
++  }
++
++  // Effort levels arrive as the provider's raw names (low, medium, high); people read them in their language.
++  // "Default" sends no level and leaves it to the server; MultiCode picks medium instead, so what the menu shows is what
++  // the request carries. Models without a medium level keep the default entry.
++  const hasMedium = (control: ComposerSelectControl) => control.options().some((option) => option.id === "medium")
++
++  createEffect(() => {
++    const control = view.variant
++
++    if (control && control.current() === "default" && hasMedium(control)) untrack(() => control.onSelect("medium"))
++  })
++
++  const effort = (control: ComposerSelectControl): ComposerSelectControl => ({
++    ...control,
++    options: () =>
++      control.options().filter((option) => option.id !== "default" || !hasMedium(control)).map((option) => {
++        const key = `multicode.effort.${option.id}`
++        const label = language.t(key as never)
++
++        return { ...option, label: label && label !== key ? label : option.label }
++      }),
++  })
++
++  return (
++    <Show when={!props.readOnly}>
++      <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
++        <ComposerMediaActions model={props.model} />
++        <div class="flex-1" />
++        <Show when={!props.loading}>
++          <Show when={props.model.model.paid && models.options().length > 0} fallback={props.fallback}>
++            <ComposerEditorConfiguredSelect
++              model
++              fitMenuToOptions
++              title={language.t("command.model.choose")}
++              control={models}
++            />
++          </Show>
++          <Show when={view.variant} keyed>
++            {(control) => (
++              <Show when={control.options().length > 1}>
++                <ComposerEditorConfiguredSelect
++                  fitMenuToOptions
++                  title={language.t("ui.promptInput.chooseVariant")}
++                  keybind={["Shift", "Mod", "D"]}
++                  control={effort(control)}
++                />
++              </Show>
++            )}
++          </Show>
++        </Show>
++        <Show when={view.agent} keyed>
++          {(control) => (
++            <ComposerEditorConfiguredSelect
++              fitMenuToOptions
++              title={language.t("ui.promptInput.chooseAgent")}
++              keybind={["Mod", "."]}
++              control={control}
++            />
++          )}
++        </Show>
++      </div>
++    </Show>
++  )
++}
++
+ // MultiCode: one-click starts for the gateway's image and video commands, shown when the server has them.
+ const MEDIA_COMMANDS = [
+   { name: "image", icon: "outline-photo", label: "multicode.composer.image" },
+@@ -110,13 +233,14 @@ function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean
+ 
+   return (
+     <Show when={!props.disabled && available().length > 0}>
+-      <div data-slot="composer-media-actions" class="flex items-center gap-1 px-1">
++      <div data-slot="composer-media-actions" class="flex min-w-0 shrink items-center gap-1 overflow-hidden">
+         <For each={available()}>
+           {(item) => (
+             <Button
+               variant="ghost-muted"
+               size="small"
+               icon={item.icon}
++              class="whitespace-nowrap"
+               data-action={`composer-${item.name}`}
+               onMouseDown={(event: MouseEvent) => event.preventDefault()}
+               onClick={() => props.model.startCommand(item.name)}
+diff --git a/packages/app/src/composer/editor/editor.tsx b/packages/app/src/composer/editor/editor.tsx
+index 04cd112a..53328ff0 100644
+--- a/packages/app/src/composer/editor/editor.tsx
++++ b/packages/app/src/composer/editor/editor.tsx
+@@ -101,6 +101,8 @@ export type ComposerEditorProps = {
+   class?: string
+   modelControl?: JSX.Element
+   modelControlsVisible?: boolean
++  /** MultiCode: false moves the agent picker out of the box (the caller renders it). */
++  agentControlVisible?: boolean
+   attachKeybind?: string[]
+   attachShortcut?: string
+   alternateKeybind?: string[]
+@@ -539,7 +541,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
+             style={buttons()}
+           >
+             <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
+-              <Show when={view.agent} keyed>
++              <Show when={(props.agentControlVisible ?? true) && view.agent} keyed>
+                 {(control) => (
+                   <ComposerEditorConfiguredSelect
+                     fitMenuToOptions
+@@ -1190,7 +1192,7 @@ function pointerFocusReturn() {
+   }
+ }
+ 
+-function ComposerEditorConfiguredSelect(props: {
++export function ComposerEditorConfiguredSelect(props: {
+   mobileDrawer?: boolean
+   fitMenuToOptions?: boolean
+   title: string
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index a066301b..06e180a9 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -477,6 +477,14 @@ export const dict = {
+   "multicode.media.missing": "The media tools are not installed. Run the MultiCode install script to add them.",
+   "multicode.composer.image": "Create image",
+   "multicode.composer.video": "Create video",
++  "multicode.effort.default": "Default",
++  "multicode.effort.none": "None",
++  "multicode.effort.minimal": "Minimal",
++  "multicode.effort.low": "Low",
++  "multicode.effort.medium": "Medium",
++  "multicode.effort.high": "High",
++  "multicode.effort.xhigh": "Extra high",
++  "multicode.effort.max": "Max",
+   "multicode.card.voice.title": "Make speech",
+   "multicode.card.voice.description": "Text → mp3",
+   "multicode.card.game.title": "Make a game",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 8e8a76da..663d421a 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -162,6 +162,14 @@ export const dict = {
+   "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MultiCode 설치 스크립트를 실행하면 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+   "multicode.composer.video": "영상 만들기",
++  "multicode.effort.default": "기본",
++  "multicode.effort.none": "없음",
++  "multicode.effort.minimal": "최소",
++  "multicode.effort.low": "낮음",
++  "multicode.effort.medium": "보통",
++  "multicode.effort.high": "높음",
++  "multicode.effort.xhigh": "매우 높음",
++  "multicode.effort.max": "최대",
+   "multicode.card.voice.title": "음성 만들기",
+   "multicode.card.voice.description": "글 → mp3",
+   "multicode.card.game.title": "게임 만들기",
+diff --git a/packages/core/src/plugin/internal.ts b/packages/core/src/plugin/internal.ts
+index 4dfd4685..8f23c751 100644
+--- a/packages/core/src/plugin/internal.ts
++++ b/packages/core/src/plugin/internal.ts
+@@ -117,6 +117,7 @@ import { GoalPlugin } from "./goal.js"
+ import { ModelsDevPlugin } from "./models-dev.js"
+ import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
+ import { ProviderPlugins } from "./provider.js"
++import { LiteLLMPlugin } from "./provider/litellm.js"
+ import { DynamicProviderPlugin } from "./provider/dynamic.js"
+ import { OpencodePlugin } from "./provider/opencode.js"
+ import { WebSearchPlugins } from "./websearch/index.js"
+@@ -274,6 +275,8 @@ const post = [
+   ConfigSkillPlugin.Plugin,
+   McpSkillPlugin.Plugin,
+   ConfigProviderPlugin.Plugin,
++  // MultiCode: after the config provider, so the gateway's own model list replaces the static `models` in opencode.json.
++  LiteLLMPlugin,
+   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
+   DynamicProviderPlugin,
+   ConfigObservers.websearch,
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+new file mode 100644
+index 00000000..9f3bcf46
+--- /dev/null
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -0,0 +1,74 @@
++// MultiCode: list the LiteLLM gateway's chat models from the gateway itself, so changing the address or key in
++// Settings > Providers shows that gateway's models without editing opencode.json. Static `models` in the config
++// stay as the fallback while the gateway can't be reached.
++import { Effect, Schema } from "effect"
++import { createLocalProviderPlugin } from "./local.js"
++
++const Info = Schema.Struct({
++  model_name: Schema.String,
++  model_info: Schema.NullOr(
++    Schema.Struct({
++      mode: Schema.NullOr(Schema.String).pipe(Schema.optional),
++      supports_function_calling: Schema.NullOr(Schema.Boolean).pipe(Schema.optional),
++      supports_vision: Schema.NullOr(Schema.Boolean).pipe(Schema.optional),
++      max_input_tokens: Schema.NullOr(Schema.Number).pipe(Schema.optional),
++    }),
++  ).pipe(Schema.optional),
++})
++
++const InfoResponse = Schema.Struct({ data: Schema.Array(Info) })
++const ModelsResponse = Schema.Struct({ data: Schema.Array(Schema.Struct({ id: Schema.String })) })
++
++type Discovered = {
++  readonly id: string
++  readonly tools?: boolean
++  readonly vision?: boolean
++  readonly context?: number
++}
++
++// Image, video, speech and embedding models are not chat models: the media tools call them by name.
++const CHAT_MODES = new Set(["chat", "responses", "completion"])
++const NON_CHAT_NAME = /image|video|tts|speech|audio|whisper|embed|rerank|moderation/i
++
++export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]): Discovered[] {
++  const byID = new Map<string, Discovered>()
++
++  for (const item of data) {
++    const info = item.model_info ?? undefined
++    const mode = info?.mode ?? undefined
++
++    if (!item.model_name || byID.has(item.model_name)) continue
++    if (mode ? !CHAT_MODES.has(mode) : NON_CHAT_NAME.test(item.model_name)) continue
++    byID.set(item.model_name, {
++      id: item.model_name,
++      // LiteLLM only knows what the gateway config says; most gateway chat models are used with tools.
++      tools: info?.supports_function_calling ?? true,
++      vision: info?.supports_vision ?? undefined,
++      context: typeof info?.max_input_tokens === "number" ? info.max_input_tokens : undefined,
++    })
++  }
++
++  return [...byID.values()].toSorted((a, b) => a.id.localeCompare(b.id))
++}
++
++export const make = createLocalProviderPlugin({
++  id: "multicode.provider.litellm",
++  providerID: "litellm",
++  // Empty, as in the MultiCode opencode.json: the model bar shows just the model name.
++  name: "",
++  origin: "http://127.0.0.1:4000",
++  discover: (client) =>
++    client.getJson("/v1/model/info", InfoResponse).pipe(
++      Effect.map((response) => chatModels(response.data)),
++      // Older gateways or keys without /model/info: names only.
++      Effect.catch(() =>
++        client
++          .getJson("/v1/models", ModelsResponse)
++          .pipe(Effect.map((response) => chatModels(response.data.map((item) => ({ model_name: item.id }))))),
++      ),
++    ),
++  model: (item) => ({ id: item.id, tools: item.tools, vision: item.vision, context: item.context }),
++  replaceConfigured: true,
++})
++
++export const LiteLLMPlugin = make()
+diff --git a/packages/core/src/plugin/provider/local.ts b/packages/core/src/plugin/provider/local.ts
+index 066fcdb9..ed2b647d 100644
+--- a/packages/core/src/plugin/provider/local.ts
++++ b/packages/core/src/plugin/provider/local.ts
+@@ -35,6 +35,12 @@ export function createLocalProviderPlugin<Discovered>(input: {
+   readonly stripPathSuffix?: RegExp
+   readonly discover: (client: LocalDiscoveryClient) => Effect.Effect<readonly Discovered[], unknown>
+   readonly model: (item: NoInfer<Discovered>) => LocalModel
++  /**
++   * MultiCode: once discovery succeeds, the endpoint's list is the whole list. Models from the config's static
++   * `models` that the endpoint doesn't serve are dropped, and a default model among them moves to a served one.
++   * The plugin must be registered after the config provider plugin for this to see the configured models.
++   */
++  readonly replaceConfigured?: boolean
+ }) {
+   const discovery = new Map<string, { checked: number; apiKey?: string; models?: readonly Discovered[] }>()
+   // One lock per endpoint, so an unresponsive host does not delay discovery of another.
+@@ -95,6 +101,19 @@ export function createLocalProviderPlugin<Discovered>(input: {
+           }
+         })
+ 
++        if (input.replaceConfigured)
++          yield* ctx.model.transform((models) => {
++            if (loaded.models.length === 0) return
++            const served = new Set(loaded.models.map((item) => input.model(item).id))
++            for (const model of models.list(input.providerID)) {
++              if (!served.has(model.id)) models.remove(input.providerID, model.id)
++            }
++            const current = models.default.get()
++            const first = [...served].find((id) => models.get(input.providerID, id) !== undefined)
++            if (current?.providerID === input.providerID && !served.has(current.modelID) && first)
++              models.default.set(input.providerID, first)
++          })
++
+         const discover = Effect.fn("LocalProviderPlugin.discover")(function* () {
+           const current = source.current
+           if (!current.endpoint) return undefined
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+new file mode 100644
+index 00000000..86675f53
+--- /dev/null
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -0,0 +1,111 @@
++import { Bus } from "@opencode/core/bus"
++import { Config } from "@opencode/core/config"
++import { Model } from "@opencode/core/model"
++import { Plugin } from "@opencode/core/plugin"
++import { PluginHost } from "@opencode/core/plugin/host"
++import { chatModels, make } from "@opencode/core/plugin/provider/litellm"
++import { Provider } from "@opencode/core/provider"
++import { Document, Event, Info } from "@opencode/schema/config"
++import { describe, expect, test } from "bun:test"
++import { Duration, Effect, Layer, Schema } from "effect"
++import { eventually } from "../lib/eventually"
++import { testEffect } from "../lib/effect"
++import { PluginTestLayer } from "./fixture"
++
++const it = testEffect(Layer.merge(PluginTestLayer, Config.testLayer()))
++const decode = Schema.decodeUnknownSync(Info)
++const providerID = Provider.ID.make("litellm")
++
++const addPlugin = Effect.fn(function* (origin: string, interval: Duration.Input = "1 hour") {
++  const plugin = yield* Plugin.Service
++  const host = yield* PluginHost.make(plugin, "test")
++  yield* make(origin, interval).effect(host)
++})
++
++const info = (model_name: string, model_info: Record<string, unknown> = {}) => ({ model_name, model_info })
++
++// What a LiteLLM gateway with chat, image, video and speech models answers on /v1/model/info.
++const gateway = (prefix: string) => [
++  info(`${prefix}-qwen3.8`, { mode: null, supports_function_calling: true }),
++  info(`${prefix}-qwen3-vl`, { mode: null, supports_function_calling: true, supports_vision: true }),
++  info(`${prefix}-image`, { mode: "image_generation" }),
++  info(`${prefix}-video`, { mode: "video_generation" }),
++  info(`${prefix}-tts`, { mode: "audio_speech" }),
++]
++
++describe("LiteLLMPlugin", () => {
++  test("keeps chat models only", () => {
++    expect(chatModels(gateway("gb"))).toEqual([
++      { id: "gb-qwen3-vl", tools: true, vision: true, context: undefined },
++      { id: "gb-qwen3.8", tools: true, vision: undefined, context: undefined },
++    ])
++    // Without a mode, names decide.
++    expect(chatModels([{ model_name: "sy-gemma" }, { model_name: "sy-image" }, { model_name: "sy-tts" }])).toEqual([
++      { id: "sy-gemma", tools: true, vision: undefined, context: undefined },
++    ])
++    expect(chatModels([info("a", { mode: "chat", supports_function_calling: false, max_input_tokens: 8192 })])).toEqual(
++      [{ id: "a", tools: false, vision: undefined, context: 8192 }],
++    )
++  })
++
++  it.live(
++    "shows the new gateway's chat models after its address and key are saved",
++    () =>
++      Effect.acquireUseRelease(
++        Effect.sync(() => {
++          const requests: { path: string; authorization: string | null }[] = []
++          const serve = (prefix: string, modelInfo: boolean) =>
++            Bun.serve({
++              port: 0,
++              fetch: (request) => {
++                const path = new URL(request.url).pathname
++                requests.push({ path, authorization: request.headers.get("authorization") })
++                if (path === "/v1/model/info" && modelInfo) return Response.json({ data: gateway(prefix) })
++                if (path === "/v1/models")
++                  return Response.json({ data: gateway(prefix).map((item) => ({ id: item.model_name })) })
++                return new Response(null, { status: 404 })
++              },
++            })
++          return { requests, old: serve("sy", false), next: serve("gb", true) }
++        }),
++        ({ requests, old, next }) =>
++          Effect.gen(function* () {
++            const bus = yield* Bus.Service
++            const providers = yield* Provider.Service
++            const modelState = yield* Model.Service
++            const config = yield* Config.Test
++
++            // An older gateway without /model/info: names from /v1/models, media names left out.
++            yield* config.setEntries([configuration({ baseURL: `${old.url.origin}/v1`, apiKey: "old-key" })])
++            yield* addPlugin("http://127.0.0.1:9")
++            yield* eventually(modelState.get(providerID, Model.ID.make("sy-qwen3.8")), (model) => model !== undefined)
++            expect(yield* modelState.get(providerID, Model.ID.make("sy-image"))).toBeUndefined()
++
++            // Saving another address and key in Settings updates the config: the list follows without a restart.
++            yield* config.setEntries([configuration({ baseURL: `${next.url.origin}/v1`, apiKey: "new-key" })])
++            yield* bus.publish(Event.Updated, {})
++            const vision = yield* eventually(
++              modelState.get(providerID, Model.ID.make("gb-qwen3-vl")),
++              (model) => model !== undefined,
++            )
++            expect(vision).toMatchObject({ capabilities: { tools: true, input: ["text", "image"], output: ["text"] } })
++            expect(yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))).toBeDefined()
++            expect(yield* modelState.get(providerID, Model.ID.make("sy-qwen3.8"))).toBeUndefined()
++            for (const media of ["gb-image", "gb-video", "gb-tts"])
++              expect(yield* modelState.get(providerID, Model.ID.make(media))).toBeUndefined()
++            expect(requests).toContainEqual({ path: "/v1/model/info", authorization: "Bearer new-key" })
++            expect((yield* providers.get(providerID))?.settings).toEqual({
++              baseURL: `${next.url.origin}/v1`,
++              provider: "litellm",
++              apiKey: "new-key",
++            })
++          }),
++        ({ old, next }) => Effect.promise(() => Promise.all([old.stop(true), next.stop(true)])),
++      ),
++    10_000,
++  )
++})
++
++function configuration(settings: { baseURL?: string; apiKey?: string }) {
++  return new Document({ type: "document", info: decode({ providers: { litellm: { settings } } }) })
++}
+diff --git a/packages/ui/src/i18n/en.ts b/packages/ui/src/i18n/en.ts
+index 204fad56..bcaa5b25 100644
+--- a/packages/ui/src/i18n/en.ts
++++ b/packages/ui/src/i18n/en.ts
+@@ -258,7 +258,7 @@ const source = {
+   "ui.promptInput.shell": "Shell command",
+   "ui.promptInput.chooseAgent": "Choose agent",
+   "ui.promptInput.chooseModel": "Choose model",
+-  "ui.promptInput.chooseVariant": "Choose model variant",
++  "ui.promptInput.chooseVariant": "Choose effort",
+   "ui.promptInput.send": "Send",
+   "ui.promptInput.stop": "Stop",
+   "ui.promptInput.exitShell": "Exit",
+diff --git a/packages/ui/src/i18n/ko.ts b/packages/ui/src/i18n/ko.ts
+index 1ee47c8a..0d06bab7 100644
+--- a/packages/ui/src/i18n/ko.ts
++++ b/packages/ui/src/i18n/ko.ts
+@@ -106,7 +106,7 @@ export const dict = {
+   "ui.promptInput.shell": "Shell 명령어",
+   "ui.promptInput.chooseAgent": "에이전트 선택",
+   "ui.promptInput.chooseModel": "모델 선택",
+-  "ui.promptInput.chooseVariant": "모델 Variant 선택",
++  "ui.promptInput.chooseVariant": "노력 선택",
+   "ui.promptInput.send": "전송",
+   "ui.promptInput.stop": "중지",
+ 

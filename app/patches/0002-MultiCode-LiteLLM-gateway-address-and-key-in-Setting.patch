@@ -1,8 +1,8 @@
-From 626ae7b2c8442e2cff61ec4e0234956b45ccd5ad Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: MultiCode <noreply@example.com>
 Date: Wed, 9 Dec 2026 06:36:37 +0000
-Subject: [PATCH 2/3] MultiCode: LiteLLM gateway address and key in Settings >
- Providers
+Subject: [PATCH 02/20] MultiCode: LiteLLM gateway address and key in Settings
+ > Providers
 
 ---
  packages/app/src/runtime/i18n/en.ts           |   9 ++
@@ -418,6 +418,3 @@ index aa81aa12..68758842 100644
  }).annotate({ identifier: "Config.Patch" })
  export interface Patch extends Schema.Schema.Type<typeof Patch> {}
  
--- 
-2.43.0
-

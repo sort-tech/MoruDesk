@@ -1,0 +1,270 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 16:48:42 +0900
+Subject: [PATCH 05/20] MultiCode: session history list on the left by default
+
+With the sidebar docked, Home no longer repeats its session search, New session and Automations.
+---
+ packages/app/src/home/projects/region.tsx     |  5 ++-
+ packages/app/src/home/route.tsx               |  7 +++-
+ packages/app/src/home/sessions/region.tsx     |  9 ++++-
+ packages/app/src/home/sessions/view.tsx       | 17 ++++++---
+ packages/app/src/settings/model.test.ts       |  8 ++--
+ packages/app/src/settings/model.tsx           |  5 ++-
+ .../src/shell/titlebar/sidebar-customized.tsx |  3 +-
+ packages/app/src/shell/titlebar/titlebar.tsx  | 37 +++++++++++++++++++
+ 8 files changed, 75 insertions(+), 16 deletions(-)
+
+diff --git a/packages/app/src/home/projects/region.tsx b/packages/app/src/home/projects/region.tsx
+index e7c916d8..6034c950 100644
+--- a/packages/app/src/home/projects/region.tsx
++++ b/packages/app/src/home/projects/region.tsx
+@@ -12,6 +12,9 @@ export function HomeProjects(props: {
+   onPick?: () => void
+ }) {
+   const settings = useSettings()
++  // MultiCode: the docked sidebar already has Automations, so Home does not repeat it.
++  const sidebarDocked = () =>
++    settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
+ 
+   return (
+     <HomeProjectsView
+@@ -58,7 +61,7 @@ export function HomeProjects(props: {
+       onHideProject={props.projects.project.hide}
+       onOpenSettings={props.projects.utility.settings}
+       onOpenHelp={props.projects.utility.help}
+-      automations={props.projects.utility.automations}
++      automations={sidebarDocked() ? undefined : props.projects.utility.automations}
+     />
+   )
+ }
+diff --git a/packages/app/src/home/route.tsx b/packages/app/src/home/route.tsx
+index 7d81049b..6a795877 100644
+--- a/packages/app/src/home/route.tsx
++++ b/packages/app/src/home/route.tsx
+@@ -74,6 +74,7 @@ export function HomeView(props: {
+   searchInline?: boolean
+   providerTip?: boolean
+ }) {
++  const settings = useSettings()
+   const mobile = createMediaQuery("(max-width: 767px)")
+   // Between md and lg the projects column has no room beside the sessions, so the picker moves into the search field.
+   const tablet = createMediaQuery("(min-width: 768px) and (max-width: 1023px)")
+@@ -144,7 +145,11 @@ export function HomeView(props: {
+           class="flex"
+           onOpenSettings={props.projects.utility.settings}
+           onOpenHelp={props.projects.utility.help}
+-          automations={props.projects.utility.automations}
++          automations={
++            settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
++              ? undefined
++              : props.projects.utility.automations
++          }
+           language={props.projects.copy.language}
+         />
+       </div>
+diff --git a/packages/app/src/home/sessions/region.tsx b/packages/app/src/home/sessions/region.tsx
+index b9f36198..2cfc6b0b 100644
+--- a/packages/app/src/home/sessions/region.tsx
++++ b/packages/app/src/home/sessions/region.tsx
+@@ -3,6 +3,7 @@ import type { HomeSessionSearchController } from "./search"
+ import type { HomeSessionsController } from "./controller"
+ import { HomeSessionsView } from "./view"
+ import { Show, type JSX } from "solid-js"
++import { useSettings } from "@/settings/model"
+ 
+ export function HomeSessions(props: {
+   sessions: HomeSessionsController
+@@ -11,6 +12,11 @@ export function HomeSessions(props: {
+   searchScope?: JSX.Element
+   searchInline?: boolean
+ }) {
++  const settings = useSettings()
++  // MultiCode: the docked sidebar already has session search and New session, so Home does not repeat them.
++  const sidebarDocked = () =>
++    settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
++
+   return (
+     <Show when={props.sessions.session.server()}>
+       {(server) => (
+@@ -24,7 +30,8 @@ export function HomeSessions(props: {
+           onRevealLocations={props.sessions.location.sync}
+           showProjectName={props.sessions.session.showProjectName()}
+           server={server()}
+-          canCreateSession={props.sessions.session.canCreate()}
++          canCreateSession={!sidebarDocked() && props.sessions.session.canCreate()}
++          hideSearch={sidebarDocked()}
+           searchValue={props.search.query.value()}
+           searchPlaceholder={props.search.query.placeholder()}
+           searchOpen={props.search.query.open()}
+diff --git a/packages/app/src/home/sessions/view.tsx b/packages/app/src/home/sessions/view.tsx
+index da11f7d6..76ca4f8a 100644
+--- a/packages/app/src/home/sessions/view.tsx
++++ b/packages/app/src/home/sessions/view.tsx
+@@ -136,6 +136,8 @@ export type HomeSessionsViewProps = {
+   searchScope?: JSX.Element
+   /** The search filters `groups` in place: there is no results panel, and Enter opens the first match. */
+   searchInline?: boolean
++  /** MultiCode: hides the search field while the docked sidebar offers search. */
++  hideSearch?: boolean
+ }
+ 
+ export function HomeSessionsView(props: HomeSessionsViewProps) {
+@@ -243,12 +245,15 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
+         class="sticky top-0 z-30 shrink-0 bg-v2-background-bg-base pb-1 pt-6 md:pb-3 md:pt-12"
+         onWheel={props.onWheel}
+       >
+-        <HomeSessionSearch
+-          {...props}
+-          showLocations={showLocations()}
+-          hoveredSession={hover.sessionID}
+-          onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
+-        />
++        {/* MultiCode: hidden, not removed, so the sticky offsets below keep their measured height. */}
++        <div classList={{ "invisible pointer-events-none": !!props.hideSearch }} aria-hidden={props.hideSearch || undefined}>
++          <HomeSessionSearch
++            {...props}
++            showLocations={showLocations()}
++            hoveredSession={hover.sessionID}
++            onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
++          />
++        </div>
+         <Show when={props.groups.length > 0 && props.canCreateSession}>
+           <div class="pointer-events-none absolute right-0 top-[68px] z-20 flex md:top-[108px]">
+             <Button
+diff --git a/packages/app/src/settings/model.test.ts b/packages/app/src/settings/model.test.ts
+index e660fed1..5770cf53 100644
+--- a/packages/app/src/settings/model.test.ts
++++ b/packages/app/src/settings/model.test.ts
+@@ -104,7 +104,7 @@ describe("settings schema", () => {
+         timelineWidth: "comfortable",
+         foldUserMessages: false,
+         wrapCodeBlocks: false,
+-        sidebarOrganize: "list",
++        sidebarOrganize: "customize",
+         mobileTitlebarPosition: "top",
+         followUpBehavior: "steer",
+         questionSubmitKey: "enter",
+@@ -114,7 +114,7 @@ describe("settings schema", () => {
+         mono: "",
+         sans: "",
+         terminal: "",
+-        tabLayout: "horizontal",
++        tabLayout: "vertical",
+         reduceMotion: "system",
+       },
+       keybinds: {},
+@@ -149,7 +149,7 @@ describe("settings schema", () => {
+   })
+ 
+   test("the retired Recent sessions switch does not opt into Recent organization", () => {
+-    expect(decode({ general: { recentSessions: true } }).general.sidebarOrganize).toBe("list")
++    expect(decode({ general: { recentSessions: true } }).general.sidebarOrganize).toBe("customize")
+   })
+ 
+   test("defaults invalid preferences locally while retaining valid siblings", () => {
+@@ -182,7 +182,7 @@ describe("settings schema", () => {
+       questionSubmitKey: "enter",
+       backgroundActivity: "left",
+       timelineWidth: "comfortable",
+-      sidebarOrganize: "list",
++      sidebarOrganize: "customize",
+     })
+     expect(settings.appearance).toEqual({
+       fontSize: 14,
+diff --git a/packages/app/src/settings/model.tsx b/packages/app/src/settings/model.tsx
+index 6e08f9f2..d4486337 100644
+--- a/packages/app/src/settings/model.tsx
++++ b/packages/app/src/settings/model.tsx
+@@ -369,12 +369,13 @@ export const defaultSettings: Settings = {
+     timelineWidth: "comfortable",
+     foldUserMessages: false,
+     wrapCodeBlocks: false,
+-    sidebarOrganize: "list",
++    // MultiCode: sessions grouped by project in the side bar, like Claude Code.
++    sidebarOrganize: "customize",
+     mobileTitlebarPosition: "top",
+     followUpBehavior: "steer",
+     questionSubmitKey: "enter",
+   },
+-  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "horizontal", reduceMotion: "system" },
++  appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "vertical", reduceMotion: "system" },
+   keybinds: {},
+   permissions: { autoApprove: false, autoApproveProjects: {} },
+   workspaces: { defaultDestination: "last-used", lastUsed: {} },
+diff --git a/packages/app/src/shell/titlebar/sidebar-customized.tsx b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+index c2b245b3..34103c00 100644
+--- a/packages/app/src/shell/titlebar/sidebar-customized.tsx
++++ b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+@@ -49,7 +49,8 @@ const ViewState = Persistence.struct({
+ 
+ const DEFAULT_VIEW: typeof ViewState.Type = {
+   grouping: "project",
+-  ordering: "manual",
++  // MultiCode: newest first inside each project.
++  ordering: "updated",
+   show: { recent: true, subagents: false, serverLabels: true },
+   collapsed: {},
+ }
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index e60ef644..d51f75ad 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Swi
+ import { Portal } from "solid-js/web"
+ import { useLocation } from "@solidjs/router"
+ import { uuid } from "@opencode/util/uuid"
++import { useDirectoryPicker } from "@/workspaces/selection/picker"
+ import { useDialog } from "@opencode/ui/context/dialog"
+ import { IconButton } from "@opencode/ui/icon-button"
+ import { Icon } from "@opencode/ui/icon"
+@@ -465,6 +466,41 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+               <RecentlyClosedTabsMenu vertical onNewTab={openNewTab} keybind={command.keybindParts("tab.new")} />
+             )
+ 
++            // MultiCode: add a project folder from the side bar, then open a new session in it.
++            const pickDirectory = useDirectoryPicker()
++            const addProject = () => {
++              const next = projectStart.target()
++
++              if (next.type === "loading") return
++              const conn = next.connection
++              const server = ServerConnection.key(conn)
++
++              pickDirectory({
++                server: conn,
++                title: language.t("command.project.open"),
++                onSelect(result) {
++                  const directory = Array.isArray(result) ? result[0] : result
++                  const ctx = global.serverCtx(server)
++
++                  if (!directory || !ctx) return
++                  void ctx.projects.add(directory).then((project) => {
++                    if (!project) return
++                    ctx.projects.touch(project.worktree)
++                    void tabs.newDraft({ server, directory: project.worktree, draftID: uuid() })
++                  })
++                },
++              })
++            }
++            const addProjectButton = () => (
++              <SidebarAction
++                action="vertical-tabs-add-project"
++                icon="folder-add-left"
++                label={language.t("home.project.add")}
++                keybind={[]}
++                onClick={addProject}
++              />
++            )
++
+             const settingsButton = () => {
+               const show = useSettingsCommand()
+ 
+@@ -1059,6 +1095,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                               <Show when={projectNavigation()} fallback={newSessionButton()}>
+                                                 {settingsButton()}
+                                               </Show>
++                                              {addProjectButton()}
+                                             </>
+                                           }
+                                         >

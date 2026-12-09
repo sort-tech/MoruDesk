@@ -1,0 +1,1065 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@example.com>
+Date: Wed, 9 Dec 2026 16:57:42 +0900
+Subject: [PATCH 06/20] MultiCode: MultiCode logo and name in place of OpenCode
+
+Logo, splash, wordmarks and window titles read MultiCode. Korean and English UI text says MultiCode, except OpenCode's own services (Free, Go, Console), server version messages and the trademark notice. The app ID and data folders are unchanged.
+---
+ packages/app/src/app.tsx                      |  2 +-
+ .../src/new-session/multicode-wordmark.tsx    | 27 ++++++
+ packages/app/src/new-session/view.tsx         | 13 +--
+ .../app/src/runtime/i18n/desktop-native.ts    | 28 +++---
+ packages/app/src/runtime/i18n/en.ts           | 50 +++++-----
+ packages/app/src/runtime/i18n/ko.ts           | 68 +++++++-------
+ packages/app/src/servers/connect/screen.tsx   |  2 +-
+ packages/app/src/session/route.tsx            |  2 +-
+ .../src/settings/about/animated-wordmark.tsx  | 91 +++----------------
+ packages/app/src/shell/shell.tsx              |  2 +-
+ .../app/src/shell/titlebar/windows-menu.tsx   |  2 +-
+ packages/desktop/electron-builder.config.ts   | 12 +--
+ packages/desktop/src/main/identity.test.ts    | 10 +-
+ packages/desktop/src/main/identity.ts         | 10 +-
+ .../desktop/src/main/windows/appearance.ts    |  2 +-
+ packages/desktop/src/main/windows/early.ts    |  2 +-
+ packages/desktop/src/renderer/index.html      |  2 +-
+ packages/ui/src/components/logo.tsx           | 32 +++----
+ .../ui/src/components/multicode-glyphs.tsx    | 17 ++++
+ .../ui/src/typography/wordmark/wordmark.tsx   | 39 ++------
+ 20 files changed, 174 insertions(+), 239 deletions(-)
+ create mode 100644 packages/app/src/new-session/multicode-wordmark.tsx
+ create mode 100644 packages/ui/src/components/multicode-glyphs.tsx
+
+diff --git a/packages/app/src/app.tsx b/packages/app/src/app.tsx
+index 4af7e15e..4c3e98bf 100644
+--- a/packages/app/src/app.tsx
++++ b/packages/app/src/app.tsx
+@@ -75,7 +75,7 @@ export function AppBaseProviders(
+ 
+   return (
+     <MetaProvider>
+-      <Title>OpenCode</Title>
++      <Title>MultiCode</Title>
+       <Font />
+       <ThemeProvider onThemeApplied={(mode, scheme) => props.onThemeApplied?.(mode, scheme)}>
+         <LanguageProvider locale={props.locale} onNativeTranslations={props.onNativeTranslations}>
+diff --git a/packages/app/src/new-session/multicode-wordmark.tsx b/packages/app/src/new-session/multicode-wordmark.tsx
+new file mode 100644
+index 00000000..51c13140
+--- /dev/null
++++ b/packages/app/src/new-session/multicode-wordmark.tsx
+@@ -0,0 +1,27 @@
++import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "@opencode/ui/multicode-glyphs"
++
++// MultiCode: the new-session wordmark in place of the interactive OpenCode one, drawn the same way: faint letters,
++// "multi" in the base colour and "code" in the strong one.
++export function MultiCodeWordmark() {
++  return (
++    <div
++      data-component="new-session-wordmark"
++      aria-label="MultiCode"
++      role="img"
++      class="pointer-events-none mx-auto w-full max-w-[720px] text-v2-background-bg-inverse"
++    >
++      <div data-slot="wordmark-box" class="relative mx-auto aspect-[228/42] w-4/5">
++        <svg viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`} fill="none" class="block size-full overflow-visible">
++          <g class="opacity-[0.16]">
++            {MULTICODE_LETTERS.map((letter) => (
++              <>
++                {letter.counter && <path d={letter.counter} fill="var(--icon-weak-base)" />}
++                <path d={letter.d} fill={letter.strong ? "var(--icon-strong-base)" : "var(--icon-base)"} />
++              </>
++            ))}
++          </g>
++        </svg>
++      </div>
++    </div>
++  )
++}
+diff --git a/packages/app/src/new-session/view.tsx b/packages/app/src/new-session/view.tsx
+index 16207fe9..48df6ba9 100644
+--- a/packages/app/src/new-session/view.tsx
++++ b/packages/app/src/new-session/view.tsx
+@@ -40,7 +40,7 @@ import {
+ import { BaseBranchPicker } from "./workspace/selector"
+ import { NewSessionBrickBreaker } from "./brick-breaker"
+ import { NewSessionPinBoard } from "./pin-board"
+-import { NewSessionWordmark } from "./wordmark"
++import { MultiCodeWordmark } from "./multicode-wordmark"
+ import { NewSessionTaskCards } from "./task-cards"
+ import {
+   createWordmarkState,
+@@ -69,7 +69,8 @@ export function NewSessionView(props: {
+   const settings = useSettings()
+ 
+   const [wordmark, setWordmark] = createSignal(createWordmarkState(false))
+-  const [logo, setLogo] = createSignal<HTMLDivElement>()
++  // MultiCode: the static wordmark never hands a logo to the pin board, so its game stays off.
++  const [logo] = createSignal<HTMLDivElement>()
+ 
+   const dispatchWordmark = (event: WordmarkEvent) =>
+     untrack(() => {
+@@ -103,13 +104,7 @@ export function NewSessionView(props: {
+         />
+         <div class="absolute inset-x-0 top-[25.375%] flex justify-center px-6">
+           <div class={NEW_SESSION_CONTENT_WIDTH}>
+-            <NewSessionWordmark
+-              ref={setLogo}
+-              state={wordmark}
+-              onEvent={dispatchWordmark}
+-              play
+-              sound={settings.sounds.interfaceEnabled}
+-            />
++            <MultiCodeWordmark />
+             <div class="mt-8 flex flex-col gap-3">
+               <div data-slot="new-session-composer" class="flex flex-col gap-1">
+                 <div class="relative z-10">
+diff --git a/packages/app/src/runtime/i18n/desktop-native.ts b/packages/app/src/runtime/i18n/desktop-native.ts
+index c3463592..4fb9ae4b 100644
+--- a/packages/app/src/runtime/i18n/desktop-native.ts
++++ b/packages/app/src/runtime/i18n/desktop-native.ts
+@@ -233,18 +233,18 @@ const normalizeScript = (script?: string) => (script === "Aran" ? "Arab" : scrip
+ 
+ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.microphoneUsage":
+-    "OpenCode uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
+-  "desktop.cameraUsage": "OpenCode lets websites you allow in the browser pane use your camera.",
++    "MultiCode uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
++  "desktop.cameraUsage": "MultiCode lets websites you allow in the browser pane use your camera.",
+   "desktop.documentsFolderUsage":
+-    "OpenCode uses files in your Documents folder for projects you open and commands you run there.",
+-  "desktop.desktopFolderUsage": "OpenCode uses files on your Desktop for projects you open and commands you run there.",
++    "MultiCode uses files in your Documents folder for projects you open and commands you run there.",
++  "desktop.desktopFolderUsage": "MultiCode uses files on your Desktop for projects you open and commands you run there.",
+   "desktop.downloadsFolderUsage":
+-    "OpenCode uses files in your Downloads folder for projects you open and commands you run there.",
++    "MultiCode uses files in your Downloads folder for projects you open and commands you run there.",
+   "desktop.networkVolumesUsage":
+-    "OpenCode uses files on network volumes for projects you open and commands you run there.",
++    "MultiCode uses files on network volumes for projects you open and commands you run there.",
+   "desktop.removableVolumesUsage":
+-    "OpenCode uses files on removable volumes for projects you open and commands you run there.",
+-  "desktop.menu.app": "OpenCode",
++    "MultiCode uses files on removable volumes for projects you open and commands you run there.",
++  "desktop.menu.app": "MultiCode",
+   "desktop.menu.file": "File",
+   "desktop.menu.edit": "Edit",
+   "desktop.menu.view": "View",
+@@ -284,11 +284,11 @@ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.menu.nextProject": "Next Project",
+   "desktop.menu.minimize": "Minimize",
+   "desktop.menu.maximize": "Maximize",
+-  "desktop.menu.documentation": "OpenCode Documentation",
++  "desktop.menu.documentation": "MultiCode Documentation",
+   "desktop.menu.supportForum": "Support Forum",
+   "desktop.menu.shareFeedback": "Share Feedback",
+   "desktop.menu.reportBug": "Report a Bug",
+-  "desktop.menu.ariaLabel": "OpenCode menu",
++  "desktop.menu.ariaLabel": "MultiCode menu",
+ 
+   "desktop.cli.installed.title": "CLI Installed",
+   "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
+@@ -299,9 +299,9 @@ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.recovery.action.exportLogs": "Export Logs",
+   "desktop.recovery.action.keepWaiting": "Keep Waiting",
+   "desktop.recovery.action.quit": "Quit",
+-  "desktop.recovery.loadFailed": "OpenCode failed to load",
+-  "desktop.recovery.terminated": "OpenCode window terminated unexpectedly",
+-  "desktop.recovery.unresponsive": "OpenCode is not responding",
++  "desktop.recovery.loadFailed": "MultiCode failed to load",
++  "desktop.recovery.terminated": "MultiCode window terminated unexpectedly",
++  "desktop.recovery.unresponsive": "MultiCode is not responding",
+   "desktop.recovery.unresponsive.detail": "You can relaunch the app, open the logs, or keep waiting.",
+   "desktop.recovery.loadFailed.detail": "Window: {{window}}\nURL: {{url}}\nError: {{code}} {{description}}",
+   "desktop.recovery.terminated.detail": "Window: {{window}}\nReason: {{reason}}\nCode: {{code}}",
+@@ -319,7 +319,7 @@ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.contextMenu.spellcheck": "Spellcheck",
+   "desktop.contextMenu.spellcheckLanguages": "Spellcheck Languages",
+ 
+-  "desktop.backgroundNotice.message": "OpenCode keeps running in the background",
++  "desktop.backgroundNotice.message": "MultiCode keeps running in the background",
+   "desktop.backgroundNotice.detail":
+     "Your sessions, terminals and MCP servers keep going after you quit. You can change this anytime in Settings > General.",
+   "desktop.backgroundNotice.quit": "Quit",
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 76cd0e9f..7ed45acb 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -81,7 +81,7 @@ export const dict = {
+   "voice.captions.hide": "Hide captions",
+   "voice.connecting": "Connecting…",
+   "voice.you": "You:",
+-  "voice.assistant": "OpenCode:",
++  "voice.assistant": "MultiCode:",
+   "voice.failure.unavailable": "Voice calls need an OpenAI API key on this server.",
+   "voice.failure.microphone": "Microphone access is required to call.",
+   "voice.failure.dropped": "The call disconnected.",
+@@ -122,7 +122,7 @@ export const dict = {
+   "command.project.open": "Open project",
+   "command.project.copyID": "Copy Project ID",
+   "command.provider.connect": "Connect an integration",
+-  "command.provider.connect.description": "Sign in to OpenCode or connect another model provider",
++  "command.provider.connect.description": "Sign in to MultiCode or connect another model provider",
+   "command.settings.open": "Open settings",
+   "command.settings.openWindow": "Open settings in new window",
+   "command.config.reload": "Reload configuration",
+@@ -208,7 +208,7 @@ export const dict = {
+   "palette.session.location": "{{project}} · {{server}}",
+ 
+   "dialog.provider.title": "Integrations",
+-  "dialog.provider.description": "Connect services so OpenCode can use them.",
++  "dialog.provider.description": "Connect services so MultiCode can use them.",
+   "dialog.provider.search.placeholder": "Search providers",
+   "dialog.provider.empty": "No providers found",
+   "dialog.provider.group.popular": "Popular",
+@@ -313,7 +313,7 @@ export const dict = {
+   "provider.connect.chatgptUsageLimit.requestCopied": "Request copied. Send it to your workspace admin.",
+   "provider.connect.chatgptUsageLimit.requestCopyFailed": "Couldn't copy. Send this to your workspace admin:",
+   "provider.connect.chatgptUsageLimit.request":
+-    "I've reached the limit for using my ChatGPT plan in OpenCode. Could you increase our workspace's usage limits so I can continue?\n\nGo to admin.openai.com → Workspace → Usage limits. Thank you!",
++    "I've reached the limit for using my ChatGPT plan in MultiCode. Could you increase our workspace's usage limits so I can continue?\n\nGo to admin.openai.com → Workspace → Usage limits. Thank you!",
+   "provider.connect.console.refreshFailed":
+     "Your account is connected, but we couldn't load your models. Try again to refresh them.",
+   "provider.connect.console.connected": "OpenCode connected",
+@@ -323,7 +323,7 @@ export const dict = {
+   "provider.connect.console.openingBrowser": "Opening browser",
+   "provider.connect.remote.label": "on {{server}}",
+   "provider.connect.remote.description":
+-    "Your OpenCode credentials will be stored on this server. Models will be available through this server.",
++    "Your MultiCode credentials will be stored on this server. Models will be available through this server.",
+   "provider.connect.claudeAgent.description":
+     "Use your Claude plan or another Claude Code login. Install Claude Code and sign in first.",
+   "provider.connect.claudeAgent.install": "Install Claude Code",
+@@ -352,7 +352,7 @@ export const dict = {
+   "provider.connect.status.waiting": "Waiting for authorization",
+   "provider.connect.status.failed": "Authorization failed: {{error}}",
+   "provider.connect.apiKey.description":
+-    "Enter your {{provider}} API key to connect your account and use {{provider}} models in OpenCode.",
++    "Enter your {{provider}} API key to connect your account and use {{provider}} models in MultiCode.",
+   "provider.connect.apiKey.label": "{{provider}} API key",
+   "provider.connect.apiKey.placeholder": "API key",
+   "provider.connect.apiKey.required": "API key is required",
+@@ -369,7 +369,7 @@ export const dict = {
+   "provider.connect.oauth.browserFailed": "We couldn't open your browser. Select Open browser to try again.",
+   "provider.connect.oauth.paste.toggle": "Signing in from another device?",
+   "provider.connect.oauth.paste.description":
+-    "If your browser can't reach the machine running OpenCode, paste the URL it was redirected to.",
++    "If your browser can't reach the machine running MultiCode, paste the URL it was redirected to.",
+   "provider.connect.oauth.expired": "Authorization expired",
+   "provider.connect.toast.connected.title": "{{provider}} connected",
+   "provider.connect.toast.connected.description": "{{provider}} models are now available to use.",
+@@ -459,7 +459,7 @@ export const dict = {
+   "multicode.gateway.address.invalid": "Enter an http:// or https:// address.",
+   "multicode.gateway.key": "API key",
+   "multicode.gateway.key.placeholder": "Leave empty to keep the current key",
+-  "multicode.gateway.key.hint": "Stored in OpenCode's credential store, not in a config file.",
++  "multicode.gateway.key.hint": "Stored in MultiCode's credential store, not in a config file.",
+   "multicode.gateway.saved": "Gateway settings saved",
+   "multicode.gateway.missing": "No {{provider}} provider in the global config yet. Saving adds its address.",
+   "multicode.composer.image": "Create image",
+@@ -512,7 +512,7 @@ export const dict = {
+   "dialog.mcp.signIn": "Sign in",
+   "dialog.mcp.signIn.open": "Sign in to {{name}}",
+   "dialog.mcp.signIn.description":
+-    "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running OpenCode, paste the URL it was redirected to below.",
++    "Your browser opens so you can sign in to {{name}}. If it can't reach the machine running MultiCode, paste the URL it was redirected to below.",
+   "dialog.mcp.signIn.syncFailed": "Signed in, but couldn't refresh {{name}}: {{error}}",
+   "dialog.mcp.error.details":
+     "MCP server: {{name}}\nStatus: failed\nConfiguration: mcp.servers.{{name}}\nError: {{error}}",
+@@ -675,7 +675,7 @@ export const dict = {
+   "error.page.action.checkUpdates": "Check for updates",
+   "error.page.action.updateTo": "Update to {{version}}",
+   "error.page.circular": "[Circular]",
+-  "error.page.report.prefix": "Please report this error to the OpenCode team",
++  "error.page.report.prefix": "Please report this error to the MultiCode team",
+   "error.page.report.discord": "on Discord",
+   "error.page.version": "Version: {{version}}",
+ 
+@@ -699,7 +699,7 @@ export const dict = {
+   "error.chain.didYouMean": "Did you mean: {{suggestions}}",
+   "error.chain.modelNotFound": "Model not found: {{provider}}/{{model}}",
+   "error.chain.checkConfig": "Check your config (opencode.json) provider/model names",
+-  "error.chain.mcpFailed": 'MCP server "{{name}}" failed. Note, OpenCode does not support MCP authentication yet.',
++  "error.chain.mcpFailed": 'MCP server "{{name}}" failed. Note, MultiCode does not support MCP authentication yet.',
+   "error.chain.providerAuthFailed": "Provider authentication failed ({{provider}}): {{message}}",
+   "error.chain.providerInitFailed":
+     'Failed to initialize provider "{{provider}}". Check credentials and configuration.',
+@@ -746,7 +746,7 @@ export const dict = {
+   "home.sessions.group.older": "Older",
+   "home.providerTip": "Connect to 75+ providers to use other models, including Claude, GPT, Gemini, etc",
+   "tips.browse.title": "Control your browser",
+-  "tips.browse.description": "Let OpenCode work in your browser with your tabs, logins, and extensions.",
++  "tips.browse.description": "Let MultiCode work in your browser with your tabs, logins, and extensions.",
+   "tips.browse.install": "Install",
+   "tips.hex.title": "Use your voice",
+   "tips.hex.description":
+@@ -1298,11 +1298,11 @@ export const dict = {
+   "settings.about.firstPublished": "First published in Missouri, USA",
+   "settings.about.firstIllustrated": "First illustrated in London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, the open source coding agent",
++  "settings.about.description": "MultiCode, built on the open source coding agent OpenCode",
+   "settings.about.trademark": "OpenCode is a registered trademark of Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typeset in Inter and OpenMono",
+   "settings.about.notices.title": "Third-party notices",
+-  "settings.about.notices.description": "OpenCode includes the following open source software.",
++  "settings.about.notices.description": "MultiCode includes the following open source software.",
+   "settings.about.notices.license": "License text",
+   "settings.about.notices.fonts.title": "Fonts in the Office previews",
+   "settings.about.notices.fonts.description":
+@@ -1387,7 +1387,7 @@ export const dict = {
+   "project.settings.autoAccept.on": "On",
+   "project.settings.autoAccept.off": "Off",
+   "project.settings.name.title": "Project name",
+-  "project.settings.name.description": "The name shown for this project throughout OpenCode",
++  "project.settings.name.description": "The name shown for this project throughout MultiCode",
+   "project.settings.icon.description": "Recommended: 128×128px. Click or drag to upload an image.",
+   "project.settings.color.description": "Used for the project icon when no custom image is set",
+   "project.settings.worktree.startup.description": "Runs once after creating a new worktree",
+@@ -1400,11 +1400,11 @@ export const dict = {
+   "project.settings.extensions.added": "Added to this project",
+   "project.settings.extensions.shared": "Shared with all projects",
+   "project.settings.extensions.empty.mcps.title": "No MCPs yet",
+-  "project.settings.extensions.empty.mcps.description": "MCPs available to OpenCode will appear here",
++  "project.settings.extensions.empty.mcps.description": "MCPs available to MultiCode will appear here",
+   "project.settings.extensions.empty.plugins.title": "No plugins yet",
+-  "project.settings.extensions.empty.plugins.description": "Plugins available to OpenCode will appear here",
++  "project.settings.extensions.empty.plugins.description": "Plugins available to MultiCode will appear here",
+   "project.settings.extensions.empty.skills.title": "No skills yet",
+-  "project.settings.extensions.empty.skills.description": "Skills available to OpenCode will appear here",
++  "project.settings.extensions.empty.skills.description": "Skills available to MultiCode will appear here",
+   "project.settings.extensions.lsp.description": "Auto-detected from file types",
+   "project.settings.extensions.lsp.configured": "Configured language servers",
+   "project.settings.extensions.lsp.status.enabled": "Enabled in config",
+@@ -1474,15 +1474,15 @@ export const dict = {
+   "settings.timeline.category.commentary": "Commentary",
+ 
+   "settings.general.row.language.title": "Language",
+-  "settings.general.row.language.description": "Change the display language for OpenCode",
++  "settings.general.row.language.description": "Change the display language for MultiCode",
+   "settings.general.row.shell.title": "Terminal shell",
+   "settings.general.row.shell.description": "Shell used by the terminal and agent tools",
+   "settings.general.row.shell.autoDefault": "Auto (Default)",
+   "settings.general.row.shell.terminalOnly": "terminal only",
+   "settings.general.row.colorScheme.title": "Color scheme",
+-  "settings.general.row.colorScheme.description": "Choose whether OpenCode follows the system, light, or dark theme",
++  "settings.general.row.colorScheme.description": "Choose whether MultiCode follows the system, light, or dark theme",
+   "settings.general.row.theme.title": "Theme",
+-  "settings.general.row.theme.description": "Customise how OpenCode is themed.",
++  "settings.general.row.theme.description": "Customise how MultiCode is themed.",
+   "settings.appearance.theme.search": "Search themes",
+   "settings.appearance.theme.clear": "Clear filter",
+   "settings.general.row.font.title": "Code Font",
+@@ -1512,10 +1512,10 @@ export const dict = {
+   "settings.general.row.spellcheck.description": "Underline misspelled words while typing",
+   "settings.general.row.smoothScrolling.title": "Smooth scrolling",
+   "settings.general.row.smoothScrolling.description":
+-    "Animate mouse-wheel scrolling. Applies after restarting OpenCode",
++    "Animate mouse-wheel scrolling. Applies after restarting MultiCode",
+   "settings.general.row.keepServiceRunning.title": "Keep running in the background",
+   "settings.general.row.keepServiceRunning.description":
+-    "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop OpenCode, including for the CLI, when the app quits",
++    "Keep sessions, terminals and MCP servers going after you quit. Turn off to stop MultiCode, including for the CLI, when the app quits",
+ 
+   "sound.option.none": "None",
+   "sound.option.alert01": "Alert 01",
+@@ -1705,7 +1705,7 @@ export const dict = {
+   "settings.workspaces.description": "Review worktrees and manage disk usage",
+   "settings.workspaces.filter.all": "All projects",
+   "settings.workspaces.empty": "No worktrees yet",
+-  "settings.workspaces.empty.description": "Worktrees created in OpenCode will appear here",
++  "settings.workspaces.empty.description": "Worktrees created in MultiCode will appear here",
+   "settings.workspaces.count.one": "{{count}} worktree",
+   "settings.workspaces.count.other": "{{count}} worktrees",
+   "settings.workspaces.sessions.one": "{{count}} session in {{project}}",
+@@ -1756,7 +1756,7 @@ export const dict = {
+   "workspace.delete.button": "Delete worktree",
+ 
+   "deepLink.open.title": "Open “{{name}}” as a project?",
+-  "deepLink.open.description": "A link asked OpenCode to open this folder.",
++  "deepLink.open.description": "A link asked MultiCode to open this folder.",
+   "deepLink.open.folder": "Folder",
+   "deepLink.open.prompt": "Prompt",
+   "deepLink.open.warning": "Opening a folder runs the plugins and settings inside it. Only open folders you trust.",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 05da6217..6b402d13 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -91,7 +91,7 @@ export const dict = {
+   "provider.connect.status.waiting": "인증 대기 중",
+   "provider.connect.status.failed": "인증 실패: {{error}}",
+   "provider.connect.apiKey.description":
+-    "{{provider}} API 키를 입력하여 계정을 연결하고 OpenCode에서 {{provider}} 모델을 사용하세요.",
++    "{{provider}} API 키를 입력하여 계정을 연결하고 MultiCode에서 {{provider}} 모델을 사용하세요.",
+   "provider.connect.apiKey.label": "{{provider}} API 키",
+   "provider.connect.apiKey.placeholder": "API 키",
+   "provider.connect.apiKey.required": "API 키가 필요합니다",
+@@ -144,7 +144,7 @@ export const dict = {
+   "multicode.gateway.address.invalid": "http:// 또는 https:// 주소를 입력하세요.",
+   "multicode.gateway.key": "API 키",
+   "multicode.gateway.key.placeholder": "비워 두면 지금 키를 그대로 씁니다",
+-  "multicode.gateway.key.hint": "키는 설정 파일이 아니라 OpenCode 자격 증명 저장소에 보관됩니다.",
++  "multicode.gateway.key.hint": "키는 설정 파일이 아니라 MultiCode 자격 증명 저장소에 보관됩니다.",
+   "multicode.gateway.saved": "게이트웨이 설정을 저장했습니다",
+   "multicode.gateway.missing": "전역 설정에 {{provider}} 프로바이더가 아직 없습니다. 저장하면 주소가 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+@@ -226,7 +226,7 @@ export const dict = {
+   "error.page.action.checking": "확인 중…",
+   "error.page.action.checkUpdates": "업데이트 확인",
+   "error.page.action.updateTo": "{{version}} 버전으로 업데이트",
+-  "error.page.report.prefix": "이 오류를 OpenCode 팀에 제보해 주세요: ",
++  "error.page.report.prefix": "이 오류를 MultiCode 팀에 제보해 주세요: ",
+   "error.page.report.discord": "Discord",
+   "error.page.version": "버전: {{version}}",
+   "error.dev.rootNotFound":
+@@ -241,7 +241,7 @@ export const dict = {
+   "error.chain.didYouMean": "혹시 이것을 찾으셨나요? {{suggestions}}",
+   "error.chain.modelNotFound": "모델을 찾을 수 없음: {{provider}}/{{model}}",
+   "error.chain.checkConfig": "설정(opencode.json)의 프로바이더/모델 이름을 확인하세요",
+-  "error.chain.mcpFailed": 'MCP 서버 "{{name}}" 실패. 참고: OpenCode는 아직 MCP 인증을 지원하지 않습니다.',
++  "error.chain.mcpFailed": 'MCP 서버 "{{name}}" 실패. 참고: MultiCode는 아직 MCP 인증을 지원하지 않습니다.',
+   "error.chain.providerAuthFailed": "프로바이더 인증 실패 ({{provider}}): {{message}}",
+   "error.chain.providerInitFailed": '프로바이더 "{{provider}}" 초기화 실패. 자격 증명과 설정을 확인하세요.',
+   "error.chain.configJsonInvalid": "{{path}}의 설정 파일이 유효한 JSON(C)가 아닙니다",
+@@ -287,11 +287,11 @@ export const dict = {
+   "settings.general.section.notifications": "시스템 알림",
+   "settings.general.section.sounds": "효과음",
+   "settings.general.row.language.title": "언어",
+-  "settings.general.row.language.description": "OpenCode 표시 언어 변경",
++  "settings.general.row.language.description": "MultiCode 표시 언어 변경",
+   "settings.general.row.colorScheme.title": "색상 테마",
+-  "settings.general.row.colorScheme.description": "OpenCode가 시스템, 라이트 또는 다크 테마를 따를지 선택하세요",
++  "settings.general.row.colorScheme.description": "MultiCode가 시스템, 라이트 또는 다크 테마를 따를지 선택하세요",
+   "settings.general.row.theme.title": "테마",
+-  "settings.general.row.theme.description": "OpenCode 테마 커스터마이징",
++  "settings.general.row.theme.description": "MultiCode 테마 커스터마이징",
+   "settings.general.row.font.title": "코드 글꼴",
+   "settings.general.row.font.description": "코드 블록에 사용되는 글꼴 커스터마이징",
+   "settings.general.row.terminalFont.title": "터미널 글꼴",
+@@ -519,7 +519,7 @@ export const dict = {
+ 
+   "command.logs.export": "로그 내보내기",
+ 
+-  "desktop.menu.app": "OpenCode",
++  "desktop.menu.app": "MultiCode",
+   "desktop.menu.file": "파일",
+   "desktop.menu.edit": "편집",
+   "desktop.menu.view": "보기",
+@@ -558,19 +558,19 @@ export const dict = {
+   "desktop.menu.nextProject": "다음 프로젝트",
+   "desktop.menu.minimize": "최소화",
+   "desktop.menu.maximize": "최대화",
+-  "desktop.menu.documentation": "OpenCode 문서",
++  "desktop.menu.documentation": "MultiCode 문서",
+   "desktop.menu.supportForum": "지원 포럼",
+   "desktop.menu.shareFeedback": "피드백 보내기",
+   "desktop.menu.reportBug": "버그 신고",
+-  "desktop.menu.ariaLabel": "OpenCode 메뉴",
++  "desktop.menu.ariaLabel": "MultiCode 메뉴",
+ 
+   "desktop.recovery.action.relaunch": "다시 실행",
+   "desktop.recovery.action.exportLogs": "로그 내보내기",
+   "desktop.recovery.action.keepWaiting": "계속 기다리기",
+   "desktop.recovery.action.quit": "종료",
+-  "desktop.recovery.loadFailed": "OpenCode를 불러오지 못했습니다",
+-  "desktop.recovery.terminated": "OpenCode 윈도우가 예기치 않게 종료되었습니다",
+-  "desktop.recovery.unresponsive": "OpenCode가 응답하지 않습니다",
++  "desktop.recovery.loadFailed": "MultiCode를 불러오지 못했습니다",
++  "desktop.recovery.terminated": "MultiCode 윈도우가 예기치 않게 종료되었습니다",
++  "desktop.recovery.unresponsive": "MultiCode가 응답하지 않습니다",
+   "desktop.recovery.unresponsive.detail": "앱을 다시 실행하거나 로그를 열거나 계속 기다릴 수 있습니다.",
+   "desktop.recovery.loadFailed.detail": "윈도우: {{window}}\nURL: {{url}}\n오류: {{code}} {{description}}",
+   "desktop.recovery.terminated.detail": "윈도우: {{window}}\n원인: {{reason}}\n코드: {{code}}",
+@@ -712,7 +712,7 @@ export const dict = {
+   "settings.about.firstPublished": "미국 미주리주에서 처음 출간",
+   "settings.about.firstIllustrated": "영국 런던에서 처음 그려짐",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "오픈소스 코딩 에이전트 OpenCode",
++  "settings.about.description": "MultiCode — 오픈소스 코딩 에이전트 OpenCode 기반",
+   "settings.about.trademark": "OpenCode는 Anomaly Innovations, Inc.의 등록 상표입니다.",
+   "settings.about.typeset": "Inter와 OpenMono로 조판",
+   "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
+@@ -803,18 +803,18 @@ export const dict = {
+   "settings.server.preferences.websearch.description": "에이전트가 웹을 검색할 때 사용할 검색 프로바이더를 선택하세요",
+   "settings.projects.search.placeholder": "프로젝트 검색",
+   "project.settings.name.title": "프로젝트 이름",
+-  "project.settings.name.description": "OpenCode 전반에서 이 프로젝트에 표시되는 이름",
++  "project.settings.name.description": "MultiCode 전반에서 이 프로젝트에 표시되는 이름",
+   "project.settings.icon.description": "권장: 128×128px. 클릭하거나 드래그해서 이미지를 업로드하세요.",
+   "project.settings.color.description": "커스텀 이미지가 없을 때 프로젝트 아이콘에 적용됩니다",
+   "project.settings.worktree.startup.description": "새 워크트리를 만든 후 한 번 실행됨",
+   "project.settings.worktree.startup.hint.base": "기준 워크트리 경로는 $OPENCODE_WORKTREE_BASE로 참조하세요.",
+   "project.settings.worktree.startup.hint.new": "새 워크트리 경로는 $OPENCODE_WORKTREE_PATH로 참조하세요.",
+   "project.settings.extensions.empty.mcps.title": "아직 MCP가 없습니다",
+-  "project.settings.extensions.empty.mcps.description": "OpenCode에서 사용 가능한 MCP가 여기에 표시됩니다",
++  "project.settings.extensions.empty.mcps.description": "MultiCode에서 사용 가능한 MCP가 여기에 표시됩니다",
+   "project.settings.extensions.empty.plugins.title": "아직 플러그인이 없습니다",
+-  "project.settings.extensions.empty.plugins.description": "OpenCode에서 사용 가능한 플러그인이 여기에 표시됩니다",
++  "project.settings.extensions.empty.plugins.description": "MultiCode에서 사용 가능한 플러그인이 여기에 표시됩니다",
+   "project.settings.extensions.empty.skills.title": "아직 스킬이 없습니다",
+-  "project.settings.extensions.empty.skills.description": "OpenCode에서 사용 가능한 스킬이 여기에 표시됩니다",
++  "project.settings.extensions.empty.skills.description": "MultiCode에서 사용 가능한 스킬이 여기에 표시됩니다",
+   "project.settings.extensions.lsp.configured": "설정된 언어 서버",
+   "project.settings.extensions.lsp.status.enabled": "설정에서 활성화됨",
+   "project.settings.extensions.lsp.status.disabled": "설정에서 비활성화됨",
+@@ -834,7 +834,7 @@ export const dict = {
+   "settings.timeline.collapsed.label": "{{activity}} 접힘",
+   "session.new.workspace.search.empty": "일치하는 워크트리가 없습니다",
+   "settings.workspaces.description": "워크트리를 검토하고 디스크 사용량을 관리하세요",
+-  "settings.workspaces.empty.description": "OpenCode에서 생성된 워크트리가 여기에 표시됩니다",
++  "settings.workspaces.empty.description": "MultiCode에서 생성된 워크트리가 여기에 표시됩니다",
+   "settings.workspaces.sessions.filtered.one": "세션 {{count}}개",
+   "settings.workspaces.sessions.filtered.other": "세션 {{count}}개",
+   "settings.workspaces.deleteAll.confirm.one": "선택한 워크트리 {{count}}개가 영구 삭제됩니다.",
+@@ -867,22 +867,22 @@ export const dict = {
+   "voice.captions.hide": "자막 숨기기",
+   "voice.connecting": "연결 중…",
+   "voice.you": "나:",
+-  "voice.assistant": "OpenCode:",
++  "voice.assistant": "MultiCode:",
+   "voice.failure.unavailable": "음성 통화를 사용하려면 이 서버에 OpenAI API 키가 필요합니다.",
+   "voice.failure.microphone": "통화하려면 마이크 접근 권한이 필요합니다.",
+   "voice.failure.dropped": "통화 연결이 끊어졌습니다.",
+   "voice.failure.connection": "통화를 연결할 수 없습니다.",
+-  "desktop.microphoneUsage": "OpenCode는 음성 통화에 마이크를 사용합니다.",
++  "desktop.microphoneUsage": "MultiCode는 음성 통화에 마이크를 사용합니다.",
+   "desktop.documentsFolderUsage":
+-    "OpenCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 문서 폴더의 파일을 사용합니다.",
++    "MultiCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 문서 폴더의 파일을 사용합니다.",
+   "desktop.desktopFolderUsage":
+-    "OpenCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 데스크탑의 파일을 사용합니다.",
++    "MultiCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 데스크탑의 파일을 사용합니다.",
+   "desktop.downloadsFolderUsage":
+-    "OpenCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 다운로드 폴더의 파일을 사용합니다.",
++    "MultiCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 다운로드 폴더의 파일을 사용합니다.",
+   "desktop.networkVolumesUsage":
+-    "OpenCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 네트워크 볼륨의 파일을 사용합니다.",
++    "MultiCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 네트워크 볼륨의 파일을 사용합니다.",
+   "desktop.removableVolumesUsage":
+-    "OpenCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 이동식 볼륨의 파일을 사용합니다.",
++    "MultiCode는 사용자가 연 프로젝트와 그곳에서 실행한 명령을 위해 이동식 볼륨의 파일을 사용합니다.",
+   "desktop.contextMenu.spellcheck": "맞춤법 검사",
+   "desktop.contextMenu.spellcheckLanguages": "맞춤법 검사 언어",
+   "session.location.unavailable": "세션 위치를 사용할 수 없음",
+@@ -894,7 +894,7 @@ export const dict = {
+   "session.location.moving": "세션 이동 중…",
+   "session.location.moveFailed": "세션을 이동하지 못했습니다",
+   "server.thisComputer": "이 컴퓨터",
+-  "command.provider.connect.description": "OpenCode에 로그인하거나 다른 모델 프로바이더 연결",
++  "command.provider.connect.description": "MultiCode에 로그인하거나 다른 모델 프로바이더 연결",
+   "command.config.reload": "설정 다시 불러오기",
+   "command.config.reload.description": "설정에서 에이전트, 명령어, 스킬, MCP 서버 및 플러그인을 다시 불러오기",
+   "command.config.reload.pending": "설정 다시 불러오는 중…",
+@@ -922,7 +922,7 @@ export const dict = {
+   "palette.group.settings": "설정",
+   "palette.session.location": "{{project}} · {{server}}",
+   "dialog.provider.title": "연동",
+-  "dialog.provider.description": "OpenCode가 사용할 수 있도록 서비스를 연결하세요.",
++  "dialog.provider.description": "MultiCode가 사용할 수 있도록 서비스를 연결하세요.",
+   "dialog.provider.group.services": "서비스",
+   "dialog.provider.environmentOnly": "환경 변수 전용",
+   "dialog.provider.signInRequired": "로그인 필요 →",
+@@ -972,7 +972,7 @@ export const dict = {
+   "provider.connect.models.description": "시작할 모델을 선택하세요. 모델은 언제든지 바꿀 수 있습니다.",
+   "provider.connect.models.available": "사용 가능한 모델",
+   "provider.connect.chatgptWelcome.title": "ChatGPT 연결됨",
+-  "provider.connect.chatgptWelcome.description": "OpenCode의 해당 요청에 ChatGPT 플랜을 사용할 수 있습니다.",
++  "provider.connect.chatgptWelcome.description": "MultiCode의 해당 요청에 ChatGPT 플랜을 사용할 수 있습니다.",
+   "provider.connect.chatgptWelcome.usage": "ChatGPT 설정에서 사용량 관리",
+   "provider.connect.chatgptWelcome.confirm": "확인",
+   "provider.connect.models.list": "{{provider}}에서 사용 가능한 모델",
+@@ -989,7 +989,7 @@ export const dict = {
+   "provider.connect.console.openingBrowser": "브라우저 여는 중",
+   "provider.connect.remote.label": "{{server}}에서",
+   "provider.connect.remote.description":
+-    "OpenCode 자격 증명이 이 서버에 저장됩니다. 모델은 이 서버를 통해 사용할 수 있습니다.",
++    "MultiCode 자격 증명이 이 서버에 저장됩니다. 모델은 이 서버를 통해 사용할 수 있습니다.",
+   "provider.connect.claudeAgent.description":
+     "Claude 플랜 또는 다른 Claude Code 로그인을 사용합니다. 먼저 Claude Code를 설치하고 로그인하세요.",
+   "provider.connect.claudeAgent.install": "Claude Code 설치",
+@@ -1021,7 +1021,7 @@ export const dict = {
+   "provider.connect.oauth.browserFailed": "브라우저를 열 수 없습니다. 다시 시도하려면 “브라우저 열기”를 선택하세요.",
+   "provider.connect.oauth.paste.toggle": "다른 기기에서 로그인하시나요?",
+   "provider.connect.oauth.paste.description":
+-    "브라우저가 OpenCode를 실행 중인 컴퓨터에 접근할 수 없다면 리디렉션된 URL을 붙여넣으세요.",
++    "브라우저가 MultiCode를 실행 중인 컴퓨터에 접근할 수 없다면 리디렉션된 URL을 붙여넣으세요.",
+   "provider.connect.oauth.expired": "인증이 만료되었습니다",
+   "model.details.input.text": "텍스트",
+   "model.details.input.image": "이미지",
+@@ -1058,7 +1058,7 @@ export const dict = {
+   "dialog.mcp.signIn": "로그인",
+   "dialog.mcp.signIn.open": "{{name}}에 로그인",
+   "dialog.mcp.signIn.description":
+-    "{{name}}에 로그인할 수 있도록 브라우저가 열립니다. 브라우저가 OpenCode를 실행 중인 컴퓨터에 접근할 수 없다면 리디렉션된 URL을 아래에 붙여넣으세요.",
++    "{{name}}에 로그인할 수 있도록 브라우저가 열립니다. 브라우저가 MultiCode를 실행 중인 컴퓨터에 접근할 수 없다면 리디렉션된 URL을 아래에 붙여넣으세요.",
+   "dialog.mcp.signIn.syncFailed": "로그인은 완료했지만 {{name}} 새로고침에 실패했습니다: {{error}}",
+   "dialog.mcp.error.details": "MCP 서버: {{name}}\n상태: 실패\n설정: mcp.servers.{{name}}\n오류: {{error}}",
+   "dialog.fork.search.empty": "메시지를 찾을 수 없습니다",
+@@ -1119,7 +1119,7 @@ export const dict = {
+   "home.sessions.load.timeout": "서버 응답 시간이 초과되었습니다",
+   "tips.browse.title": "브라우저 제어",
+   "tips.browse.description":
+-    "OpenCode가 사용자의 탭, 로그인, 확장 프로그램을 그대로 사용해 브라우저에서 작업하게 하세요.",
++    "MultiCode가 사용자의 탭, 로그인, 확장 프로그램을 그대로 사용해 브라우저에서 작업하게 하세요.",
+   "tips.browse.install": "설치",
+   "tips.hex.title": "음성으로 입력하기",
+   "tips.hex.description":
+@@ -1307,7 +1307,7 @@ export const dict = {
+     '스위치는 플러그인의 데스크톱 UI만 끕니다. 서버 부분을 끄려면 전역 opencode.json의 plugins에 "-<id>"를 추가하고, TUI 부분을 끄려면 cli.json의 plugins에 "-"와 해당 TUI 플러그인의 ID를 추가하세요.',
+   "settings.about.copyVersionFailed": "버전을 복사하지 못했습니다",
+   "settings.about.notices.title": "서드파티 고지",
+-  "settings.about.notices.description": "OpenCode에는 다음 오픈 소스 소프트웨어가 포함되어 있습니다.",
++  "settings.about.notices.description": "MultiCode에는 다음 오픈 소스 소프트웨어가 포함되어 있습니다.",
+   "settings.about.notices.license": "라이선스 전문",
+   "settings.about.notices.fonts.title": "Office 미리보기의 글꼴",
+   "settings.about.notices.fonts.description":
+diff --git a/packages/app/src/servers/connect/screen.tsx b/packages/app/src/servers/connect/screen.tsx
+index 9a0968a5..e8cf35f7 100644
+--- a/packages/app/src/servers/connect/screen.tsx
++++ b/packages/app/src/servers/connect/screen.tsx
+@@ -29,7 +29,7 @@ export function ConnectServerForm(props: {
+   return (
+     <main data-component="connect-server" aria-labelledby="server-connect-title">
+       <div class="server-connect-content">
+-        <div class="server-connect-brand" role="img" aria-label="OpenCode">
++        <div class="server-connect-brand" role="img" aria-label="MultiCode">
+           <Wordmark />
+         </div>
+         <header>
+diff --git a/packages/app/src/session/route.tsx b/packages/app/src/session/route.tsx
+index 99fbce27..bbdf62c3 100644
+--- a/packages/app/src/session/route.tsx
++++ b/packages/app/src/session/route.tsx
+@@ -291,7 +291,7 @@ function SessionDocumentTitle(props: { title: () => string | undefined }) {
+   // Keyed: <Title> reads its text inside a meta effect, which would hit a stale Show accessor once the session is deleted.
+   return (
+     <Show when={props.title()} keyed>
+-      {(value) => <Title>{`${value} · OpenCode`}</Title>}
++      {(value) => <Title>{`${value} · MultiCode`}</Title>}
+     </Show>
+   )
+ }
+diff --git a/packages/app/src/settings/about/animated-wordmark.tsx b/packages/app/src/settings/about/animated-wordmark.tsx
+index 117e2f25..b4dfda60 100644
+--- a/packages/app/src/settings/about/animated-wordmark.tsx
++++ b/packages/app/src/settings/about/animated-wordmark.tsx
+@@ -1,85 +1,16 @@
+-import { createEffect, For, on, onCleanup } from "solid-js"
+-import { createStore } from "solid-js/store"
+-import { prefersReducedMotion } from "@opencode/ui/motion"
+-
+-const target = ["o", "p", "e", "n", "c", "o", "d", "e"] as const
+-
+-const choices = ["o", "p", "e", "n", "c", "d"] as const
+-
+-export function AnimatedWordmark(props: { active: boolean }) {
+-  const [state, setState] = createStore({ letters: [...target] })
+-  const timers = new Set<ReturnType<typeof setTimeout>>()
+-
+-  createEffect(
+-    on(
+-      () => props.active,
+-      (active) => {
+-        timers.forEach(clearTimeout)
+-        timers.clear()
+-
+-        if (!active || prefersReducedMotion()) {
+-          setState("letters", [...target])
+-
+-          return
+-        }
+-
+-        const starts = target.map(() => choices[Math.floor(Math.random() * choices.length)])
+-        const settles = target.map(() => 6 + Math.floor(Math.random() * 8))
+-        const last = Math.max(...settles)
+-        setState("letters", starts)
+-
+-        Array.from({ length: last }, (_, index) => index + 1).forEach((tick) => {
+-          const timer = setTimeout(() => {
+-            setState(
+-              "letters",
+-              target.map((letter, index) =>
+-                tick >= settles[index] ? letter : choices[Math.floor(Math.random() * choices.length)],
+-              ),
+-            )
+-            timers.delete(timer)
+-          }, tick * 75)
+-
+-          timers.add(timer)
+-        })
+-      },
+-    ),
+-  )
+-
+-  onCleanup(() => timers.forEach(clearTimeout))
++import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "@opencode/ui/multicode-glyphs"
+ 
++// MultiCode: the About page shows the MultiCode wordmark. The OpenCode letter-shuffle animation needs equal-width
++// letters, which "multicode" does not have, so this one is still.
++export function AnimatedWordmark(_props: { active: boolean }) {
+   return (
+-    <svg class="settings-about-wordmark" viewBox="0 0 234 42" aria-hidden="true">
+-      <defs>
+-        <symbol id="settings-about-letter-o" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M18 30H6V18H18V30Z" />
+-          <path d="M18 12H6V30H18V12ZM24 36H0V6H24V36Z" />
+-        </symbol>
+-        <symbol id="settings-about-letter-p" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M18 30H6V18H18V30Z" />
+-          <path d="M6 30H18V12H6V30ZM24 36H6V42H0V6H24V36Z" />
+-        </symbol>
+-        <symbol id="settings-about-letter-e" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M24 24V30H6V24H24Z" />
+-          <path d="M24 24H6V30H24V36H0V6H24V24ZM6 18H18V12H6V18Z" />
+-        </symbol>
+-        <symbol id="settings-about-letter-n" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M18 36H6V18H18V36Z" />
+-          <path d="M18 12H6V36H0V6H18V12ZM24 36H18V12H24V36Z" />
+-        </symbol>
+-        <symbol id="settings-about-letter-c" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M24 30H6V18H24V30Z" />
+-          <path d="M24 12H6V30H24V36H0V6H24V12Z" />
+-        </symbol>
+-        <symbol id="settings-about-letter-d" viewBox="0 0 24 42">
+-          <path class="settings-about-letter-shadow" d="M18 30H6V18H18V30Z" />
+-          <path d="M18 12H6V30H18V12ZM24 36H0V6H18V0H24V36Z" />
+-        </symbol>
+-      </defs>
+-      <For each={state.letters}>
+-        {(letter, index) => (
+-          <use href={`#settings-about-letter-${letter}`} x={index() * 30} width="24" height="42" />
+-        )}
+-      </For>
++    <svg class="settings-about-wordmark" viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`} aria-hidden="true">
++      {MULTICODE_LETTERS.map((letter) => (
++        <>
++          {letter.counter && <path class="settings-about-letter-shadow" d={letter.counter} />}
++          <path d={letter.d} />
++        </>
++      ))}
+     </svg>
+   )
+ }
+diff --git a/packages/app/src/shell/shell.tsx b/packages/app/src/shell/shell.tsx
+index 9949f9dc..55b3af19 100644
+--- a/packages/app/src/shell/shell.tsx
++++ b/packages/app/src/shell/shell.tsx
+@@ -94,7 +94,7 @@ function SettingsWindowShell(props: ParentProps) {
+         "--shell-bottom-inset": "8px",
+       }}
+     >
+-      <Title>{`${language.t("sidebar.settings")} · OpenCode`}</Title>
++      <Title>{`${language.t("sidebar.settings")} · MultiCode`}</Title>
+       <Show when={customTitlebar()}>
+         <header
+           data-slot="settings-window-titlebar"
+diff --git a/packages/app/src/shell/titlebar/windows-menu.tsx b/packages/app/src/shell/titlebar/windows-menu.tsx
+index c5325b21..bb6e5583 100644
+--- a/packages/app/src/shell/titlebar/windows-menu.tsx
++++ b/packages/app/src/shell/titlebar/windows-menu.tsx
+@@ -124,7 +124,7 @@ export function WindowsAppMenu(props: {
+       <Menu.Portal>
+         <Menu.Content class="desktop-app-menu">
+           <Menu.Group>
+-            <Menu.GroupLabel class="desktop-app-menu-heading">OpenCode</Menu.GroupLabel>
++            <Menu.GroupLabel class="desktop-app-menu-heading">MultiCode</Menu.GroupLabel>
+             <For each={DESKTOP_MENU.filter((menu) => desktopMenuVisible(menu, "windows"))}>
+               {(menu) => (
+                 <DesktopMenuSubmenu label={language.t(menu.labelKey)}>
+diff --git a/packages/desktop/electron-builder.config.ts b/packages/desktop/electron-builder.config.ts
+index af566102..b983a6b9 100644
+--- a/packages/desktop/electron-builder.config.ts
++++ b/packages/desktop/electron-builder.config.ts
+@@ -209,7 +209,7 @@ const getBase = (appId: string): Configuration => {
+       target: ["dmg", "zip"],
+     },
+     protocols: {
+-      name: "OpenCode",
++      name: "MultiCode",
+       schemes: ["opencode"],
+     },
+     win: {
+@@ -265,7 +265,7 @@ function getChannelConfig() {
+       return {
+         ...base,
+         appId,
+-        productName: "OpenCode Dev",
++        productName: "MultiCode Dev",
+         publish: updateFeed("dev"),
+         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
+         rpm: {
+@@ -279,8 +279,8 @@ function getChannelConfig() {
+       return {
+         ...base,
+         appId,
+-        productName: "OpenCode Beta",
+-        protocols: { name: "OpenCode Beta", schemes: ["opencode"] },
++        productName: "MultiCode Beta",
++        protocols: { name: "MultiCode Beta", schemes: ["opencode"] },
+         publish: updateFeed("beta"),
+         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
+         rpm: {
+@@ -294,8 +294,8 @@ function getChannelConfig() {
+       return {
+         ...base,
+         appId,
+-        productName: "OpenCode",
+-        protocols: { name: "OpenCode", schemes: ["opencode"] },
++        productName: "MultiCode",
++        protocols: { name: "MultiCode", schemes: ["opencode"] },
+         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
+         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
+         mac: { ...base.mac, icon: "resources/icons/icon.icon" },
+diff --git a/packages/desktop/src/main/identity.test.ts b/packages/desktop/src/main/identity.test.ts
+index 53aaf873..11798b83 100644
+--- a/packages/desktop/src/main/identity.test.ts
++++ b/packages/desktop/src/main/identity.test.ts
+@@ -5,35 +5,35 @@ test.each([
+   {
+     channel: "dev",
+     packaged: true,
+-    appName: "OpenCode Dev",
++    appName: "MultiCode Dev",
+     appID: "ai.opencode.desktop.dev",
+     appUserModelID: "ai.opencode.desktop.dev",
+   },
+   {
+     channel: "beta",
+     packaged: true,
+-    appName: "OpenCode Beta",
++    appName: "MultiCode Beta",
+     appID: "ai.opencode.desktop.beta",
+     appUserModelID: "ai.opencode.desktop.beta",
+   },
+   {
+     channel: "prod",
+     packaged: true,
+-    appName: "OpenCode",
++    appName: "MultiCode",
+     appID: "ai.opencode.desktop",
+     appUserModelID: "ai.opencode.desktop",
+   },
+   {
+     channel: "local",
+     packaged: false,
+-    appName: "OpenCode Dev",
++    appName: "MultiCode Dev",
+     appID: "ai.opencode.desktop.dev",
+     appUserModelID: "ai.opencode.desktop.local",
+   },
+   {
+     channel: "dev",
+     packaged: false,
+-    appName: "OpenCode Dev",
++    appName: "MultiCode Dev",
+     appID: "ai.opencode.desktop.dev",
+     appUserModelID: "ai.opencode.desktop.local",
+   },
+diff --git a/packages/desktop/src/main/identity.ts b/packages/desktop/src/main/identity.ts
+index ce3273a9..2dce3ed6 100644
+--- a/packages/desktop/src/main/identity.ts
++++ b/packages/desktop/src/main/identity.ts
+@@ -3,10 +3,10 @@ import path from "node:path"
+ export type Channel = "local" | "dev" | "beta" | "prod"
+ 
+ const appNames: Record<Channel, string> = {
+-  local: "OpenCode Dev",
+-  dev: "OpenCode Dev",
+-  beta: "OpenCode Beta",
+-  prod: "OpenCode",
++  local: "MultiCode Dev",
++  dev: "MultiCode Dev",
++  beta: "MultiCode Beta",
++  prod: "MultiCode",
+ }
+ 
+ const appIDs: Record<Channel, string> = {
+@@ -24,7 +24,7 @@ const LOCAL_APP_USER_MODEL_ID = "ai.opencode.desktop.local"
+ 
+ export function resolveIdentity(channel: Channel, packaged: boolean) {
+   return {
+-    appName: packaged ? appNames[channel] : "OpenCode Dev",
++    appName: packaged ? appNames[channel] : "MultiCode Dev",
+     appID: packaged ? appIDs[channel] : "ai.opencode.desktop.dev",
+     appUserModelID: packaged ? appIDs[channel] : LOCAL_APP_USER_MODEL_ID,
+   }
+diff --git a/packages/desktop/src/main/windows/appearance.ts b/packages/desktop/src/main/windows/appearance.ts
+index 6373bc7e..073bff2f 100644
+--- a/packages/desktop/src/main/windows/appearance.ts
++++ b/packages/desktop/src/main/windows/appearance.ts
+@@ -26,7 +26,7 @@ let backgroundColor: string | undefined
+ 
+ export function windowAppearance(path: Path.Path, paths: DesktopPaths.Resolved) {
+   return {
+-    title: "OpenCode",
++    title: "MultiCode",
+     icon: iconPath(path, paths),
+     backgroundColor: backgroundColor ?? storedBackgroundColor(),
+     ...platformFrame(tone(), storedZoomLevel()),
+diff --git a/packages/desktop/src/main/windows/early.ts b/packages/desktop/src/main/windows/early.ts
+index 96886720..f98a21ed 100644
+--- a/packages/desktop/src/main/windows/early.ts
++++ b/packages/desktop/src/main/windows/early.ts
+@@ -95,7 +95,7 @@ export function createEarlyWindow() {
+     height: state.height,
+     show: !deferReveal,
+     autoHideMenuBar: true,
+-    title: "OpenCode",
++    title: "MultiCode",
+     icon: path.join(icons, `icon.${process.platform === "win32" ? "ico" : "png"}`),
+     backgroundColor: storedBackgroundColor(),
+     ...platformFrame(tone(), zoom),
+diff --git a/packages/desktop/src/renderer/index.html b/packages/desktop/src/renderer/index.html
+index e7031d31..7aad3082 100644
+--- a/packages/desktop/src/renderer/index.html
++++ b/packages/desktop/src/renderer/index.html
+@@ -4,7 +4,7 @@
+     <meta charset="utf-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <!-- data-sm lets the MetaProvider replace this pre-load title with the app's <Title> tags. -->
+-    <title data-sm>OpenCode</title>
++    <title data-sm>MultiCode</title>
+     <link rel="icon" type="image/png" href="./favicon-96x96-v3.png" sizes="96x96" />
+     <link rel="icon" type="image/svg+xml" href="./favicon-v3.svg" />
+     <link rel="shortcut icon" href="./favicon-v3.ico" />
+diff --git a/packages/ui/src/components/logo.tsx b/packages/ui/src/components/logo.tsx
+index 35b4e444..4e887c32 100644
+--- a/packages/ui/src/components/logo.tsx
++++ b/packages/ui/src/components/logo.tsx
+@@ -1,3 +1,4 @@
++import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "./multicode-glyphs"
+ import { type ComponentProps } from "solid-js"
+ 
+ export const Mark = (props: { class?: string }) => {
+@@ -9,8 +10,8 @@ export const Mark = (props: { class?: string }) => {
+       fill="none"
+       xmlns="http://www.w3.org/2000/svg"
+     >
+-      <path data-slot="logo-logo-mark-shadow" d="M12 16H4V8H12V16Z" fill="var(--icon-weak-base)" />
+-      <path data-slot="logo-logo-mark-o" d="M12 4H4V16H12V4ZM16 20H0V0H16V20Z" fill="var(--icon-strong-base)" />
++      {/* MultiCode: a pixel "m" in place of the OpenCode "o". */}
++      <path data-slot="logo-logo-mark-o" d="M0 0H16V20H12V4H10V20H6V4H4V20H0V0Z" fill="var(--icon-strong-base)" />
+     </svg>
+   )
+ }
+@@ -25,8 +26,7 @@ export const Splash = (props: Pick<ComponentProps<"svg">, "ref" | "class">) => {
+       fill="none"
+       xmlns="http://www.w3.org/2000/svg"
+     >
+-      <path d="M60 80H20V40H60V80Z" fill="var(--icon-base)" />
+-      <path d="M60 20H20V80H60V20ZM80 100H0V0H80V100Z" fill="var(--icon-strong-base)" />
++      <path d="M0 0H80V100H60V20H50V100H30V20H20V100H0V0Z" fill="var(--icon-strong-base)" />
+     </svg>
+   )
+ }
+@@ -35,27 +35,17 @@ export const Logo = (props: { class?: string }) => {
+   return (
+     <svg
+       xmlns="http://www.w3.org/2000/svg"
+-      viewBox="0 0 234 42"
++      viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`}
+       fill="none"
+       classList={{ [props.class ?? ""]: !!props.class }}
+     >
+       <g>
+-        <path d="M18 30H6V18H18V30Z" fill="var(--icon-weak-base)" />
+-        <path d="M18 12H6V30H18V12ZM24 36H0V6H24V36Z" fill="var(--icon-base)" />
+-        <path d="M48 30H36V18H48V30Z" fill="var(--icon-weak-base)" />
+-        <path d="M36 30H48V12H36V30ZM54 36H36V42H30V6H54V36Z" fill="var(--icon-base)" />
+-        <path d="M84 24V30H66V24H84Z" fill="var(--icon-weak-base)" />
+-        <path d="M84 24H66V30H84V36H60V6H84V24ZM66 18H78V12H66V18Z" fill="var(--icon-base)" />
+-        <path d="M108 36H96V18H108V36Z" fill="var(--icon-weak-base)" />
+-        <path d="M108 12H96V36H90V6H108V12ZM114 36H108V12H114V36Z" fill="var(--icon-base)" />
+-        <path d="M144 30H126V18H144V30Z" fill="var(--icon-weak-base)" />
+-        <path d="M144 12H126V30H144V36H120V6H144V12Z" fill="var(--icon-strong-base)" />
+-        <path d="M168 30H156V18H168V30Z" fill="var(--icon-weak-base)" />
+-        <path d="M168 12H156V30H168V12ZM174 36H150V6H174V36Z" fill="var(--icon-strong-base)" />
+-        <path d="M198 30H186V18H198V30Z" fill="var(--icon-weak-base)" />
+-        <path d="M198 12H186V30H198V12ZM204 36H180V6H198V0H204V36Z" fill="var(--icon-strong-base)" />
+-        <path d="M234 24V30H216V24H234Z" fill="var(--icon-weak-base)" />
+-        <path d="M216 12V18H228V12H216ZM234 24H216V30H234V36H210V6H234V24Z" fill="var(--icon-strong-base)" />
++        {MULTICODE_LETTERS.map((letter) => (
++          <>
++            {letter.counter && <path d={letter.counter} fill="var(--icon-weak-base)" />}
++            <path d={letter.d} fill={letter.strong ? "var(--icon-strong-base)" : "var(--icon-base)"} />
++          </>
++        ))}
+       </g>
+     </svg>
+   )
+diff --git a/packages/ui/src/components/multicode-glyphs.tsx b/packages/ui/src/components/multicode-glyphs.tsx
+new file mode 100644
+index 00000000..bf7d4d71
+--- /dev/null
++++ b/packages/ui/src/components/multicode-glyphs.tsx
+@@ -0,0 +1,17 @@
++// MultiCode: the "multicode" wordmark on the OpenCode logo's 6-unit pixel grid, in a 228×42 box.
++// `strong` marks the "code" half, drawn in the stronger colour like "code" in the original logo.
++export const MULTICODE_WIDTH = 228
++
++export const MULTICODE_HEIGHT = 42
++
++export const MULTICODE_LETTERS: readonly { d: string; counter?: string; strong?: boolean }[] = [
++  { d: "M0 6H30V36H24V12H18V36H12V12H6V36H0V6Z" },
++  { d: "M36 6H42V30H54V6H60V36H36V6Z" },
++  { d: "M66 0H72V36H66V0Z" },
++  { d: "M84 0H90V6H96V12H90V30H96V36H84V12H78V6H84V0Z" },
++  { d: "M102 0H108V6H102V0ZM102 12H108V36H102V12Z" },
++  { d: "M138 12H120V30H138V36H114V6H138V12Z", counter: "M138 30H120V18H138V30Z", strong: true },
++  { d: "M162 12H150V30H162V12ZM168 36H144V6H168V36Z", counter: "M162 30H150V18H162V30Z", strong: true },
++  { d: "M192 12H180V30H192V12ZM198 36H174V6H192V0H198V36Z", counter: "M192 30H180V18H192V30Z", strong: true },
++  { d: "M210 12V18H222V12H210ZM228 24H210V30H228V36H204V6H228V24Z", counter: "M228 24V30H210V24H228Z", strong: true },
++]
+diff --git a/packages/ui/src/typography/wordmark/wordmark.tsx b/packages/ui/src/typography/wordmark/wordmark.tsx
+index be4c9824..2bdc6fc5 100644
+--- a/packages/ui/src/typography/wordmark/wordmark.tsx
++++ b/packages/ui/src/typography/wordmark/wordmark.tsx
+@@ -1,3 +1,4 @@
++import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "../../components/multicode-glyphs"
+ import { createUniqueId, type ComponentProps } from "solid-js"
+ 
+ export function Wordmark(
+@@ -24,38 +25,12 @@ export function Wordmark(
+             stroke={props.outline ? "currentColor" : undefined}
+             stroke-width={props.outline ? 1 : undefined}
+           >
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M55.3846 36.4286H18.4615V91.7143H55.3846V36.4286ZM73.8462 110.143H0V18H73.8462V110.143Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M110.462 91.7143H147.385V36.4286H110.462V91.7143ZM165.846 110.143H110.462V128.571H92V18H165.846V110.143Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M258.846 73.2857H203.462V91.7143H258.846V110.143H185V18H258.846V73.2857ZM203.462 54.8571H240.385V36.4286H203.462V54.8571Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M332.385 36.4286H295.462V110.143H277V18H332.385V36.4286ZM350.846 110.143H332.385V36.4286H350.846V110.143Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M442.846 36.4286H387.462V91.7143H442.846V110.143H369V18H442.846V36.4286Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M517.385 36.4286H480.462V91.7143H517.385V36.4286ZM535.846 110.143H462V18H535.846V110.143Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M609.385 36.8571H572.462V92.1429H609.385V36.8571ZM627.846 110.571H554V18.4286H609.385V0H627.846V110.571Z"
+-            />
+-            <path
+-              pathLength={props.outline ? 1 : undefined}
+-              d="M664.462 36.4286V54.8571H701.385V36.4286H664.462ZM719.846 73.2857H664.462V91.7143H719.846V110.143H646V18H719.846V73.2857Z"
+-            />
++            {/* MultiCode: the 228×42 glyphs scaled into this 720×129 box, centred. */}
++            <g transform={`translate(${(720 - MULTICODE_WIDTH * (129 / MULTICODE_HEIGHT)) / 2} 0) scale(${129 / MULTICODE_HEIGHT})`}>
++              {MULTICODE_LETTERS.map((letter) => (
++                <path pathLength={props.outline ? 1 : undefined} d={letter.d} />
++              ))}
++            </g>
+           </g>
+         </g>
+       </g>

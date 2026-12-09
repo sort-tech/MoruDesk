@@ -1,0 +1,155 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <multicode@localhost>
+Date: Wed, 9 Dec 2026 21:23:54 +0900
+Subject: [PATCH 10/20] MultiCode: open finished previewable files beside the
+ chat
+
+---
+ .../app/src/session/multicode-preview.test.ts | 36 +++++++++
+ packages/app/src/session/multicode-preview.ts | 73 +++++++++++++++++++
+ packages/app/src/session/screen.tsx           |  2 +
+ 3 files changed, 111 insertions(+)
+ create mode 100644 packages/app/src/session/multicode-preview.test.ts
+ create mode 100644 packages/app/src/session/multicode-preview.ts
+
+diff --git a/packages/app/src/session/multicode-preview.test.ts b/packages/app/src/session/multicode-preview.test.ts
+new file mode 100644
+index 00000000..b6e1c601
+--- /dev/null
++++ b/packages/app/src/session/multicode-preview.test.ts
+@@ -0,0 +1,36 @@
++import { describe, expect, test } from "bun:test"
++import { previewable, producedFiles } from "./multicode-preview"
++
++const tool = (name: string, input: Record<string, unknown>, out = "") =>
++  ({
++    type: "tool",
++    id: "t",
++    name,
++    state: { status: "completed", input, content: [{ type: "text", text: out }] },
++    time: { created: 1, completed: 2 },
++  }) as never
++
++describe("multicode preview", () => {
++  test("previewable kinds only", () => {
++    expect(["a.html", "b.svg", "c.png", "d.pdf", "e.md", "f.csv", "g.mp3", "h.mp4"].every(previewable)).toBe(true)
++    expect(["a.py", "b.ts", "c.json", "d.txt", "e.exe", "f.docx", "noext"].some(previewable)).toBe(false)
++  })
++
++  test("write, edit and patch inputs", () => {
++    expect(producedFiles(tool("write", { path: "generated/game.html", content: "" }))).toEqual(["generated/game.html"])
++    expect(producedFiles(tool("write", { path: "app.py", content: "" }))).toEqual([])
++    expect(
++      producedFiles(tool("patch", { patchText: "*** Begin Patch\n*** Add File: chart.html\n+x\n*** Update File: a.ts\n*** End Patch" })),
++    ).toEqual(["chart.html"])
++  })
++
++  test("generated paths printed by scripts and MCP tools", () => {
++    expect(producedFiles(tool("shell", { command: "python3 x.py" }, "generated/chart.png\nsaved generated/보고서.docx"))).toEqual([
++      "generated/chart.png",
++    ])
++    expect(producedFiles(tool("media_generate_image", {}, "저장했습니다: /Users/a/proj/generated/image-1.png."))).toEqual([
++      "/Users/a/proj/generated/image-1.png",
++    ])
++    expect(producedFiles(tool("read", { path: "generated/a.png" }, "generated/a.png"))).toEqual([])
++  })
++})
+diff --git a/packages/app/src/session/multicode-preview.ts b/packages/app/src/session/multicode-preview.ts
+new file mode 100644
+index 00000000..769c84e9
+--- /dev/null
++++ b/packages/app/src/session/multicode-preview.ts
+@@ -0,0 +1,73 @@
++// MultiCode: when the agent finishes a file people can look at (an HTML game or chart, an image, a PDF, a Markdown
++// page, a CSV table, audio or video), open it beside the chat the way an editor's preview does. Code and other text
++// files stay closed: there is nothing to preview.
++import { createEffect, untrack } from "solid-js"
++import type { SessionMessageAssistantTool, SessionMessageInfo } from "@opencode/client/promise"
++import type { MountedSession } from "@opencode/plugin/gui"
++import { artifactKind, type ArtifactKind } from "@opencode/util/artifact"
++import { usePluginHost } from "@/runtime/plugin/host"
++
++const PREVIEWABLE = new Set<ArtifactKind>(["html", "svg", "image", "pdf", "markdown", "mermaid", "table", "audio", "video"])
++
++/** Paths written to `generated/` by scripts and the media tools, as their output prints them. */
++const GENERATED = /(?:[A-Za-z]:)?[^\s"'`<>|()]*generated[\\/][^\s"'`<>|()]+\.[A-Za-z0-9]{2,8}/g
++
++export function previewable(path: string) {
++  // artifactKind calls anything unknown "video"; only a known extension counts.
++  return /\.[A-Za-z0-9]+$/.test(path) && PREVIEWABLE.has(artifactKind(path)) && artifactKind(path) !== "text"
++    && (artifactKind(path) !== "video" || /\.(mp4|m4v|webm|mov|ogv|mkv)$/i.test(path))
++}
++
++function text(tool: SessionMessageAssistantTool) {
++  if (tool.state.status !== "completed") return ""
++
++  return tool.state.content.map((item) => ("text" in item && typeof item.text === "string" ? item.text : "")).join("\n")
++}
++
++/** The files a finished tool call produced, in order, without repeats. */
++export function producedFiles(tool: SessionMessageAssistantTool): string[] {
++  if (tool.state.status !== "completed") return []
++  const input = tool.state.input
++  const found: string[] = []
++
++  if ((tool.name === "write" || tool.name === "edit") && typeof input.path === "string") found.push(input.path)
++
++  if (tool.name === "patch" && typeof input.patchText === "string")
++    for (const match of input.patchText.matchAll(/^\*\*\* (?:Add|Update) File: (.+)$/gm)) found.push(match[1].trim())
++
++  // Scripts (shell) and MCP tools such as the media server report what they saved under generated/.
++  if (tool.name !== "write" && tool.name !== "edit" && tool.name !== "patch" && tool.name !== "read")
++    for (const match of text(tool).matchAll(GENERATED)) found.push(match[0].replace(/[.,;:]+$/, ""))
++
++  return [...new Set(found)].filter(previewable)
++}
++
++/** Opens each previewable file once, as its tool call finishes while the session is on screen. */
++export function createAutoPreview(session: () => MountedSession) {
++  const host = usePluginHost()
++  const since = Date.now()
++  const seen = new Set<string>()
++
++  createEffect(() => {
++    const view = session()
++    const messages: readonly SessionMessageInfo[] = view.id ? view.server.data.session.message.list(view.id) : []
++
++    untrack(() => {
++      for (const message of messages) {
++        if (message.type !== "assistant") continue
++
++        for (const part of message.content) {
++          if (part.type !== "tool" || part.state.status !== "completed") continue
++          // History loaded with the session is not reopened, only what finishes from now on.
++          if ((part.time.completed ?? part.time.created) < since) continue
++          const id = `${view.key}\n${part.id}`
++
++          if (seen.has(id)) continue
++          seen.add(id)
++
++          for (const path of producedFiles(part)) host.links.open({ href: path, session: view, background: true })
++        }
++      }
++    })
++  })
++}
+diff --git a/packages/app/src/session/screen.tsx b/packages/app/src/session/screen.tsx
+index fa9b866d..43b4a831 100644
+--- a/packages/app/src/session/screen.tsx
++++ b/packages/app/src/session/screen.tsx
+@@ -24,6 +24,7 @@ import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
+ import { useLayout } from "@/shell/state/layout"
+ import { SessionPanelFrame } from "@/session/session-frame"
+ import { createWebLinks, PluginLinks } from "@/runtime/plugin/render"
++import { createAutoPreview } from "./multicode-preview"
+ import { createPanelSidebar, createRegion, MobilePanel } from "@/runtime/plugin/panels"
+ import { createMobileViews, MobileViewTabs } from "@/runtime/plugin/mobile"
+ import { usePluginAttachment } from "@/runtime/plugin/host-apis"
+@@ -55,6 +56,7 @@ export function SessionScreenView(props: { session: SessionModel }) {
+   // Link handling for the rest of the screen; each cached timeline provides its own for its session.
+   const mounted = createMountedSession(props.session)
+   createWebLinks(mounted.view)
++  createAutoPreview(mounted.view)
+ 
+   return (
+     <PluginLinks session={mounted.view()}>
