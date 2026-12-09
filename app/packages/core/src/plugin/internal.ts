@@ -117,6 +117,7 @@ import { GoalPlugin } from "./goal.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
 import { ProviderPlugins } from "./provider.js"
+import { LiteLLMPlugin } from "./provider/litellm.js"
 import { DynamicProviderPlugin } from "./provider/dynamic.js"
 import { OpencodePlugin } from "./provider/opencode.js"
 import { WebSearchPlugins } from "./websearch/index.js"
@@ -274,6 +275,8 @@ const post = [
   ConfigSkillPlugin.Plugin,
   McpSkillPlugin.Plugin,
   ConfigProviderPlugin.Plugin,
+  // MultiCode: after the config provider, so the gateway's own model list replaces the static `models` in opencode.json.
+  LiteLLMPlugin,
   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
   DynamicProviderPlugin,
   ConfigObservers.websearch,

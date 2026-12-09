@@ -101,6 +101,8 @@ export type ComposerEditorProps = {
   class?: string
   modelControl?: JSX.Element
   modelControlsVisible?: boolean
+  /** MultiCode: false moves the agent picker out of the box (the caller renders it). */
+  agentControlVisible?: boolean
   attachKeybind?: string[]
   attachShortcut?: string
   alternateKeybind?: string[]
@@ -539,7 +541,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
             style={buttons()}
           >
             <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
-              <Show when={view.agent} keyed>
+              <Show when={(props.agentControlVisible ?? true) && view.agent} keyed>
                 {(control) => (
                   <ComposerEditorConfiguredSelect
                     fitMenuToOptions
@@ -1190,7 +1192,7 @@ function pointerFocusReturn() {
   }
 }
 
-function ComposerEditorConfiguredSelect(props: {
+export function ComposerEditorConfiguredSelect(props: {
   mobileDrawer?: boolean
   fitMenuToOptions?: boolean
   title: string

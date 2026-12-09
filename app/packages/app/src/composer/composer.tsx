@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Badge } from "@opencode/ui/badge"
@@ -8,7 +8,8 @@ import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
 import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
-import { ComposerEditor } from "./editor/editor"
+import { ComposerEditor, ComposerEditorConfiguredSelect } from "./editor/editor"
+import type { ComposerSelectControl } from "./editor/interaction"
 import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
 import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
@@ -66,7 +67,8 @@ export function Composer(props: {
         borderUnderlay={props.borderUnderlay}
         readOnly={props.readOnly}
         class={props.class}
-        modelControlsVisible={!props.model.model.loading || !!props.model.model.preview}
+        modelControlsVisible={false}
+        agentControlVisible={false}
         attachKeybind={command.keybindParts("file.attach")}
         attachShortcut={command.keybind("file.attach")}
         alternateKeybind={[formatKeybind("mod", language.t), "↵"]}
@@ -89,8 +91,129 @@ export function Composer(props: {
           />
         }
       />
-      <ComposerMediaActions model={props.model} disabled={props.readOnly} />
+      <ComposerFooter
+        model={props.model}
+        readOnly={props.readOnly}
+        loading={props.model.model.loading && !props.model.model.preview}
+        fallback={
+          <ComposerModelControl
+            loading={props.model.model.loading}
+            preview={!!props.model.model.preview}
+            paid={props.model.model.paid}
+            badge={(props.model.model.preview ?? props.model.model).badge}
+            title={language.t("command.model.choose")}
+            keybind={command.keybindParts("model.choose")}
+            model={props.model.model.selection}
+            label={modelLabel()}
+            onClose={props.model.restoreFocus}
+            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
+          />
+        }
+      />
     </div>
+  )
+}
+
+// MultiCode: like Claude Code, the model and effort pickers sit under the box in that order, as menus, and the agent
+// (Build / Plan) sits at the far right. Without a paid model the old chip stays, so its sign-up dialog still opens.
+function ComposerFooter(props: {
+  model: ComposerModel
+  readOnly?: boolean
+  loading: boolean
+  fallback: JSX.Element
+}) {
+  const language = useLanguage()
+  const command = useCommand()
+  const view = props.model.view
+  const selection = () => props.model.model.selection
+  const key = (item: { id: string; provider: { id: string } }) => `${item.provider.id}:${item.id}`
+
+  const models: ComposerSelectControl = {
+    options: () => {
+      const all = selection().list()
+      const shown = all.filter((item) => selection().visible({ providerID: item.provider.id, modelID: item.id }))
+
+      return (shown.length > 0 ? shown : all)
+        .toSorted((a, b) => a.name.localeCompare(b.name))
+        .map((item) => ({ id: key(item), label: item.name, providerID: item.provider.id }))
+    },
+    current: () => {
+      const item = selection().current()
+
+      return item ? key(item) : ""
+    },
+    onSelect: (id) => {
+      const item = selection()
+        .list()
+        .find((entry) => key(entry) === id)
+
+      if (item) selection().set({ providerID: item.provider.id, modelID: item.id }, { recent: true })
+      props.model.restoreFocus()
+    },
+    keybind: () => command.keybindParts("model.choose"),
+  }
+
+  // Effort levels arrive as the provider's raw names (low, medium, high); people read them in their language.
+  // "Default" sends no level and leaves it to the server; MultiCode picks medium instead, so what the menu shows is what
+  // the request carries. Models without a medium level keep the default entry.
+  const hasMedium = (control: ComposerSelectControl) => control.options().some((option) => option.id === "medium")
+
+  createEffect(() => {
+    const control = view.variant
+
+    if (control && control.current() === "default" && hasMedium(control)) untrack(() => control.onSelect("medium"))
+  })
+
+  const effort = (control: ComposerSelectControl): ComposerSelectControl => ({
+    ...control,
+    options: () =>
+      control.options().filter((option) => option.id !== "default" || !hasMedium(control)).map((option) => {
+        const key = `multicode.effort.${option.id}`
+        const label = language.t(key as never)
+
+        return { ...option, label: label && label !== key ? label : option.label }
+      }),
+  })
+
+  return (
+    <Show when={!props.readOnly}>
+      <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
+        <ComposerMediaActions model={props.model} />
+        <div class="flex-1" />
+        <Show when={!props.loading}>
+          <Show when={props.model.model.paid && models.options().length > 0} fallback={props.fallback}>
+            <ComposerEditorConfiguredSelect
+              model
+              fitMenuToOptions
+              title={language.t("command.model.choose")}
+              control={models}
+            />
+          </Show>
+          <Show when={view.variant} keyed>
+            {(control) => (
+              <Show when={control.options().length > 1}>
+                <ComposerEditorConfiguredSelect
+                  fitMenuToOptions
+                  title={language.t("ui.promptInput.chooseVariant")}
+                  keybind={["Shift", "Mod", "D"]}
+                  control={effort(control)}
+                />
+              </Show>
+            )}
+          </Show>
+        </Show>
+        <Show when={view.agent} keyed>
+          {(control) => (
+            <ComposerEditorConfiguredSelect
+              fitMenuToOptions
+              title={language.t("ui.promptInput.chooseAgent")}
+              keybind={["Mod", "."]}
+              control={control}
+            />
+          )}
+        </Show>
+      </div>
+    </Show>
   )
 }
 
@@ -110,13 +233,14 @@ function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean 
 
   return (
     <Show when={!props.disabled && available().length > 0}>
-      <div data-slot="composer-media-actions" class="flex items-center gap-1 px-1">
+      <div data-slot="composer-media-actions" class="flex min-w-0 shrink items-center gap-1 overflow-hidden">
         <For each={available()}>
           {(item) => (
             <Button
               variant="ghost-muted"
               size="small"
               icon={item.icon}
+              class="whitespace-nowrap"
               data-action={`composer-${item.name}`}
               onMouseDown={(event: MouseEvent) => event.preventDefault()}
               onClick={() => props.model.startCommand(item.name)}

@@ -106,7 +106,7 @@ export const dict = {
   "ui.promptInput.shell": "Shell 명령어",
   "ui.promptInput.chooseAgent": "에이전트 선택",
   "ui.promptInput.chooseModel": "모델 선택",
-  "ui.promptInput.chooseVariant": "모델 Variant 선택",
+  "ui.promptInput.chooseVariant": "노력 선택",
   "ui.promptInput.send": "전송",
   "ui.promptInput.stop": "중지",
 

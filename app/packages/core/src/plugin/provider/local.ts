@@ -35,6 +35,12 @@ export function createLocalProviderPlugin<Discovered>(input: {
   readonly stripPathSuffix?: RegExp
   readonly discover: (client: LocalDiscoveryClient) => Effect.Effect<readonly Discovered[], unknown>
   readonly model: (item: NoInfer<Discovered>) => LocalModel
+  /**
+   * MultiCode: once discovery succeeds, the endpoint's list is the whole list. Models from the config's static
+   * `models` that the endpoint doesn't serve are dropped, and a default model among them moves to a served one.
+   * The plugin must be registered after the config provider plugin for this to see the configured models.
+   */
+  readonly replaceConfigured?: boolean
 }) {
   const discovery = new Map<string, { checked: number; apiKey?: string; models?: readonly Discovered[] }>()
   // One lock per endpoint, so an unresponsive host does not delay discovery of another.
@@ -94,6 +100,19 @@ export function createLocalProviderPlugin<Discovered>(input: {
             })
           }
         })
+
+        if (input.replaceConfigured)
+          yield* ctx.model.transform((models) => {
+            if (loaded.models.length === 0) return
+            const served = new Set(loaded.models.map((item) => input.model(item).id))
+            for (const model of models.list(input.providerID)) {
+              if (!served.has(model.id)) models.remove(input.providerID, model.id)
+            }
+            const current = models.default.get()
+            const first = [...served].find((id) => models.get(input.providerID, id) !== undefined)
+            if (current?.providerID === input.providerID && !served.has(current.modelID) && first)
+              models.default.set(input.providerID, first)
+          })
 
         const discover = Effect.fn("LocalProviderPlugin.discover")(function* () {
           const current = source.current

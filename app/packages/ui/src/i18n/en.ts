@@ -258,7 +258,7 @@ const source = {
   "ui.promptInput.shell": "Shell command",
   "ui.promptInput.chooseAgent": "Choose agent",
   "ui.promptInput.chooseModel": "Choose model",
-  "ui.promptInput.chooseVariant": "Choose model variant",
+  "ui.promptInput.chooseVariant": "Choose effort",
   "ui.promptInput.send": "Send",
   "ui.promptInput.stop": "Stop",
   "ui.promptInput.exitShell": "Exit",

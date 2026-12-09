@@ -1,0 +1,111 @@
+import { Bus } from "@opencode/core/bus"
+import { Config } from "@opencode/core/config"
+import { Model } from "@opencode/core/model"
+import { Plugin } from "@opencode/core/plugin"
+import { PluginHost } from "@opencode/core/plugin/host"
+import { chatModels, make } from "@opencode/core/plugin/provider/litellm"
+import { Provider } from "@opencode/core/provider"
+import { Document, Event, Info } from "@opencode/schema/config"
+import { describe, expect, test } from "bun:test"
+import { Duration, Effect, Layer, Schema } from "effect"
+import { eventually } from "../lib/eventually"
+import { testEffect } from "../lib/effect"
+import { PluginTestLayer } from "./fixture"
+
+const it = testEffect(Layer.merge(PluginTestLayer, Config.testLayer()))
+const decode = Schema.decodeUnknownSync(Info)
+const providerID = Provider.ID.make("litellm")
+
+const addPlugin = Effect.fn(function* (origin: string, interval: Duration.Input = "1 hour") {
+  const plugin = yield* Plugin.Service
+  const host = yield* PluginHost.make(plugin, "test")
+  yield* make(origin, interval).effect(host)
+})
+
+const info = (model_name: string, model_info: Record<string, unknown> = {}) => ({ model_name, model_info })
+
+// What a LiteLLM gateway with chat, image, video and speech models answers on /v1/model/info.
+const gateway = (prefix: string) => [
+  info(`${prefix}-qwen3.8`, { mode: null, supports_function_calling: true }),
+  info(`${prefix}-qwen3-vl`, { mode: null, supports_function_calling: true, supports_vision: true }),
+  info(`${prefix}-image`, { mode: "image_generation" }),
+  info(`${prefix}-video`, { mode: "video_generation" }),
+  info(`${prefix}-tts`, { mode: "audio_speech" }),
+]
+
+describe("LiteLLMPlugin", () => {
+  test("keeps chat models only", () => {
+    expect(chatModels(gateway("gb"))).toEqual([
+      { id: "gb-qwen3-vl", tools: true, vision: true, context: undefined },
+      { id: "gb-qwen3.8", tools: true, vision: undefined, context: undefined },
+    ])
+    // Without a mode, names decide.
+    expect(chatModels([{ model_name: "sy-gemma" }, { model_name: "sy-image" }, { model_name: "sy-tts" }])).toEqual([
+      { id: "sy-gemma", tools: true, vision: undefined, context: undefined },
+    ])
+    expect(chatModels([info("a", { mode: "chat", supports_function_calling: false, max_input_tokens: 8192 })])).toEqual(
+      [{ id: "a", tools: false, vision: undefined, context: 8192 }],
+    )
+  })
+
+  it.live(
+    "shows the new gateway's chat models after its address and key are saved",
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const requests: { path: string; authorization: string | null }[] = []
+          const serve = (prefix: string, modelInfo: boolean) =>
+            Bun.serve({
+              port: 0,
+              fetch: (request) => {
+                const path = new URL(request.url).pathname
+                requests.push({ path, authorization: request.headers.get("authorization") })
+                if (path === "/v1/model/info" && modelInfo) return Response.json({ data: gateway(prefix) })
+                if (path === "/v1/models")
+                  return Response.json({ data: gateway(prefix).map((item) => ({ id: item.model_name })) })
+                return new Response(null, { status: 404 })
+              },
+            })
+          return { requests, old: serve("sy", false), next: serve("gb", true) }
+        }),
+        ({ requests, old, next }) =>
+          Effect.gen(function* () {
+            const bus = yield* Bus.Service
+            const providers = yield* Provider.Service
+            const modelState = yield* Model.Service
+            const config = yield* Config.Test
+
+            // An older gateway without /model/info: names from /v1/models, media names left out.
+            yield* config.setEntries([configuration({ baseURL: `${old.url.origin}/v1`, apiKey: "old-key" })])
+            yield* addPlugin("http://127.0.0.1:9")
+            yield* eventually(modelState.get(providerID, Model.ID.make("sy-qwen3.8")), (model) => model !== undefined)
+            expect(yield* modelState.get(providerID, Model.ID.make("sy-image"))).toBeUndefined()
+
+            // Saving another address and key in Settings updates the config: the list follows without a restart.
+            yield* config.setEntries([configuration({ baseURL: `${next.url.origin}/v1`, apiKey: "new-key" })])
+            yield* bus.publish(Event.Updated, {})
+            const vision = yield* eventually(
+              modelState.get(providerID, Model.ID.make("gb-qwen3-vl")),
+              (model) => model !== undefined,
+            )
+            expect(vision).toMatchObject({ capabilities: { tools: true, input: ["text", "image"], output: ["text"] } })
+            expect(yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))).toBeDefined()
+            expect(yield* modelState.get(providerID, Model.ID.make("sy-qwen3.8"))).toBeUndefined()
+            for (const media of ["gb-image", "gb-video", "gb-tts"])
+              expect(yield* modelState.get(providerID, Model.ID.make(media))).toBeUndefined()
+            expect(requests).toContainEqual({ path: "/v1/model/info", authorization: "Bearer new-key" })
+            expect((yield* providers.get(providerID))?.settings).toEqual({
+              baseURL: `${next.url.origin}/v1`,
+              provider: "litellm",
+              apiKey: "new-key",
+            })
+          }),
+        ({ old, next }) => Effect.promise(() => Promise.all([old.stop(true), next.stop(true)])),
+      ),
+    10_000,
+  )
+})
+
+function configuration(settings: { baseURL?: string; apiKey?: string }) {
+  return new Document({ type: "document", info: decode({ providers: { litellm: { settings } } }) })
+}
