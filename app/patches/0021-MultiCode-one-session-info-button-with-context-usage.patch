@@ -2,22 +2,24 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: yan <>
 Date: Wed, 9 Dec 2026 23:40:40 +0900
 Subject: [PATCH] MultiCode: one session info button with context usage and
- extensions, compact and folded as in Claude Code
+ extensions in its own side tab, compact and folded as in Claude Code
 
 ---
- packages/gui-plugins/src/context/renderer.tsx |  11 +-
+ packages/gui-plugins/src/context/renderer.tsx |  14 +-
  packages/gui-plugins/src/context/tab.tsx      |  26 +--
  .../src/details/context-summary.tsx           | 195 ++++++++++++++++++
- packages/gui-plugins/src/details/details.css  | 134 +++++++++++-
+ packages/gui-plugins/src/details/details.css  | 174 +++++++++++++++-
  packages/gui-plugins/src/details/i18n/en.ts   |  18 +-
  packages/gui-plugins/src/details/i18n/ko.ts   |  18 +-
- packages/gui-plugins/src/details/panel.tsx    |  32 ++-
- packages/gui-plugins/src/details/popover.tsx  |  26 ++-
- 8 files changed, 416 insertions(+), 44 deletions(-)
+ packages/gui-plugins/src/details/panel.tsx    |  41 +++-
+ packages/gui-plugins/src/details/popover.tsx  | 183 ++++------------
+ packages/gui-plugins/src/details/renderer.tsx |  40 ++--
+ .../gui-plugins/src/details/server-panel.tsx  |  55 ++++-
+ 10 files changed, 569 insertions(+), 195 deletions(-)
  create mode 100644 packages/gui-plugins/src/details/context-summary.tsx
 
 diff --git a/packages/gui-plugins/src/context/renderer.tsx b/packages/gui-plugins/src/context/renderer.tsx
-index 61dc4f1b..556e8628 100644
+index 61dc4f1b..1c6e0a80 100644
 --- a/packages/gui-plugins/src/context/renderer.tsx
 +++ b/packages/gui-plugins/src/context/renderer.tsx
 @@ -1,5 +1,5 @@
@@ -27,7 +29,17 @@ index 61dc4f1b..556e8628 100644
  import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
  import type definition from "./index"
  import { SessionContextUsage } from "./indicator"
-@@ -27,13 +27,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
+@@ -17,8 +17,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
+       return ctx.t("tab.title")
+     },
+     draggable: false,
+-    first: true,
+-    fallback: true,
++    // MultiCode: opened from the session info tab only; never picked when the review toggle opens the side panel.
+     label: (state) => (
+       <div class="flex items-center gap-2">
+         <SessionContextUsage session={state.session} variant="indicator" />
+@@ -27,13 +26,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
      ),
    }
  
@@ -112,11 +124,11 @@ index 1117a3b8..50afdfc0 100644
            </Accordion>
 diff --git a/packages/gui-plugins/src/details/context-summary.tsx b/packages/gui-plugins/src/details/context-summary.tsx
 new file mode 100644
-index 00000000..c0abd6f0
+index 00000000..2047c8ad
 --- /dev/null
 +++ b/packages/gui-plugins/src/details/context-summary.tsx
 @@ -0,0 +1,195 @@
-+// MultiCode: the session's context usage inside the session details popover, so one header button answers both
++// MultiCode: the session's context usage at the top of the session info tab, so one header button answers both
 +// "how full is this session" and "what is it connected to", as in Claude Code. The context plugin's side panel
 +// (every statistic, raw messages, export) stays, opened from here.
 +import { createMemo, For, Show } from "solid-js"
@@ -312,10 +324,23 @@ index 00000000..c0abd6f0
 +  )
 +}
 diff --git a/packages/gui-plugins/src/details/details.css b/packages/gui-plugins/src/details/details.css
-index dd2dc0e7..d3c93297 100644
+index dd2dc0e7..58eb2069 100644
 --- a/packages/gui-plugins/src/details/details.css
 +++ b/packages/gui-plugins/src/details/details.css
-@@ -47,11 +47,12 @@
+@@ -17,6 +17,12 @@
+     width: 100%;
+     max-width: none;
+   }
++
++  &[data-side] {
++    width: auto;
++    max-width: none;
++    min-width: 0;
++  }
+ }
+ 
+ .session-summary-card {
+@@ -47,11 +53,12 @@
    align-items: center;
    gap: 8px;
    width: 100%;
@@ -331,7 +356,7 @@ index dd2dc0e7..d3c93297 100644
    font-weight: 440;
    line-height: var(--line-height-compact);
    text-align: start;
-@@ -547,3 +548,130 @@ button.session-service-dot {
+@@ -547,3 +554,164 @@ button.session-service-dot {
      min-height: 44px;
    }
  }
@@ -462,6 +487,40 @@ index dd2dc0e7..d3c93297 100644
 +    color: var(--v2-text-text-base);
 +  }
 +}
++
++/* MultiCode: the session info side tab. */
++.session-info-tab {
++  box-sizing: border-box;
++  width: 100%;
++  min-width: 0;
++  height: 100%;
++  overflow-x: hidden;
++  overflow-y: auto;
++  padding: 10px 12px 16px 10px;
++}
++
++.session-service-inline > summary {
++  list-style: none;
++  cursor: default;
++
++  &::-webkit-details-marker {
++    display: none;
++  }
++}
++
++.session-service-inline-chevron {
++  transition: transform 0.15s ease;
++}
++
++.session-service-inline[open] .session-service-inline-chevron {
++  transform: rotate(90deg);
++}
++
++.session-service-inline-body {
++  margin: 2px 0 6px;
++  padding-inline-start: 8px;
++  font-size: 12px;
++}
 diff --git a/packages/gui-plugins/src/details/i18n/en.ts b/packages/gui-plugins/src/details/i18n/en.ts
 index 6d627d07..456e7906 100644
 --- a/packages/gui-plugins/src/details/i18n/en.ts
@@ -517,10 +576,10 @@ index c201608a..6f467af2 100644
    noBranch: "브랜치 없음",
    "move.title": "워크트리로 이동",
 diff --git a/packages/gui-plugins/src/details/panel.tsx b/packages/gui-plugins/src/details/panel.tsx
-index 67bb9458..a8bb9b0e 100644
+index 67bb9458..8984c22a 100644
 --- a/packages/gui-plugins/src/details/panel.tsx
 +++ b/packages/gui-plugins/src/details/panel.tsx
-@@ -1,8 +1,12 @@
+@@ -1,10 +1,16 @@
 +import { Show } from "solid-js"
  import type { MountedSession } from "@opencode/plugin/gui"
  import { SessionServerPanel, type McpControllers } from "./server-panel"
@@ -532,8 +591,12 @@ index 67bb9458..a8bb9b0e 100644
 +  usage?: ContextUsage
    shown?: boolean
    mobile?: boolean
++  /** Shown in the side panel's tab: the extension lists fold open in place. */
++  side?: boolean
    /** The plugin instance's MCP controllers, which outlive each panel. */
-@@ -12,16 +16,28 @@ export type DetailsPanelProps = {
+   mcp: McpControllers
+   /** Closes the popover that shows the panel, once an action opened something beside it. */
+@@ -12,16 +18,33 @@ export type DetailsPanelProps = {
  }
  
  export default function SessionDetailsPanel(props: DetailsPanelProps) {
@@ -545,7 +608,7 @@ index 67bb9458..a8bb9b0e 100644
 +    )
 +
    return (
-     <div data-component="session-summary-panel" data-mobile={props.mobile || undefined}>
+-    <div data-component="session-summary-panel" data-mobile={props.mobile || undefined}>
 -      <SessionServerPanel
 -        session={props.session}
 -        directory={props.session.directory}
@@ -554,6 +617,11 @@ index 67bb9458..a8bb9b0e 100644
 -        mcp={props.mcp}
 -        onClose={props.onClose}
 -      />
++    <div
++      data-component="session-summary-panel"
++      data-mobile={props.mobile || undefined}
++      data-side={props.side || undefined}
++    >
 +      <Show when={props.session.id}>
 +        <ContextSummary session={props.session} usage={usage} onClose={props.onClose} />
 +      </Show>
@@ -563,6 +631,7 @@ index 67bb9458..a8bb9b0e 100644
 +          directory={props.session.directory}
 +          shown={props.shown !== false}
 +          mobile={props.mobile}
++          inline={props.side}
 +          mcp={props.mcp}
 +          onClose={props.onClose}
 +        />
@@ -571,79 +640,407 @@ index 67bb9458..a8bb9b0e 100644
    )
  }
 diff --git a/packages/gui-plugins/src/details/popover.tsx b/packages/gui-plugins/src/details/popover.tsx
-index 02806900..31020c34 100644
+index 02806900..7eff1f90 100644
 --- a/packages/gui-plugins/src/details/popover.tsx
 +++ b/packages/gui-plugins/src/details/popover.tsx
-@@ -1,6 +1,5 @@
- import { Popover } from "@kobalte/core/popover"
+@@ -1,102 +1,43 @@
+-import { Popover } from "@kobalte/core/popover"
 -import { Icon } from "@opencode/ui/icon"
 -import { IconButton } from "@opencode/ui/icon-button"
++// MultiCode: the session info button. It shows the session's context usage and toggles the session info tab in the
++// side panel (context usage and extensions), instead of the upstream details popover.
 +import { Button } from "@opencode/ui/button"
  import { Keybind } from "@opencode/ui/keybind"
  import { Tooltip } from "@opencode/ui/tooltip"
- import { createSignal, onCleanup, Show, Suspense, untrack, type Component } from "solid-js"
-@@ -16,6 +15,7 @@ import {
-   type DetailsPopoverVia,
- } from "./popover-machine"
- import type { McpControllers } from "./server-panel"
+-import { createSignal, onCleanup, Show, Suspense, untrack, type Component } from "solid-js"
+-import { Command, createKeyed, usePlugin, type MountedSession } from "@opencode/plugin/gui"
+-import type { DetailsPanelProps } from "./panel"
+-import {
+-  detailsPopoverFocusesContent,
+-  detailsPopoverOpen,
+-  initialDetailsPopoverState,
+-  transitionDetailsPopover,
+-  type DetailsPopoverEvent,
+-  type DetailsPopoverState,
+-  type DetailsPopoverVia,
+-} from "./popover-machine"
+-import type { McpControllers } from "./server-panel"
++import { Show } from "solid-js"
++import { Command, usePlugin, type MountedSession } from "@opencode/plugin/gui"
 +import { ContextTrigger, createContextUsage } from "./context-summary"
  
- /** Every mounted details popover, so a shortcut finds the one on screen. */
- export type DetailsMenus = Set<{ trigger: () => HTMLButtonElement | undefined; toggle: () => void }>
-@@ -30,8 +30,9 @@ type DetailsProps = {
+-/** Every mounted details popover, so a shortcut finds the one on screen. */
+-export type DetailsMenus = Set<{ trigger: () => HTMLButtonElement | undefined; toggle: () => void }>
++/** The side tab the button toggles, by `<plugin id>:<panel id>`. */
++export const DETAILS_PANEL = "details:main"
  
- /** The session details popover of one timeline header. Cached timelines each keep their own. */
+ type DetailsProps = {
+-  menus: DetailsMenus
+   session: MountedSession
+   active: boolean
+-  panel: Component<DetailsPanelProps>
+-  mcp: McpControllers
+ }
+ 
+-/** The session details popover of one timeline header. Cached timelines each keep their own. */
++/** The session info button of one timeline header. Cached timelines each keep their own. */
  export function DetailsHeader(props: DetailsProps) {
-+  // MultiCode: the popover also shows the session's context usage, so every saved session gets it.
    return (
 -    <Show when={props.session.project}>
+-      <DetailsPopover
+-        menus={props.menus}
+-        session={props.session}
+-        active={props.active}
+-        panel={props.panel}
+-        mcp={props.mcp}
+-      />
 +    <Show when={props.session.id}>
-       <DetailsPopover
-         menus={props.menus}
-         session={props.session}
-@@ -49,6 +50,10 @@ function DetailsPopover(props: DetailsProps) {
-   const Panel = props.panel
-   const [popoverState, setPopoverState] = createSignal<DetailsPopoverState>(initialDetailsPopoverState)
-   const open = () => detailsPopoverOpen(popoverState())
++      <DetailsButton session={props.session} active={props.active} />
+     </Show>
+   )
+ }
+ 
+-function DetailsPopover(props: DetailsProps) {
++function DetailsButton(props: DetailsProps) {
+   const ctx = usePlugin()
+   const keybinds = ctx.keybinds
+-  const Panel = props.panel
+-  const [popoverState, setPopoverState] = createSignal<DetailsPopoverState>(initialDetailsPopoverState)
+-  const open = () => detailsPopoverOpen(popoverState())
+-
+-  let trigger: HTMLButtonElement | undefined
+-  let content: HTMLDivElement | undefined
+-  let focusTimer: ReturnType<typeof setTimeout> | undefined
+-  // The trigger's latest click, which Kobalte reports just before it toggles the popover: a click without a pointer
+-  // (`detail` 0) comes from Enter or Space.
+-  let clickVia: DetailsPopoverVia = "keyboard"
+-
+-  const dispatch = (event: DetailsPopoverEvent) => {
+-    const previous = untrack(popoverState)
+-    const next = transitionDetailsPopover(previous, event)
+-
+-    if (next.state !== previous) setPopoverState(next.state)
+-    next.effects.forEach((effect) => {
+-      if (effect.type === "schedule-focus") {
+-        const attempt = effect.attempt
+-        clearTimeout(focusTimer)
+-        // Deferred like Kobalte's own autofocus, which runs once the content is in the document.
+-        focusTimer = setTimeout(() => dispatch({ type: "focus.due", attempt }))
+-
+-        return
+-      }
+-
+-      if (effect.type === "cancel-focus") return clearTimeout(focusTimer)
+-
+-      content?.focus({ preventScroll: true })
+-    })
+-  }
+-
+-  // Cached timelines stay mounted while hidden; routing away from the session closes its details.
+-  createKeyed(
+-    () => (ctx.sessions.current()?.visit === props.session.visit ? props.session.visit : undefined),
+-    () => onCleanup(() => dispatch({ type: "closed" })),
 +  const usage = createContextUsage(
 +    () => props.session,
 +    () => props.active,
-+  )
+   )
+-
+-  // Cached timelines remain mounted; only the visible details own the command. It leaves with this component.
+-  // A shortcut opens the popover without clicking its trigger.
+-  const self = {
+-    trigger: () => trigger,
+-    toggle: () => dispatch({ type: "toggled", via: "keyboard" }),
++  const open = () => ctx.layout.state(DETAILS_PANEL, props.session) === "visible"
++  const toggle = () => {
++    usage.catalog.retry()
++    ctx.layout.toggle(DETAILS_PANEL, props.session)
+   }
  
-   let trigger: HTMLButtonElement | undefined
-   let content: HTMLDivElement | undefined
-@@ -135,17 +140,21 @@ function DetailsPopover(props: DetailsProps) {
+-  props.menus.add(self)
+-  onCleanup(() => {
+-    props.menus.delete(self)
+-    dispatch({ type: "disposed" })
+-  })
+-
++  // Only the visible timeline owns the shortcut. It leaves with this component.
+   ctx.add(Command, (): Command | undefined =>
+     props.active
+       ? {
+@@ -105,8 +46,7 @@ function DetailsPopover(props: DetailsProps) {
+           group: ctx.t("command.category.view"),
+           section: "session",
+           bind: "mod+shift+y",
+-          // A detached timeline can stay active, so the shortcut toggles the popover whose trigger is on screen.
+-          run: () => [...props.menus].find((menu) => menu.trigger()?.isConnected)?.toggle(),
++          run: toggle,
+         }
+       : undefined,
+   )
+@@ -114,66 +54,29 @@ function DetailsPopover(props: DetailsProps) {
+   const keybind = () => [...keybinds.keybind(`${ctx.id}.toggle`)]
+ 
+   return (
+-    <Popover
+-      placement="bottom-end"
+-      gutter={8}
+-      overflowPadding={16}
+-      open={open()}
+-      onOpenChange={(next) => dispatch(next ? { type: "opened", via: clickVia } : { type: "closed" })}
++    <Tooltip
++      placement="bottom"
++      value={
++        <>
++          {ctx.t("tooltip")}
++          <Show when={keybind().length > 0}>
++            <Keybind keys={keybind()} variant="neutral" />
++          </Show>
++        </>
++      }
+     >
+-      <Popover.Anchor class="pointer-events-none absolute end-3 top-2.5 h-7 w-0" aria-hidden="true" />
+-      <Tooltip
+-        placement="bottom"
+-        value={
+-          <>
+-            {ctx.t("tooltip")}
+-            <Show when={keybind().length > 0}>
+-              <Keybind keys={keybind()} variant="neutral" />
+-            </Show>
+-          </>
+-        }
++      <Button
++        type="button"
++        variant="ghost-muted"
++        class="group shrink-0"
++        style={{ padding: "0 6px", color: "var(--v2-text-text-faint)" }}
++        aria-label={ctx.t("title")}
++        aria-expanded={open()}
++        data-pressed={open() || undefined}
++        onClick={toggle}
        >
-         <Popover.Trigger
-           ref={trigger}
+-        <Popover.Trigger
+-          ref={trigger}
 -          as={IconButton}
 -          icon={<Icon name="window-analytics" />}
-+          as={Button}
-+          type="button"
-           variant="ghost-muted"
+-          variant="ghost-muted"
 -          size="large"
 -          state={open() ? "pressed" : undefined}
-+          class="group shrink-0"
-+          style={{ padding: "0 6px", color: "var(--v2-text-text-faint)" }}
-+          data-pressed={open() || undefined}
-           aria-label={ctx.t("title")}
-           aria-expanded={open()}
-           onClick={(event: MouseEvent) => {
-             clickVia = event.detail === 0 ? "keyboard" : "pointer"
-+            if (event.detail !== 0 || !open()) usage.catalog.retry()
-           }}
+-          aria-label={ctx.t("title")}
+-          aria-expanded={open()}
+-          onClick={(event: MouseEvent) => {
+-            clickVia = event.detail === 0 ? "keyboard" : "pointer"
+-          }}
 -        />
-+        >
-+          <ContextTrigger usage={usage} />
-+        </Popover.Trigger>
-       </Tooltip>
-       <Popover.Portal>
-         {/* Kobalte positions the content relatively, so it places the Extensions flyout. */}
-@@ -167,6 +176,7 @@ function DetailsPopover(props: DetailsProps) {
+-      </Tooltip>
+-      <Popover.Portal>
+-        {/* Kobalte positions the content relatively, so it places the Extensions flyout. */}
+-        <Popover.Content
+-          ref={content}
+-          class="session-summary-popover z-50 border-0 bg-transparent outline-none"
+-          aria-label={ctx.t("title")}
+-          // Keys pressed in the popover, Escape included, stay out of the session view's shortcuts.
+-          data-prevent-autofocus
+-          // A pointer open focuses the popover itself, so its first row shows no focus ring beside the pointer.
+-          // Kobalte calls this inside its focus scope's effect: a tracked read would run the scope again on every
+-          // change of state, moving focus to the trigger and back.
+-          onOpenAutoFocus={(event: Event) => {
+-            if (!detailsPopoverFocusesContent(untrack(popoverState))) return
+-            event.preventDefault()
+-            dispatch({ type: "autofocus.intercepted" })
+-          }}
+-        >
+-          <Suspense>
+-            <Panel
+-              session={props.session}
+-              shown={open()}
+-              mcp={props.mcp}
+-              onClose={() => dispatch({ type: "closed" })}
+-            />
+-          </Suspense>
+-        </Popover.Content>
+-      </Popover.Portal>
+-    </Popover>
++        <ContextTrigger usage={usage} />
++      </Button>
++    </Tooltip>
+   )
+ }
+diff --git a/packages/gui-plugins/src/details/renderer.tsx b/packages/gui-plugins/src/details/renderer.tsx
+index a125a305..11c8757b 100644
+--- a/packages/gui-plugins/src/details/renderer.tsx
++++ b/packages/gui-plugins/src/details/renderer.tsx
+@@ -1,7 +1,7 @@
+-import { lazy, onCleanup, Show, Suspense } from "solid-js"
++import { lazy, onCleanup, Suspense } from "solid-js"
+ import { Panel, Slot, Style, usePanel, type Plugin } from "@opencode/plugin/gui"
+ import type Details from "./index"
+-import { DetailsHeader, type DetailsMenus } from "./popover"
++import { DetailsHeader } from "./popover"
+ import { BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
+ import type { McpControllers } from "./server-panel"
+ import type { WorkspaceMoveControllers } from "./workspace-menu"
+@@ -9,7 +9,6 @@ import type { WorkspaceMoveControllers } from "./workspace-menu"
+ const setup: Plugin.Setup<typeof Details> = (ctx) => {
+   const sessions = ctx.sessions
+ 
+-  const menus: DetailsMenus = new Set()
+   // MCP toggles and error dialogs outlive the popover or drawer that started them.
+   const mcp: McpControllers = new Map()
+   // Moves and their recovery dialogs outlive the location menu, which closes when the user picks a destination.
+@@ -38,9 +37,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
+   ctx.add(Slot, {
+     at: "session.header",
+     order: 20,
+-    render: (input) => (
+-      <DetailsHeader menus={menus} session={input.session} active={input.active} panel={DetailsPanel} mcp={mcp} />
+-    ),
++    render: (input) => <DetailsHeader session={input.session} active={input.active} />,
+   })
+ 
+   ctx.add(Slot, {
+@@ -61,10 +58,20 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
+     ),
+   })
+ 
+-  // The narrow-screen details drawer, offered for sessions of a project, subagents included.
++  // MultiCode: the session info tab, toggled by the header button; also the narrow-screen drawer. It is listed only
++  // while opened and never chosen for the side panel on its own, so the review toggle does not bring it up.
++  const tab = {
++    id: "main",
++    get title() {
++      return ctx.t("title")
++    },
++    draggable: false,
++  }
++
+   const panel: Panel = {
+     id: "main",
+     region: "side",
++    width: 320,
+     mobile: {
+       get title() {
+         return ctx.t("title")
+@@ -73,24 +80,29 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
+       kind: "drawer",
+       icon: "info",
+     },
+-    list: () => [],
++    list: (input) => (input.open.includes("main") ? [tab] : []),
+     render: (props) => {
+       const frame = usePanel()
++      const mobile = () => frame.placement() === "mobile"
+ 
+       return (
+-        <Show when={props.session.project}>
++        <div class="session-info-tab" data-mobile={mobile() || undefined}>
            <Suspense>
-             <Panel
-               session={props.session}
-+              usage={usage}
-               shown={open()}
-               mcp={props.mcp}
-               onClose={() => dispatch({ type: "closed" })}
+-            <DetailsPanel mobile shown={frame.visible()} session={props.session} mcp={mcp} />
++            <DetailsPanel
++              mobile={mobile()}
++              side={!mobile()}
++              shown={frame.visible()}
++              session={props.session}
++              mcp={mcp}
++            />
+           </Suspense>
+-        </Show>
++        </div>
+       )
+     },
+   }
+ 
+   ctx.add(Panel, () => {
+-    const session = sessions.current()
+-
+-    if (!session?.project) return
++    if (!sessions.current()?.id) return
+ 
+     return panel
+   })
+diff --git a/packages/gui-plugins/src/details/server-panel.tsx b/packages/gui-plugins/src/details/server-panel.tsx
+index 8f2ef137..1e184412 100644
+--- a/packages/gui-plugins/src/details/server-panel.tsx
++++ b/packages/gui-plugins/src/details/server-panel.tsx
+@@ -97,7 +97,7 @@ type ServiceSource = {
+   Footer: Component
+ }
+ 
+-export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; mcp: McpControllers }) {
++export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; inline?: boolean; mcp: McpControllers }) {
+   const ctx = usePlugin()
+   const name = () => (ctx.servers.list().length < 2 ? ctx.t("server") : props.session.server.name)
+ 
+@@ -119,6 +119,7 @@ export function SessionServerPanel(props: ServiceProps & { mobile?: boolean; mcp
+             directory={directory}
+             shown={props.shown}
+             mobile={props.mobile}
++            inline={props.inline}
+             name={name()}
+             mcp={props.mcp}
+             onClose={props.onClose}
+@@ -139,7 +140,7 @@ function ServerHeading(props: { name: string }) {
+   )
+ }
+ 
+-function ServiceMenu(props: ServiceProps & { mobile?: boolean; name: string; mcp: McpControllers }) {
++function ServiceMenu(props: ServiceProps & { mobile?: boolean; inline?: boolean; name: string; mcp: McpControllers }) {
+   const ctx = usePlugin()
+   const drawer = useDrawer()
+   const id = createUniqueId()
+@@ -397,6 +398,56 @@ function ServiceMenu(props: ServiceProps & { mobile?: boolean; name: string; mcp
+ 
+   onCleanup(() => observer.disconnect())
+ 
++  // MultiCode: in the session info side tab each list folds open in place, since there is no room beside it for a flyout.
++  if (props.inline) {
++    return (
++      <section class="session-summary-card" data-section="server">
++        <ServerHeading name={props.name} />
++        <div class="session-summary-rows">
++          <For each={services}>
++            {(service) => {
++              const source = sources[service.type]
++
++              return (
++                <details
++                  class="session-service-inline"
++                  onToggle={(event) => {
++                    if (event.currentTarget.open) source.refresh()
++                  }}
++                >
++                  <summary class="session-summary-row session-service-trigger">
++                    <Icon name={service.icon} class="shrink-0 text-v2-icon-icon-muted" />
++                    <span class="session-summary-label">{ctx.t(service.label)}</span>
++                    <Show when={source.view.status === "ready"}>
++                      <Show when={source.failed}>
++                        <span class="session-service-dot" data-status="failed" aria-hidden="true" />
++                      </Show>
++                      <Show when={source.count}>
++                        <span class="session-service-count" aria-hidden="true">
++                          {source.count}
++                        </span>
++                      </Show>
++                    </Show>
++                    <Icon
++                      name="chevron-right"
++                      class="session-summary-menu-indicator session-service-inline-chevron shrink-0 text-v2-icon-icon-muted"
++                    />
++                  </summary>
++                  <div class="session-service-inline-body" aria-busy={source.view.busy}>
++                    <ServiceBody source={source}>
++                      <source.Body />
++                    </ServiceBody>
++                    <ServiceFooter source={source} />
++                  </div>
++                </details>
++              )
++            }}
++          </For>
++        </div>
++      </section>
++    )
++  }
++
+   if (props.mobile && drawer) {
+     return (
+       <section class="session-summary-card" data-section="server">
