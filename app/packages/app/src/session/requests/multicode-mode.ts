@@ -12,16 +12,42 @@ export function riskyCommand(command: string) {
   return RISKY.test(command)
 }
 
-/** Whether the mode approves this request without asking. */
-export function modeApproves(mode: ApprovalMode, request: Pick<PermissionRequest, "action" | "resources">) {
-  if (mode === "manual") return false
+type Request = Pick<PermissionRequest, "action" | "resources" | "metadata">
 
-  // File writes and edits inside the project.
-  if (request.action === "edit" || request.action === "read") return true
+/** Actions that only look: reading files, searching the project, loading a skill. */
+const LOOK = new Set(["read", "glob", "grep", "skill", "todo", "todowrite", "question"])
+
+/** Secrets and keys stay behind a question in every mode. */
+const SECRET = /(^|[\\/])(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519)[^\\/]*|credentials(\.json)?)$/i
+
+function looks(request: Request) {
+  return LOOK.has(request.action) && !request.resources.some((resource) => SECRET.test(resource) && !/\.env\.example$/i.test(resource))
+}
+
+/** A patch that removes a file. */
+function deletes(request: Request) {
+  const files = request.metadata?.files
+
+  return Array.isArray(files) && files.some((file) => !!file && typeof file === "object" && "status" in file && file.status === "deleted")
+}
+
+/**
+ * Whether the mode approves this request without asking.
+ * - manual: only looking (reading, searching) runs on its own.
+ * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
+ * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
+ *   anything outside the project ask.
+ * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
+ */
+export function modeApproves(mode: ApprovalMode, request: Request, agent?: string) {
+  if (looks(request)) return true
+
+  if (mode === "manual" || agent === "plan") return false
+
+  if (request.action === "edit") return !deletes(request) && !request.resources.some((resource) => SECRET.test(resource))
 
   if (mode === "acceptEdits") return false
 
-  // Files outside the project still ask.
   if (request.action === "external_directory") return false
 
   if (request.action === "shell") return !request.resources.some(riskyCommand)
