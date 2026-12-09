@@ -5609,6 +5609,7 @@ export type ConfigShellsOutput = Array<ConfigShellOption>
 export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly title?: { readonly model?: string | null } } | undefined
+  readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

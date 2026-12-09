@@ -127,6 +127,11 @@ export const Patch = Schema.Struct({
       model: Schema.NullOr(ConfigModel.Short).pipe(optional),
     }).pipe(optional),
   }).pipe(optional),
+  /** MultiCode: set one provider's base URL, in whichever provider format the global config file already uses. */
+  providerBaseURL: Schema.Struct({
+    providerID: Schema.String,
+    baseURL: Schema.String,
+  }).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

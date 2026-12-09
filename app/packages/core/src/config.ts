@@ -615,8 +615,20 @@ export const node = configured()
 
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
-  if (patch.agents?.title?.model === undefined) return withShell
-  return applyTitleModelPatch(withShell, patch.agents.title.model)
+  const withBaseURL = patch.providerBaseURL ? applyProviderBaseURLPatch(withShell, patch.providerBaseURL) : withShell
+  if (patch.agents?.title?.model === undefined) return withBaseURL
+  return applyTitleModelPatch(withBaseURL, patch.agents.title.model)
+}
+
+// MultiCode: a V1 file keeps `provider.<id>.options.baseURL`; a native file, or one without that provider, gets
+// `providers.<id>.settings.baseURL`.
+export function applyProviderBaseURLPatch(text: string, input: { providerID: string; baseURL: string }) {
+  const parsed: unknown = parse(text, [], { allowTrailingComma: true })
+  const legacy = isRecord(parsed) && isRecord(parsed.provider) && isRecord(parsed.provider[input.providerID])
+  const jsonPath = legacy
+    ? ["provider", input.providerID, "options", "baseURL"]
+    : ["providers", input.providerID, "settings", "baseURL"]
+  return editConfigJson(text, jsonPath, input.baseURL)
 }
 
 function applyTitleModelPatch(text: string, model: string | null) {
