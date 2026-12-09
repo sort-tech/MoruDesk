@@ -238,6 +238,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 | `office-pptx` | python-pptx |
 | `office-docx` | python-docx |
 | `office-xlsx` | openpyxl, pandas |
+| `office-hwp` | python-hwpx (한글 없이 .hwpx 만들기·고치기, .hwp 읽기·변환). 한글이 설치된 윈도우 PC 에서는 pywin32 로 한글을 직접 조종 (PDF 저장 등) |
 | `pdf` | pypdf |
 | `data-analysis` | pandas, duckdb, matplotlib (큰 CSV: 구조만 보고 → 코드로 처리 → 결과만 읽기) |
 
@@ -261,7 +262,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
   mc-python                           Git Bash 용
 ```
 
-- 라이브러리 목록: `runtime\requirements.txt` (pandas, duckdb, openpyxl, xlsxwriter, xlrd, python-docx, python-pptx, pypdf, matplotlib, pip)
+- 라이브러리 목록: `runtime\requirements.txt` (pandas, duckdb, openpyxl, xlsxwriter, xlrd, python-docx, python-pptx, pypdf, python-hwpx, pywin32, matplotlib, pip)
 - 관리자 권한·인터넷 없이 압축만 풀어 설치합니다. PC 에 이미 있는 Python 과 부딪히지 않습니다.
 - 라이브러리를 더 넣어야 하면: `mc-python -m pip install 이름` (휴대용 폴더에 설치됨). 모든 PC 에 넣으려면 `runtime\requirements.txt` 에 추가합니다.
 
