@@ -27,7 +27,7 @@
    - 기존 파일은 `opencode.json.bak-날짜` 로 백업
 5. `config\` 폴더 내용(지침, 명령, 스킬, MCP 스크립트)을 전역 설정 폴더로 복사
 6. 휴대용 파이썬 설치: `%LOCALAPPDATA%\MultiCode\python` 에 압축만 풀고 `mc-python` 명령을 PATH 에 추가 (PC 에 파이썬이 없어도 됨, 관리자 권한 불필요)
-   - pandas, duckdb, openpyxl, python-docx, python-pptx, pypdf, matplotlib 포함 (`runtime\requirements.txt`)
+   - pandas, duckdb, openpyxl, python-docx, python-pptx, pypdf, python-hwpx, matplotlib 포함 (`runtime\requirements.txt`)
    - 묶음은 `install.cmd` 옆의 zip → GitHub 릴리즈 `python-runtime` 순으로 찾음
 7. OpenCode 백그라운드 서버 재시작 후 테스트 질문 1회
 
@@ -41,7 +41,7 @@
 | 명령 | `/ppt` `/word` `/excel` | 발표자료·문서·엑셀 작업 |
 | 명령 | `/image` `/video` | 이미지·영상 생성 (sy-image, sy-video) |
 | 명령 | `/review` | 코드 변경사항 리뷰 |
-| 스킬 | office-pptx, office-docx, office-xlsx, pdf | 문서 파일 만들기·읽기 방법 |
+| 스킬 | office-pptx, office-docx, office-xlsx, office-hwp, pdf | 문서 파일 만들기·읽기 방법 (한글 .hwp/.hwpx 포함) |
 | 스킬 | data-analysis | 큰 CSV·엑셀 집계·그래프 (pandas / duckdb) |
 | MCP | media | 게이트웨이 이미지/영상 생성 도구 |
 | 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
