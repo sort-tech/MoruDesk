@@ -49,7 +49,8 @@ const ViewState = Persistence.struct({
 
 const DEFAULT_VIEW: typeof ViewState.Type = {
   grouping: "project",
-  ordering: "manual",
+  // MultiCode: newest first inside each project.
+  ordering: "updated",
   show: { recent: true, subagents: false, serverLabels: true },
   collapsed: {},
 }

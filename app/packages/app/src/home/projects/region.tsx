@@ -12,6 +12,9 @@ export function HomeProjects(props: {
   onPick?: () => void
 }) {
   const settings = useSettings()
+  // MultiCode: the docked sidebar already has Automations, so Home does not repeat it.
+  const sidebarDocked = () =>
+    settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
 
   return (
     <HomeProjectsView
@@ -58,7 +61,7 @@ export function HomeProjects(props: {
       onHideProject={props.projects.project.hide}
       onOpenSettings={props.projects.utility.settings}
       onOpenHelp={props.projects.utility.help}
-      automations={props.projects.utility.automations}
+      automations={sidebarDocked() ? undefined : props.projects.utility.automations}
     />
   )
 }

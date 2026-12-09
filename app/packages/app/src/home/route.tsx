@@ -74,6 +74,7 @@ export function HomeView(props: {
   searchInline?: boolean
   providerTip?: boolean
 }) {
+  const settings = useSettings()
   const mobile = createMediaQuery("(max-width: 767px)")
   // Between md and lg the projects column has no room beside the sessions, so the picker moves into the search field.
   const tablet = createMediaQuery("(min-width: 768px) and (max-width: 1023px)")
@@ -144,7 +145,11 @@ export function HomeView(props: {
           class="flex"
           onOpenSettings={props.projects.utility.settings}
           onOpenHelp={props.projects.utility.help}
-          automations={props.projects.utility.automations}
+          automations={
+            settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
+              ? undefined
+              : props.projects.utility.automations
+          }
           language={props.projects.copy.language}
         />
       </div>

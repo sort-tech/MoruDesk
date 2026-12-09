@@ -136,6 +136,8 @@ export type HomeSessionsViewProps = {
   searchScope?: JSX.Element
   /** The search filters `groups` in place: there is no results panel, and Enter opens the first match. */
   searchInline?: boolean
+  /** MultiCode: hides the search field while the docked sidebar offers search. */
+  hideSearch?: boolean
 }
 
 export function HomeSessionsView(props: HomeSessionsViewProps) {
@@ -243,12 +245,15 @@ export function HomeSessionsView(props: HomeSessionsViewProps) {
         class="sticky top-0 z-30 shrink-0 bg-v2-background-bg-base pb-1 pt-6 md:pb-3 md:pt-12"
         onWheel={props.onWheel}
       >
-        <HomeSessionSearch
-          {...props}
-          showLocations={showLocations()}
-          hoveredSession={hover.sessionID}
-          onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
-        />
+        {/* MultiCode: hidden, not removed, so the sticky offsets below keep their measured height. */}
+        <div classList={{ "invisible pointer-events-none": !!props.hideSearch }} aria-hidden={props.hideSearch || undefined}>
+          <HomeSessionSearch
+            {...props}
+            showLocations={showLocations()}
+            hoveredSession={hover.sessionID}
+            onHoverSession={(sessionID) => setHover("sessionID", sessionID)}
+          />
+        </div>
         <Show when={props.groups.length > 0 && props.canCreateSession}>
           <div class="pointer-events-none absolute right-0 top-[68px] z-20 flex md:top-[108px]">
             <Button

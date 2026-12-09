@@ -3,6 +3,7 @@ import type { HomeSessionSearchController } from "./search"
 import type { HomeSessionsController } from "./controller"
 import { HomeSessionsView } from "./view"
 import { Show, type JSX } from "solid-js"
+import { useSettings } from "@/settings/model"
 
 export function HomeSessions(props: {
   sessions: HomeSessionsController
@@ -11,6 +12,11 @@ export function HomeSessions(props: {
   searchScope?: JSX.Element
   searchInline?: boolean
 }) {
+  const settings = useSettings()
+  // MultiCode: the docked sidebar already has session search and New session, so Home does not repeat them.
+  const sidebarDocked = () =>
+    settings.appearance.tabLayout() === "vertical" && settings.appearance.sidebarOpen()
+
   return (
     <Show when={props.sessions.session.server()}>
       {(server) => (
@@ -24,7 +30,8 @@ export function HomeSessions(props: {
           onRevealLocations={props.sessions.location.sync}
           showProjectName={props.sessions.session.showProjectName()}
           server={server()}
-          canCreateSession={props.sessions.session.canCreate()}
+          canCreateSession={!sidebarDocked() && props.sessions.session.canCreate()}
+          hideSearch={sidebarDocked()}
           searchValue={props.search.query.value()}
           searchPlaceholder={props.search.query.placeholder()}
           searchOpen={props.search.query.open()}

@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Swi
 import { Portal } from "solid-js/web"
 import { useLocation } from "@solidjs/router"
 import { uuid } from "@opencode/util/uuid"
+import { useDirectoryPicker } from "@/workspaces/selection/picker"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Icon } from "@opencode/ui/icon"
@@ -463,6 +464,41 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
 
             const newSessionButton = () => (
               <RecentlyClosedTabsMenu vertical onNewTab={openNewTab} keybind={command.keybindParts("tab.new")} />
+            )
+
+            // MultiCode: add a project folder from the side bar, then open a new session in it.
+            const pickDirectory = useDirectoryPicker()
+            const addProject = () => {
+              const next = projectStart.target()
+
+              if (next.type === "loading") return
+              const conn = next.connection
+              const server = ServerConnection.key(conn)
+
+              pickDirectory({
+                server: conn,
+                title: language.t("command.project.open"),
+                onSelect(result) {
+                  const directory = Array.isArray(result) ? result[0] : result
+                  const ctx = global.serverCtx(server)
+
+                  if (!directory || !ctx) return
+                  void ctx.projects.add(directory).then((project) => {
+                    if (!project) return
+                    ctx.projects.touch(project.worktree)
+                    void tabs.newDraft({ server, directory: project.worktree, draftID: uuid() })
+                  })
+                },
+              })
+            }
+            const addProjectButton = () => (
+              <SidebarAction
+                action="vertical-tabs-add-project"
+                icon="folder-add-left"
+                label={language.t("home.project.add")}
+                keybind={[]}
+                onClick={addProject}
+              />
             )
 
             const settingsButton = () => {
@@ -1059,6 +1095,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                               <Show when={projectNavigation()} fallback={newSessionButton()}>
                                                 {settingsButton()}
                                               </Show>
+                                              {addProjectButton()}
                                             </>
                                           }
                                         >
