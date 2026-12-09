@@ -1,0 +1,649 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Wed, 9 Dec 2026 23:40:40 +0900
+Subject: [PATCH] MultiCode: one session info button with context usage and
+ extensions, compact and folded as in Claude Code
+
+---
+ packages/gui-plugins/src/context/renderer.tsx |  11 +-
+ packages/gui-plugins/src/context/tab.tsx      |  26 +--
+ .../src/details/context-summary.tsx           | 195 ++++++++++++++++++
+ packages/gui-plugins/src/details/details.css  | 134 +++++++++++-
+ packages/gui-plugins/src/details/i18n/en.ts   |  18 +-
+ packages/gui-plugins/src/details/i18n/ko.ts   |  18 +-
+ packages/gui-plugins/src/details/panel.tsx    |  32 ++-
+ packages/gui-plugins/src/details/popover.tsx  |  26 ++-
+ 8 files changed, 416 insertions(+), 44 deletions(-)
+ create mode 100644 packages/gui-plugins/src/details/context-summary.tsx
+
+diff --git a/packages/gui-plugins/src/context/renderer.tsx b/packages/gui-plugins/src/context/renderer.tsx
+index 61dc4f1b..556e8628 100644
+--- a/packages/gui-plugins/src/context/renderer.tsx
++++ b/packages/gui-plugins/src/context/renderer.tsx
+@@ -1,5 +1,5 @@
+ import { lazy, onCleanup, Show, Suspense } from "solid-js"
+-import { Slot, usePanel, type Plugin } from "@opencode/plugin/gui"
++import { usePanel, type Plugin } from "@opencode/plugin/gui"
+ import { BuiltinPanel, onIdle, type BuiltinPanelTab } from "@opencode/plugin/gui/builtin"
+ import type definition from "./index"
+ import { SessionContextUsage } from "./indicator"
+@@ -27,13 +27,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
+     ),
+   }
+ 
+-  ctx.add(Slot, {
+-    at: "session.header",
+-    order: 10,
+-    render: (input) => (
+-      <SessionContextUsage session={input.session} active={input.active} placement="bottom" compact={input.compact} />
+-    ),
+-  })
++  // MultiCode: the header's usage button moved into the session details popover (details/context-summary.tsx), which
++  // opens this panel for every statistic and the raw messages.
+ 
+   ctx.add(
+     BuiltinPanel,
+diff --git a/packages/gui-plugins/src/context/tab.tsx b/packages/gui-plugins/src/context/tab.tsx
+index 1117a3b8..50afdfc0 100644
+--- a/packages/gui-plugins/src/context/tab.tsx
++++ b/packages/gui-plugins/src/context/tab.tsx
+@@ -28,11 +28,12 @@ import {
+   type SessionExportEvent,
+ } from "./machine"
+ 
++// MultiCode: compact label/value cells, two per row even in a narrow panel, so the statistics read as one table.
+ function Stat(props: { label: string; value: JSX.Element }) {
+   return (
+-    <div class="flex flex-col gap-1">
+-      <div class="text-12-regular text-text-weak">{props.label}</div>
+-      <div class="text-12-medium text-text-strong">{props.value}</div>
++    <div class="flex min-w-0 flex-col gap-0.5">
++      <div class="truncate text-[11px] leading-4 text-text-weak">{props.label}</div>
++      <div class="truncate text-[12px] leading-4 font-medium tabular-nums text-text-strong">{props.value}</div>
+     </div>
+   )
+ }
+@@ -48,9 +49,7 @@ function RawMessageContent(props: { message: SessionMessageInfo; onRendered: ()
+     }
+   })
+ 
+-  return (
+-    <File mode="text" file={file()} overflow="wrap" class="select-text" onRendered={props.onRendered} />
+-  )
++  return <File mode="text" file={file()} overflow="wrap" class="select-text" onRendered={props.onRendered} />
+ }
+ 
+ function RawMessage(props: {
+@@ -365,10 +364,7 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+   )
+ 
+   // New messages grow the content, so a restore clamped by shorter content can now reach its offset.
+-  createKeyed(
+-    createMemo(on(messages, (list) => list, { defer: true })),
+-    () => dispatchScroll(contentChanged),
+-  )
++  createKeyed(createMemo(on(messages, (list) => list, { defer: true })), () => dispatchScroll(contentChanged))
+ 
+   // Writes the offset the save frame has not stored yet.
+   onCleanup(() => dispatchScroll({ type: "disposed" }))
+@@ -392,8 +388,8 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+         })
+       }
+     >
+-      <div data-slot="session-usage-content" class="px-4 pt-4 pb-6 flex flex-col gap-6 md:px-6 md:pb-10 md:gap-10">
+-        <div class="grid grid-cols-1 @[32rem]:grid-cols-2 gap-4">
++      <div data-slot="session-usage-content" class="px-4 pt-3 pb-6 flex flex-col gap-6 md:px-5 md:pb-8 md:gap-8">
++        <div class="grid grid-cols-2 @[32rem]:grid-cols-3 gap-x-4 gap-y-3">
+           <For each={stats}>
+             {(stat) => <Show when={stat.value()}>{(value) => <Stat label={ctx.t(stat.label)} value={value()} />}</Show>}
+           </For>
+@@ -418,7 +414,11 @@ export default function SessionContextTab(props: { session: MountedSession }) {
+           <Accordion multiple>
+             <For each={messages()}>
+               {(message) => (
+-                <RawMessage message={message} onRendered={() => dispatchScroll(contentChanged)} time={formatter().time} />
++                <RawMessage
++                  message={message}
++                  onRendered={() => dispatchScroll(contentChanged)}
++                  time={formatter().time}
++                />
+               )}
+             </For>
+           </Accordion>
+diff --git a/packages/gui-plugins/src/details/context-summary.tsx b/packages/gui-plugins/src/details/context-summary.tsx
+new file mode 100644
+index 00000000..c0abd6f0
+--- /dev/null
++++ b/packages/gui-plugins/src/details/context-summary.tsx
+@@ -0,0 +1,195 @@
++// MultiCode: the session's context usage inside the session details popover, so one header button answers both
++// "how full is this session" and "what is it connected to", as in Claude Code. The context plugin's side panel
++// (every statistic, raw messages, export) stays, opened from here.
++import { createMemo, For, Show } from "solid-js"
++import { ProgressCircle } from "@opencode/ui/progress-circle"
++import { useI18n } from "@opencode/ui/context/i18n"
++import { lastAssistantWithUsage } from "@opencode/client/solid"
++import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
++import { catalogModel, syncCatalog } from "../context/catalog"
++
++/** The context plugin's side panel, by `<plugin id>:<panel id>`. */
++const CONTEXT_PANEL = "context:main"
++
++/** Usage of one session: the last assistant message's tokens against its model's context window, as the TUI shows. */
++export function createContextUsage(session: () => MountedSession, active: () => boolean) {
++  const i18n = useI18n()
++  const catalog = syncCatalog(session, active)
++
++  const data = () => session().server.data
++  const info = createMemo(() => (session().id ? data().session.get(session().id) : undefined))
++  const messages = createMemo(() => (session().id ? data().session.message.list(session().id) : []))
++
++  const context = createMemo(() => {
++    const message = lastAssistantWithUsage(messages(), info()?.revert?.messageID)
++
++    if (!message) return
++    const entry = catalogModel(session(), message.model)
++    const tokens = message.tokens
++    const total = tokens.input + tokens.output + tokens.reasoning + tokens.cache.read + tokens.cache.write
++    const limit = entry?.model?.limit.context
++
++    return {
++      message,
++      tokens,
++      total,
++      limit,
++      model: entry?.model?.name ?? message.model.id,
++      usage: limit ? Math.min(100, Math.round((total / limit) * 100)) : null,
++    }
++  })
++
++  // A root session's cost includes its subagents. Free models (and the gateway's local ones) hide a $0.00 cost.
++  const spent = createMemo(() => (session().id ? data().session.cost(session().id) : 0))
++  const showCost = createMemo(() => {
++    if (spent() > 0) return true
++    const ref = info()?.model ?? messages().findLast((item) => item.type === "assistant")?.model
++
++    if (!ref || ref.providerID === "opencode-go") return false
++    const model = catalogModel(session(), ref)?.model
++
++    return !!model?.cost.some(
++      (cost) => cost.input > 0 || cost.output > 0 || cost.cache.read > 0 || cost.cache.write > 0,
++    )
++  })
++
++  const compact = createMemo(
++    () => new Intl.NumberFormat(i18n.locale(), { notation: "compact", maximumFractionDigits: 1 }),
++  )
++  const short = (value: number) => compact().format(value).toLocaleLowerCase(i18n.locale())
++
++  return {
++    catalog,
++    info,
++    messages,
++    context,
++    spent,
++    showCost,
++    short,
++    cost: () => new Intl.NumberFormat(i18n.locale(), { style: "currency", currency: "USD" }).format(spent()),
++  }
++}
++
++export type ContextUsage = ReturnType<typeof createContextUsage>
++
++/** The header trigger's content: the usage ring and the token count. */
++export function ContextTrigger(props: { usage: ContextUsage }) {
++  return (
++    <span class="session-context-trigger">
++      <ProgressCircle appearance="compact" size={16} percentage={props.usage.context()?.usage ?? 0} />
++      <Show when={props.usage.context()}>{(context) => <span>{props.usage.short(context().total)}</span>}</Show>
++    </span>
++  )
++}
++
++/** The popover's first card: usage at a glance, the breakdown folded, and a way to the full context panel. */
++export function ContextSummary(props: { session: MountedSession; usage: ContextUsage; onClose?: () => void }) {
++  const ctx = usePlugin()
++  const i18n = useI18n()
++  const number = (value: number | undefined) => (value === undefined ? "—" : value.toLocaleString(i18n.locale()))
++  const time = (value: number | undefined) =>
++    value
++      ? new Intl.DateTimeFormat(i18n.locale(), {
++          month: "short",
++          day: "numeric",
++          hour: "numeric",
++          minute: "2-digit",
++        }).format(value)
++      : "—"
++
++  const counts = createMemo(() => {
++    const all = props.usage.messages()
++
++    return {
++      user: all.filter((message) => message.type === "user").length,
++      assistant: all.filter((message) => message.type === "assistant").length,
++    }
++  })
++
++  const rows = () => {
++    const context = props.usage.context()
++
++    return [
++      [ctx.t("context.input"), number(context?.tokens.input)],
++      [ctx.t("context.output"), number(context?.tokens.output)],
++      [ctx.t("context.reasoning"), number(context?.tokens.reasoning)],
++      [ctx.t("context.cache"), `${number(context?.tokens.cache.read)} / ${number(context?.tokens.cache.write)}`],
++      [ctx.t("context.messages"), `${counts().user} / ${counts().assistant}`],
++      [ctx.t("context.created"), time(props.usage.info()?.time.created)],
++      [ctx.t("context.lastActivity"), time(context?.message.time.created)],
++    ] as const
++  }
++
++  const openPanel = () => {
++    props.usage.catalog.retry()
++    ctx.layout.open(CONTEXT_PANEL, props.session)
++    props.onClose?.()
++  }
++
++  return (
++    <section class="session-summary-card session-context-card" data-section="context">
++      <h2 class="session-summary-row session-summary-heading">
++        <span class="session-summary-label">{ctx.t("context.title")}</span>
++        <Show when={props.usage.context()?.usage != null}>
++          <span class="session-context-percent">{props.usage.context()?.usage}%</span>
++        </Show>
++      </h2>
++      <div class="session-context-body">
++        <Show
++          when={props.usage.context()}
++          fallback={<div class="session-context-line session-context-muted">{ctx.t("context.empty")}</div>}
++        >
++          {(context) => (
++            <>
++              <div
++                class="session-context-bar"
++                role="meter"
++                aria-label={ctx.t("context.title")}
++                aria-valuemin={0}
++                aria-valuemax={100}
++                aria-valuenow={context().usage ?? 0}
++              >
++                <div class="session-context-fill" style={{ width: `${context().usage ?? 0}%` }} />
++              </div>
++              <div class="session-context-line">
++                <span class="session-context-strong">
++                  {context().limit
++                    ? ctx.t("context.tokens", {
++                        used: props.usage.short(context().total),
++                        limit: props.usage.short(context().limit!),
++                      })
++                    : ctx.t("context.tokensOnly", { used: props.usage.short(context().total) })}
++                </span>
++                <span class="session-context-muted session-context-model" title={context().model}>
++                  {context().model}
++                </span>
++              </div>
++              <Show when={props.usage.showCost()}>
++                <div class="session-context-line">
++                  <span class="session-context-muted">{ctx.t("context.cost")}</span>
++                  <span class="session-context-strong">{props.usage.cost()}</span>
++                </div>
++              </Show>
++            </>
++          )}
++        </Show>
++        <details class="session-context-more">
++          <summary>{ctx.t("context.more")}</summary>
++          <dl class="session-context-grid">
++            <For each={rows()}>
++              {([label, value]) => (
++                <>
++                  <dt>{label}</dt>
++                  <dd>{value}</dd>
++                </>
++              )}
++            </For>
++          </dl>
++        </details>
++      </div>
++      <button type="button" class="session-summary-row session-context-open" onClick={openPanel}>
++        <span class="session-summary-label">{ctx.t("context.open")}</span>
++      </button>
++    </section>
++  )
++}
+diff --git a/packages/gui-plugins/src/details/details.css b/packages/gui-plugins/src/details/details.css
+index dd2dc0e7..d3c93297 100644
+--- a/packages/gui-plugins/src/details/details.css
++++ b/packages/gui-plugins/src/details/details.css
+@@ -47,11 +47,12 @@
+   align-items: center;
+   gap: 8px;
+   width: 100%;
+-  min-height: 28px;
+-  padding: 4px 12px;
++  min-height: 26px;
++  padding: 3px 10px;
+   border-radius: 4px;
+   color: var(--v2-text-text-base);
+-  font-size: 13px;
++  /* MultiCode: one size smaller, so context, location and extensions fit one compact popover. */
++  font-size: 12px;
+   font-weight: 440;
+   line-height: var(--line-height-compact);
+   text-align: start;
+@@ -547,3 +548,130 @@ button.session-service-dot {
+     min-height: 44px;
+   }
+ }
++
++/* MultiCode: the context card (context-summary.tsx) and its header trigger. */
++.session-context-trigger {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  white-space: nowrap;
++  font-size: 12px;
++  font-variant-numeric: tabular-nums;
++}
++
++.session-context-percent {
++  color: var(--v2-text-text-muted);
++  font-variant-numeric: tabular-nums;
++}
++
++.session-context-body {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++  padding: 2px 10px 6px;
++  font-size: 12px;
++  line-height: var(--line-height-compact);
++}
++
++.session-context-bar {
++  height: 4px;
++  overflow: hidden;
++  border-radius: 2px;
++  background: var(--v2-background-bg-layer-04, var(--v2-overlay-simple-overlay-hover));
++}
++
++.session-context-fill {
++  height: 100%;
++  border-radius: inherit;
++  background: var(--v2-icon-icon-base, var(--icon-base));
++  transition: width 0.2s ease;
++}
++
++.session-context-line {
++  display: flex;
++  align-items: baseline;
++  gap: 8px;
++  min-width: 0;
++}
++
++.session-context-strong {
++  color: var(--v2-text-text-base);
++  font-variant-numeric: tabular-nums;
++  white-space: nowrap;
++}
++
++.session-context-muted {
++  color: var(--v2-text-text-faint);
++}
++
++.session-context-model {
++  margin-inline-start: auto;
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.session-context-more > summary {
++  display: flex;
++  align-items: center;
++  gap: 4px;
++  width: fit-content;
++  color: var(--v2-text-text-faint);
++  font-size: 11px;
++  cursor: default;
++  list-style: none;
++  user-select: none;
++
++  &::-webkit-details-marker {
++    display: none;
++  }
++
++  &::before {
++    content: "";
++    width: 0;
++    height: 0;
++    border-block: 3.5px solid transparent;
++    border-inline-start: 4.5px solid currentColor;
++    transition: transform 0.15s ease;
++  }
++
++  &:hover {
++    color: var(--v2-text-text-muted);
++  }
++}
++
++.session-context-more[open] > summary::before {
++  transform: rotate(90deg);
++}
++
++.session-context-grid {
++  display: grid;
++  grid-template-columns: auto 1fr;
++  gap: 3px 12px;
++  margin: 6px 0 0;
++  font-size: 11px;
++
++  & dt {
++    color: var(--v2-text-text-faint);
++  }
++
++  & dd {
++    margin: 0;
++    color: var(--v2-text-text-muted);
++    text-align: end;
++    font-variant-numeric: tabular-nums;
++  }
++}
++
++.session-context-open {
++  color: var(--v2-text-text-muted);
++  font-size: 11px;
++}
++
++@media (hover: hover) {
++  .session-context-open:hover {
++    background: var(--v2-overlay-simple-overlay-hover);
++    color: var(--v2-text-text-base);
++  }
++}
+diff --git a/packages/gui-plugins/src/details/i18n/en.ts b/packages/gui-plugins/src/details/i18n/en.ts
+index 6d627d07..456e7906 100644
+--- a/packages/gui-plugins/src/details/i18n/en.ts
++++ b/packages/gui-plugins/src/details/i18n/en.ts
+@@ -1,6 +1,20 @@
+ export default {
+-  title: "Session details",
+-  tooltip: "Session details",
++  "context.title": "Context",
++  "context.empty": "No usage yet",
++  "context.tokens": "{{used}} / {{limit}} tokens",
++  "context.tokensOnly": "{{used}} tokens",
++  "context.cost": "Cost",
++  "context.more": "Breakdown",
++  "context.input": "Input",
++  "context.output": "Output",
++  "context.reasoning": "Reasoning",
++  "context.cache": "Cache read / write",
++  "context.messages": "Messages (you / AI)",
++  "context.created": "Started",
++  "context.lastActivity": "Last activity",
++  "context.open": "Full context and raw messages",
++  title: "Session info",
++  tooltip: "Session info",
+   "command.toggle": "Toggle session details",
+   noBranch: "No branch",
+   "move.title": "Move to worktree",
+diff --git a/packages/gui-plugins/src/details/i18n/ko.ts b/packages/gui-plugins/src/details/i18n/ko.ts
+index c201608a..6f467af2 100644
+--- a/packages/gui-plugins/src/details/i18n/ko.ts
++++ b/packages/gui-plugins/src/details/i18n/ko.ts
+@@ -1,6 +1,20 @@
+ export default {
+-  title: "세션 상세 정보",
+-  tooltip: "세션 상세 정보",
++  "context.title": "컨텍스트",
++  "context.empty": "아직 사용량이 없습니다",
++  "context.tokens": "{{used}} / {{limit}} 토큰",
++  "context.tokensOnly": "{{used}} 토큰",
++  "context.cost": "비용",
++  "context.more": "상세 사용량",
++  "context.input": "입력",
++  "context.output": "출력",
++  "context.reasoning": "추론",
++  "context.cache": "캐시 읽기 / 쓰기",
++  "context.messages": "메시지 (나 / AI)",
++  "context.created": "시작",
++  "context.lastActivity": "최근 활동",
++  "context.open": "전체 컨텍스트·원시 메시지 보기",
++  title: "세션 정보",
++  tooltip: "세션 정보",
+   "command.toggle": "세션 상세 정보 토글",
+   noBranch: "브랜치 없음",
+   "move.title": "워크트리로 이동",
+diff --git a/packages/gui-plugins/src/details/panel.tsx b/packages/gui-plugins/src/details/panel.tsx
+index 67bb9458..a8bb9b0e 100644
+--- a/packages/gui-plugins/src/details/panel.tsx
++++ b/packages/gui-plugins/src/details/panel.tsx
+@@ -1,8 +1,12 @@
++import { Show } from "solid-js"
+ import type { MountedSession } from "@opencode/plugin/gui"
+ import { SessionServerPanel, type McpControllers } from "./server-panel"
++import { ContextSummary, createContextUsage, type ContextUsage } from "./context-summary"
+ 
+ export type DetailsPanelProps = {
+   session: MountedSession
++  /** The header trigger's usage, so the popover and its trigger share one catalog. The drawer makes its own. */
++  usage?: ContextUsage
+   shown?: boolean
+   mobile?: boolean
+   /** The plugin instance's MCP controllers, which outlive each panel. */
+@@ -12,16 +16,28 @@ export type DetailsPanelProps = {
+ }
+ 
+ export default function SessionDetailsPanel(props: DetailsPanelProps) {
++  const usage =
++    props.usage ??
++    createContextUsage(
++      () => props.session,
++      () => props.shown !== false,
++    )
++
+   return (
+     <div data-component="session-summary-panel" data-mobile={props.mobile || undefined}>
+-      <SessionServerPanel
+-        session={props.session}
+-        directory={props.session.directory}
+-        shown={props.shown !== false}
+-        mobile={props.mobile}
+-        mcp={props.mcp}
+-        onClose={props.onClose}
+-      />
++      <Show when={props.session.id}>
++        <ContextSummary session={props.session} usage={usage} onClose={props.onClose} />
++      </Show>
++      <Show when={props.session.project}>
++        <SessionServerPanel
++          session={props.session}
++          directory={props.session.directory}
++          shown={props.shown !== false}
++          mobile={props.mobile}
++          mcp={props.mcp}
++          onClose={props.onClose}
++        />
++      </Show>
+     </div>
+   )
+ }
+diff --git a/packages/gui-plugins/src/details/popover.tsx b/packages/gui-plugins/src/details/popover.tsx
+index 02806900..31020c34 100644
+--- a/packages/gui-plugins/src/details/popover.tsx
++++ b/packages/gui-plugins/src/details/popover.tsx
+@@ -1,6 +1,5 @@
+ import { Popover } from "@kobalte/core/popover"
+-import { Icon } from "@opencode/ui/icon"
+-import { IconButton } from "@opencode/ui/icon-button"
++import { Button } from "@opencode/ui/button"
+ import { Keybind } from "@opencode/ui/keybind"
+ import { Tooltip } from "@opencode/ui/tooltip"
+ import { createSignal, onCleanup, Show, Suspense, untrack, type Component } from "solid-js"
+@@ -16,6 +15,7 @@ import {
+   type DetailsPopoverVia,
+ } from "./popover-machine"
+ import type { McpControllers } from "./server-panel"
++import { ContextTrigger, createContextUsage } from "./context-summary"
+ 
+ /** Every mounted details popover, so a shortcut finds the one on screen. */
+ export type DetailsMenus = Set<{ trigger: () => HTMLButtonElement | undefined; toggle: () => void }>
+@@ -30,8 +30,9 @@ type DetailsProps = {
+ 
+ /** The session details popover of one timeline header. Cached timelines each keep their own. */
+ export function DetailsHeader(props: DetailsProps) {
++  // MultiCode: the popover also shows the session's context usage, so every saved session gets it.
+   return (
+-    <Show when={props.session.project}>
++    <Show when={props.session.id}>
+       <DetailsPopover
+         menus={props.menus}
+         session={props.session}
+@@ -49,6 +50,10 @@ function DetailsPopover(props: DetailsProps) {
+   const Panel = props.panel
+   const [popoverState, setPopoverState] = createSignal<DetailsPopoverState>(initialDetailsPopoverState)
+   const open = () => detailsPopoverOpen(popoverState())
++  const usage = createContextUsage(
++    () => props.session,
++    () => props.active,
++  )
+ 
+   let trigger: HTMLButtonElement | undefined
+   let content: HTMLDivElement | undefined
+@@ -135,17 +140,21 @@ function DetailsPopover(props: DetailsProps) {
+       >
+         <Popover.Trigger
+           ref={trigger}
+-          as={IconButton}
+-          icon={<Icon name="window-analytics" />}
++          as={Button}
++          type="button"
+           variant="ghost-muted"
+-          size="large"
+-          state={open() ? "pressed" : undefined}
++          class="group shrink-0"
++          style={{ padding: "0 6px", color: "var(--v2-text-text-faint)" }}
++          data-pressed={open() || undefined}
+           aria-label={ctx.t("title")}
+           aria-expanded={open()}
+           onClick={(event: MouseEvent) => {
+             clickVia = event.detail === 0 ? "keyboard" : "pointer"
++            if (event.detail !== 0 || !open()) usage.catalog.retry()
+           }}
+-        />
++        >
++          <ContextTrigger usage={usage} />
++        </Popover.Trigger>
+       </Tooltip>
+       <Popover.Portal>
+         {/* Kobalte positions the content relatively, so it places the Extensions flyout. */}
+@@ -167,6 +176,7 @@ function DetailsPopover(props: DetailsProps) {
+           <Suspense>
+             <Panel
+               session={props.session}
++              usage={usage}
+               shown={open()}
+               mcp={props.mcp}
+               onClose={() => dispatch({ type: "closed" })}
