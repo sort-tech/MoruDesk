@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1) site.txt 에서 hostname, localport 를 읽음 (인자로 덮어쓰기 가능)
-  2) OpenCode 앱이 없으면 설치 페이지를 열고 멈춤
+  2) 앱이 없으면 같은 폴더의 MultiCode-Setup*.exe 를 실행해 설치
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
@@ -51,17 +51,28 @@ $Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
 $GatewayUrl = "http://127.0.0.1:$LocalPort"
 Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
 
-# ---------------------------------------------------------------- 2. OpenCode 앱 확인 (없으면 먼저 설치)
-$AppDir = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop"
+# ---------------------------------------------------------------- 2. 앱 확인 (없으면 옆의 MultiCode-Setup*.exe 로 설치)
 function Find-App {
-  if (-not (Test-Path $AppDir)) { return $null }
-  Get-ChildItem $AppDir -Filter *.exe -File |
-    Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
-    Select-Object -First 1
+  foreach ($d in @("$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
+    if (-not (Test-Path $d)) { continue }
+    $exe = Get-ChildItem $d -Filter *.exe -File |
+           Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
+           Select-Object -First 1
+    if ($exe) { return $exe }
+  }
+  return $null
 }
-if (-not (Find-App) -and -not (Get-Command opencode -ErrorAction SilentlyContinue)) {
-  Start-Process 'https://opencode.ai/download' | Out-Null
-  throw 'OpenCode 앱이 없습니다. 방금 열린 페이지에서 Windows 용 데스크톱 앱을 설치한 뒤 connect.cmd 를 다시 누르세요.'
+if (-not (Find-App)) {
+  $setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
+  if ($setup) {
+    Step "앱 설치: $($setup.Name)"
+    Write-Host '    설치 창이 뜨면 안내대로 진행하세요. (경고가 뜨면 "추가 정보 → 실행")'
+    Start-Process $setup.FullName -Wait
+    if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
+    Ok '앱 설치 완료'
+  } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
+    throw '앱이 없습니다. 이 폴더의 MultiCode-Setup 파일로 먼저 설치하세요.'
+  }
 }
 
 function Test-Gateway {

@@ -73,6 +73,10 @@ jobs:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
           # The desktop app bundles the baseline (no AVX2) Windows CLI, @opencode/cli-windows-x64-baseline.
           OPENCODE_TARGET: windows-x64-baseline
+          # "prod" is the desktop's channel. The CLI's release channel is "latest": with "prod" it registers its
+          # background service as service-prod.json, the desktop looks for service.json, never finds it, and
+          # times out with "Timed out waiting for the background service to start".
+          OPENCODE_CHANNEL: latest
 
       - name: Build desktop
         working-directory: ${{ runner.temp }}/opencode/packages/desktop
