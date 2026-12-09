@@ -244,7 +244,18 @@ const getBase = (appId: string): Configuration => {
   }
 }
 
+// MultiCode: with MULTICODE_GITHUB_REPO=owner/repo, installed apps update from that repository's GitHub releases
+// instead of opencode.ai, so an official release never replaces the custom build.
 export function getConfig() {
+  const config = getChannelConfig()
+  const repository = process.env.MULTICODE_GITHUB_REPO?.split("/")
+
+  if (!repository || repository.length !== 2 || !repository[0] || !repository[1]) return config
+
+  return { ...config, publish: { provider: "github" as const, owner: repository[0], repo: repository[1] } }
+}
+
+function getChannelConfig() {
   const channel = resolveChannel()
   const appId = APP_IDS[channel]
   const base = getBase(appId)
