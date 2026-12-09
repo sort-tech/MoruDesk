@@ -309,6 +309,8 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장)
 8. `opencode service restart` 후 테스트 질문
 
+기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식.
+
 옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
 자동 업데이트(`update-config.ps1`):
