@@ -5,7 +5,7 @@ import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
 import { Model } from "@opencode/core/model"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
-import { chatModels, make } from "@opencode/core/plugin/provider/litellm"
+import { chatModels, make, makeMedia, pickMedia } from "@opencode/core/plugin/provider/litellm"
 import { Provider } from "@opencode/core/provider"
 import { Document, Event, Info } from "@opencode/schema/config"
 import { describe, expect, test } from "bun:test"
@@ -154,6 +154,111 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
             expect((yield* modelState.default())?.id).toBe(Model.ID.make("gb-qwen3.8"))
           }),
         (server) => Effect.promise(() => server.stop(true)),
+      ),
+    10_000,
+  )
+})
+
+describe("LiteLLM media models", () => {
+  test("keeps served names and replaces the rest by kind", () => {
+    const data = gateway("gb")
+    expect(
+      pickMedia(data, {
+        LITELLM_IMAGE_MODEL: "sy-image",
+        LITELLM_VIDEO_MODEL: "gb-video",
+        LITELLM_TTS_MODEL: undefined,
+      }),
+    ).toEqual({ LITELLM_IMAGE_MODEL: "gb-image", LITELLM_TTS_MODEL: "gb-tts" })
+    expect(
+      pickMedia(data, {
+        LITELLM_IMAGE_MODEL: "gb-image",
+        LITELLM_VIDEO_MODEL: "gb-video",
+        LITELLM_TTS_MODEL: "gb-tts",
+      }),
+    ).toEqual({})
+    // No mode: names decide. A kind the gateway lacks is left alone.
+    expect(
+      pickMedia([{ model_name: "chat" }, { model_name: "new-image" }], {
+        LITELLM_IMAGE_MODEL: "old",
+        LITELLM_TTS_MODEL: "x",
+      }),
+    ).toEqual({
+      LITELLM_IMAGE_MODEL: "new-image",
+    })
+  })
+
+  it.live(
+    "writes the gateway's media models into the media server's environment",
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const auth: (string | null)[] = []
+          return {
+            auth,
+            server: Bun.serve({
+              port: 0,
+              fetch: (request) => {
+                auth.push(request.headers.get("authorization"))
+                return new URL(request.url).pathname === "/v1/model/info"
+                  ? Response.json({ data: gateway("gb") })
+                  : new Response(null, { status: 404 })
+              },
+            }),
+          }
+        }),
+        ({ auth, server }) =>
+          Effect.gen(function* () {
+            const config = yield* Config.Test
+            const result = ConfigNormalize.normalize({
+              provider: {
+                litellm: { npm: "@ai-sdk/openai-compatible", options: { baseURL: `${server.url.origin}/v1` } },
+              },
+              mcp: {
+                media: {
+                  type: "local",
+                  command: ["python3", "media-mcp.py"],
+                  environment: {
+                    LITELLM_IMAGE_MODEL: "sy-image",
+                    LITELLM_VIDEO_MODEL: "sy-video",
+                    LITELLM_TTS_MODEL: "sy-tts",
+                    LITELLM_TTS_VOICE: "M2",
+                    LITELLM_MEDIA_KEY: "media-key",
+                  },
+                },
+              },
+            })
+            if (result.type !== "normalized") throw new Error("Expected normalized config")
+            yield* config.setEntries([new Document({ type: "document", info: decode(result.encoded) })])
+            const patches: unknown[] = []
+            const plugin = yield* Plugin.Service
+            const host = yield* PluginHost.make(plugin, "test")
+            yield* makeMedia()
+              .effect(host)
+              .pipe(
+                Effect.provideService(Config.Service, {
+                  ...config,
+                  update: (patch) => Effect.sync(() => void patches.push(patch)),
+                }),
+              )
+            yield* eventually(
+              Effect.sync(() => patches.length),
+              (count) => count > 0,
+            )
+            expect(patches).toEqual([
+              {
+                mcpEnvironment: {
+                  server: "media",
+                  environment: {
+                    LITELLM_IMAGE_MODEL: "gb-image",
+                    LITELLM_VIDEO_MODEL: "gb-video",
+                    LITELLM_TTS_MODEL: "gb-tts",
+                  },
+                },
+              },
+            ])
+            expect(auth).toContain("Bearer media-key")
+          }),
+        ({ server }) => Effect.promise(() => server.stop(true)),
       ),
     10_000,
   )
