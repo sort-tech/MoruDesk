@@ -34,7 +34,8 @@
 
 - 빌드 때 `runtime/build-python.sh` 로 파이썬 묶음을 만들어 앱 리소스(`resources\python`)에 넣고, 같은 zip 도 릴리스에 함께 올립니다.
 - `app/`을 고친 PR을 올리면 GitHub Actions(`build-app`)가 Windows 설치 파일을 만들어 실행 결과의 Artifacts에 올립니다.
-- `app-v2.4.6-1` 같은 태그를 푸시하면 같은 빌드를 GitHub 릴리스로 올리고, 설치된 앱은 그 릴리스로 업데이트됩니다.
+- 앱 버전은 공식 OpenCode 버전(`UPSTREAM`)과 따로 `VERSION` 파일로 관리하며 1.0.0 부터 시작합니다. 모든 빌드가 이 버전을 씁니다.
+- 릴리스: `VERSION` 을 올린 뒤 같은 번호의 태그(`app-v1.0.0`)를 푸시하면 같은 빌드를 GitHub 릴리스로 올리고, 설치된 앱은 그 릴리스로 업데이트됩니다. 태그와 `VERSION` 이 다르면 빌드가 멈춥니다.
 - 공식 버전을 올리려면 `UPSTREAM`의 태그를 바꾸고 패치가 그대로 적용되는지 확인합니다.
 
 ## 알아 둘 점

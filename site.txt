@@ -1,0 +1,5 @@
+# 외부(터널) 접속 설정. connect.cmd 가 읽습니다.
+# hostname : Cloudflare Access 로 보호된 터널 주소
+# localport: 이 PC 에서 게이트웨이로 쓸 포트 (프로그램은 http://127.0.0.1:<localport> 로 접속)
+hostname=llm-test.opsora.dev
+localport=4100

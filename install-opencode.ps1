@@ -46,16 +46,28 @@ try {
   Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 "$GatewayUrl/health/liveliness" | Out-Null
   Ok '응답 정상'
 } catch {
-  throw "게이트웨이에 연결할 수 없습니다 ($GatewayUrl). 사내망/VPN 연결을 확인하세요."
+  throw "게이트웨이에 연결할 수 없습니다 ($GatewayUrl). 사내망이면 네트워크를, 외부라면 connect.cmd 로 연결했는지 확인하세요."
 }
 
 # ---------------------------------------------------------------- 2. API 키
 Step 'API 키'
-if (-not $ApiKey) { $ApiKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User') }
 if ($ApiKey) {
-  Ok '기존 LITELLM_API_KEY 또는 인자로 받은 키 사용'
+  Ok '인자로 받은 키 사용'
 } else {
-  $sec = Read-Host 'LiteLLM API 키(sk-...)를 입력하세요' -AsSecureString
+  # 저장된 키는 같은 게이트웨이에 다시 설치할 때만 재사용 (주소가 바뀌면 새 키를 받음)
+  $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
+  $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
+  if ($savedUrl) { $savedUrl = $savedUrl.TrimEnd('/') }
+  if ($savedKey -and $savedUrl -eq $GatewayUrl) {
+    $ApiKey = $savedKey
+    Ok "기존 LITELLM_API_KEY 사용 (같은 게이트웨이: $GatewayUrl)"
+  } elseif ($savedKey) {
+    $prev = if ($savedUrl) { $savedUrl } else { '기록 없음' }
+    Warn "저장된 키는 다른 게이트웨이($prev)용이라 새 키를 입력받습니다."
+  }
+}
+if (-not $ApiKey) {
+  $sec = Read-Host '관리자에게 받은 API 키(sk-...)를 붙여 넣고 Enter (화면에는 안 보입니다)' -AsSecureString
   $ApiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
               [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 }
@@ -65,7 +77,7 @@ $headers = @{ Authorization = "Bearer $ApiKey" }
 try {
   $models = (Invoke-RestMethod -TimeoutSec 15 -Headers $headers "$BaseUrl/models").data.id
 } catch {
-  throw '키 인증에 실패했습니다. 키가 맞는지 확인하세요.'
+  throw '키 인증에 실패했습니다. 키를 다시 확인하거나 관리자에게 새 키를 요청하세요.'
 }
 
 # 이미지/영상 등 채팅이 아닌 모델은 제외 (model/info 를 볼 수 없으면 전부 사용)
@@ -110,7 +122,7 @@ if ($cli) {
   $cli = Find-OpenCode
   Ok "설치 완료: $cli"
 } else {
-  Warn 'Node.js(npm)가 없어 자동 설치를 못 했습니다. https://opencode.ai 에서 데스크톱 앱을 설치한 뒤 이 스크립트를 다시 실행하세요.'
+  Warn 'OpenCode 가 없습니다. https://opencode.ai 에서 데스크톱 앱을 설치하세요. (설정은 지금 끝나므로 앱만 설치하면 바로 쓸 수 있습니다)'
 }
 
 # ---------------------------------------------------------------- 4. opencode.json
@@ -203,4 +215,4 @@ if ($cli) {
   }
 }
 
-Write-Host "`n완료. OpenCode 를 열어 사용하세요. (이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
+Write-Host "`n설치 완료. (OpenCode 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green

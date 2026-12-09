@@ -10,6 +10,16 @@
    - MultiCode 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
    - 앱 없이 CLI 만 쓰는데 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
 
+## 외부에서 테스트 (터널 접속)
+사내망 밖에서는 `connect.cmd` 를 더블클릭합니다. 처음 한 번만 아래처럼 진행되고, 다음부터는 더블클릭하면 연결 후 바로 프로그램이 뜹니다.
+1. 브라우저가 열리면 등록된 이메일 입력 → 메일로 온 1회용 번호 입력 (24시간 유지)
+2. 처음이면 설치가 이어서 시작되고 API 키를 묻습니다 (관리자에게 따로 받은 키)
+3. OpenCode 가 실행됩니다
+
+- 작업 표시줄에 최소화된 `MultiCode tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
+- 접속할 주소와 포트는 `site.txt` 의 `hostname`, `localport` 입니다. 사이트가 다르면 이 파일만 바꿔서 배포합니다.
+- `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
+
 ## 업데이트
 - 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
 - 배포하는 쪽: `config\` 를 고쳐 커밋한 뒤 GitHub 에서 새 릴리즈(예: `v1.1.0`)를 만들면 각 PC 에 다음 날 반영됩니다.
@@ -19,7 +29,7 @@
 
 ## 하는 일
 1. 게이트웨이(기본 `http://192.168.0.3:4000`) 접속 확인
-2. API 키를 묻고(화면에 표시 안 됨) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
+2. API 키를 묻고(화면에 표시 안 됨. 같은 게이트웨이에 다시 설치할 때는 저장된 키를 재사용하고, 주소가 바뀌면 다시 물음) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
 3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
 4. 키로 쓸 수 있는 채팅 모델을 읽어 `%USERPROFILE%\.config\opencode\opencode.json` 에 등록
    - OpenCode 기본 Free 모델은 숨기고 게이트웨이 모델만 표시
