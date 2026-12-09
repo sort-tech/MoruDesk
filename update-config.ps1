@@ -1,0 +1,56 @@
+﻿<#
+.SYNOPSIS
+  MultiCode 설정 묶음(지침/명령/스킬/MCP)을 GitHub 최신 릴리즈로 업데이트합니다.
+  opencode.json 과 API 키는 건드리지 않습니다.
+
+  설치 스크립트가 하루 한 번 실행되도록 작업 스케줄러(MultiCode-ConfigUpdate)에 등록합니다.
+  수동 실행: powershell -ExecutionPolicy Bypass -File update-config.ps1 [-Force]
+#>
+[CmdletBinding()]
+param(
+  [string]$Repo = 'sort-tech/MultiCode',
+  [switch]$Force
+)
+$ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$ConfigDir   = Join-Path $env:USERPROFILE '.config\opencode'
+$VersionFile = Join-Path $ConfigDir '.multicode-version'
+$Headers     = @{ 'User-Agent' = 'multicode-updater'; Accept = 'application/vnd.github+json' }
+if ($env:MULTICODE_GITHUB_TOKEN) { $Headers.Authorization = "Bearer $env:MULTICODE_GITHUB_TOKEN" }  # 비공개 저장소일 때만
+
+# 최신 릴리즈가 있으면 그 태그, 없으면 main 브랜치 최신 커밋 기준
+try {
+  $rel = Invoke-RestMethod -Headers $Headers -TimeoutSec 20 "https://api.github.com/repos/$Repo/releases/latest"
+  $version = $rel.tag_name
+  $zipUrl  = $rel.zipball_url
+} catch {
+  $commit  = Invoke-RestMethod -Headers $Headers -TimeoutSec 20 "https://api.github.com/repos/$Repo/commits/main"
+  $version = 'main-' + $commit.sha.Substring(0, 7)
+  $zipUrl  = "https://api.github.com/repos/$Repo/zipball/main"
+}
+
+$current = if (Test-Path $VersionFile) { (Get-Content $VersionFile -Raw).Trim() } else { '' }
+if ($current -eq $version -and -not $Force) { Write-Host "이미 최신입니다 ($version)"; return }
+
+$tmp = Join-Path $env:TEMP ("multicode-" + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $tmp | Out-Null
+try {
+  $zip = Join-Path $tmp 'pkg.zip'
+  Invoke-WebRequest -UseBasicParsing -Headers $Headers -TimeoutSec 120 $zipUrl -OutFile $zip
+  Expand-Archive $zip (Join-Path $tmp 'x')
+  $src = Get-ChildItem (Join-Path $tmp 'x') -Directory | Select-Object -First 1
+  $cfg = Join-Path $src.FullName 'config'
+  if (-not (Test-Path $cfg)) { throw '패키지에 config 폴더가 없습니다.' }
+
+  New-Item -ItemType Directory -Force $ConfigDir | Out-Null
+  foreach ($item in Get-ChildItem $cfg) { Copy-Item $item.FullName $ConfigDir -Recurse -Force }
+  # 업데이트 스크립트 자신도 최신으로
+  $self = Join-Path $src.FullName 'update-config.ps1'
+  if (Test-Path $self) { Copy-Item $self (Join-Path $ConfigDir 'update-config.ps1') -Force }
+
+  Set-Content $VersionFile $version -Encoding ASCII
+  Write-Host "업데이트 완료: $current -> $version"
+} finally {
+  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}

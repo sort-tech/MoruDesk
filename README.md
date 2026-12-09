@@ -1,0 +1,58 @@
+# MultiCode: OpenCode + 사내 LiteLLM 게이트웨이 설치 패키지
+
+[OpenCode](https://opencode.ai) 를 사내 LiteLLM 게이트웨이에 연결하고, 일반 사용자용 명령·스킬·이미지/영상 도구를 함께 설치하는 패키지입니다.
+
+## 설치
+1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
+2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
+
+## 업데이트
+- 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
+- 배포하는 쪽: `config\` 를 고쳐 커밋한 뒤 GitHub 에서 새 릴리즈(예: `v1.1.0`)를 만들면 각 PC 에 다음 날 반영됩니다.
+- 바로 받으려면: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\.config\opencode\update-config.ps1 -Force`
+- 자동 업데이트를 원하지 않으면 `install.cmd -NoAutoUpdate`
+
+## 하는 일
+1. 게이트웨이(기본 `http://192.168.0.3:4000`) 접속 확인
+2. API 키를 묻고(화면에 표시 안 됨) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
+3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
+4. 키로 쓸 수 있는 채팅 모델을 읽어 `%USERPROFILE%\.config\opencode\opencode.json` 에 등록
+   - OpenCode 기본 Free 모델은 숨기고 게이트웨이 모델만 표시
+   - 이미지/영상 생성 MCP 서버(`media`) 등록
+   - 기존 파일은 `opencode.json.bak-날짜` 로 백업
+5. `config\` 폴더 내용(지침, 명령, 스킬, MCP 스크립트)을 전역 설정 폴더로 복사
+6. Python 이 있으면 문서 작업용 라이브러리 설치 (python-pptx, python-docx, openpyxl, pandas, pypdf)
+7. OpenCode 백그라운드 서버 재시작 후 테스트 질문 1회
+
+## 기본으로 들어가는 기능
+| 종류 | 이름 | 하는 일 |
+|---|---|---|
+| 명령 | `/summarize` | 파일·웹페이지·글 요약 |
+| 명령 | `/translate` | 한↔영 번역 |
+| 명령 | `/email` | 업무 메일 초안 |
+| 명령 | `/minutes` | 회의 메모 → 회의록 워드 파일 |
+| 명령 | `/ppt` `/word` `/excel` | 발표자료·문서·엑셀 작업 |
+| 명령 | `/image` `/video` | 이미지·영상 생성 (sy-image, sy-video) |
+| 명령 | `/review` | 코드 변경사항 리뷰 |
+| 스킬 | office-pptx, office-docx, office-xlsx, pdf | 문서 파일 만들기·읽기 방법 |
+| MCP | media | 게이트웨이 이미지/영상 생성 도구 |
+| 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
+
+## 옵션
+```
+install.cmd -ApiKey sk-xxxx                 # 키를 묻지 않고 바로 사용
+install.cmd -GatewayUrl http://10.0.0.5:4000
+install.cmd -DefaultModel sy-gemma
+install.cmd -SkipInstall -SkipTest -SkipPython
+```
+키를 스크립트나 이 폴더에 적어 두지 마세요. 사람마다 자기 키를 쓰는 것을 권장합니다.
+
+## 기능 추가하는 법
+| 넣을 것 | 위치 |
+|---|---|
+| 공통 지침 | `config\AGENTS.md` |
+| 슬래시 명령 | `config\commands\이름.md` (본문의 `$ARGUMENTS` 에 입력값이 들어감) |
+| 스킬 | `config\skills\이름\SKILL.md` |
+| 전용 에이전트 | `config\agents\이름.md` |
+| MCP 서버 | 스크립트의 `mcp` 부분에 추가 |
+| 프로젝트별 설정 | 각 프로젝트 루트의 `opencode.json`, `AGENTS.md` |

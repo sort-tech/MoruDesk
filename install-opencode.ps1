@@ -1,0 +1,208 @@
+﻿<#
+.SYNOPSIS
+  OpenCode 설치 + 사내 LiteLLM 게이트웨이 연결을 한 번에 처리합니다.
+
+.DESCRIPTION
+  1) OpenCode 가 없으면 설치 (npm 의 opencode-ai 패키지)
+  2) API 키를 사용자 환경변수 LITELLM_API_KEY 로 등록 (설정 파일에는 키를 적지 않음)
+  3) 게이트웨이에서 채팅용 모델 목록을 읽어 %USERPROFILE%\.config\opencode\opencode.json 에 공급자 등록
+     (기존 파일이 있으면 .bak-날짜 로 백업 후 litellm 공급자 부분만 갱신)
+  4) config 폴더(지침/명령/스킬/MCP)를 전역 설정 폴더로 복사, Python 문서 라이브러리 설치
+  5) OpenCode 백그라운드 서버 재시작 후 테스트 호출
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
+  powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1 -ApiKey sk-xxxx -SkipTest
+#>
+[CmdletBinding()]
+param(
+  [string]$GatewayUrl   = 'http://192.168.0.3:4000',
+  [string]$ApiKey       = '',
+  [string]$ProviderId   = 'litellm',
+  [string]$ProviderName = '',   # 비우면 화면에 모델명만 표시
+  [string]$DefaultModel = 'sy-gpt-oss',
+  [string]$SmallModel   = 'sy-gemma',
+  [switch]$SkipInstall,
+  [switch]$SkipTest,
+  [switch]$SkipPython,
+  [switch]$NoAutoUpdate
+)
+
+$ErrorActionPreference = 'Stop'
+function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
+function Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
+function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
+
+$GatewayUrl = $GatewayUrl.TrimEnd('/')
+$BaseUrl    = "$GatewayUrl/v1"
+$ConfigDir  = Join-Path $env:USERPROFILE '.config\opencode'
+$ConfigFile = Join-Path $ConfigDir 'opencode.json'
+$ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# ---------------------------------------------------------------- 1. 게이트웨이 확인
+Step "게이트웨이 확인: $GatewayUrl"
+try {
+  Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 "$GatewayUrl/health/liveliness" | Out-Null
+  Ok '응답 정상'
+} catch {
+  throw "게이트웨이에 연결할 수 없습니다 ($GatewayUrl). 사내망/VPN 연결을 확인하세요."
+}
+
+# ---------------------------------------------------------------- 2. API 키
+Step 'API 키'
+if (-not $ApiKey) { $ApiKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User') }
+if ($ApiKey) {
+  Ok '기존 LITELLM_API_KEY 또는 인자로 받은 키 사용'
+} else {
+  $sec = Read-Host 'LiteLLM API 키(sk-...)를 입력하세요' -AsSecureString
+  $ApiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+              [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+}
+if (-not $ApiKey) { throw 'API 키가 없습니다.' }
+
+$headers = @{ Authorization = "Bearer $ApiKey" }
+try {
+  $models = (Invoke-RestMethod -TimeoutSec 15 -Headers $headers "$BaseUrl/models").data.id
+} catch {
+  throw '키 인증에 실패했습니다. 키가 맞는지 확인하세요.'
+}
+
+# 이미지/영상 등 채팅이 아닌 모델은 제외 (model/info 를 볼 수 없으면 전부 사용)
+$chatModels = @($models)
+try {
+  $info = (Invoke-RestMethod -TimeoutSec 15 -Headers $headers "$BaseUrl/model/info").data
+  $nonChat = $info | Where-Object { $_.model_info.mode -and $_.model_info.mode -notin @('chat','completion','responses') } |
+             ForEach-Object { $_.model_name }
+  $chatModels = @($models | Where-Object { $_ -notin $nonChat })
+} catch { Warn '모델 상세 정보를 읽지 못해 전체 모델을 등록합니다.' }
+if ($chatModels.Count -eq 0) { throw '이 키로 쓸 수 있는 채팅 모델이 없습니다.' }
+Ok ("사용할 모델: " + ($chatModels -join ', '))
+
+[Environment]::SetEnvironmentVariable('LITELLM_API_KEY', $ApiKey, 'User')
+$env:LITELLM_API_KEY = $ApiKey
+[Environment]::SetEnvironmentVariable('LITELLM_BASE_URL', $GatewayUrl, 'User')
+$env:LITELLM_BASE_URL = $GatewayUrl
+Ok '사용자 환경변수 LITELLM_API_KEY, LITELLM_BASE_URL 등록 (이미지/영상 도구도 사용)'
+
+# ---------------------------------------------------------------- 3. OpenCode 설치
+Step 'OpenCode 설치 확인'
+function Find-OpenCode {
+  $c = Get-Command opencode -ErrorAction SilentlyContinue
+  if ($c) { return $c.Source }
+  foreach ($p in @(
+      "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe",
+      "$env:APPDATA\npm\opencode.cmd",
+      "$env:USERPROFILE\.opencode\bin\opencode.exe")) {
+    if (Test-Path $p) { return $p }
+  }
+  return $null
+}
+$cli = Find-OpenCode
+if ($cli) {
+  Ok "이미 설치됨: $cli"
+} elseif ($SkipInstall) {
+  Warn '설치 건너뜀 (-SkipInstall)'
+} elseif (Get-Command npm -ErrorAction SilentlyContinue) {
+  Write-Host '    npm install -g opencode-ai ...'
+  & npm install -g opencode-ai
+  if ($LASTEXITCODE -ne 0) { throw 'npm 설치에 실패했습니다.' }
+  $cli = Find-OpenCode
+  Ok "설치 완료: $cli"
+} else {
+  Warn 'Node.js(npm)가 없어 자동 설치를 못 했습니다. https://opencode.ai 에서 데스크톱 앱을 설치한 뒤 이 스크립트를 다시 실행하세요.'
+}
+
+# ---------------------------------------------------------------- 4. opencode.json
+Step "설정 파일: $ConfigFile"
+New-Item -ItemType Directory -Force $ConfigDir | Out-Null
+
+$modelsObj = [ordered]@{}
+foreach ($m in $chatModels) { $modelsObj[$m] = [ordered]@{ name = $m; tool_call = $true } }
+$provider = [ordered]@{
+  npm     = '@ai-sdk/openai-compatible'
+  name    = $ProviderName
+  options = [ordered]@{ baseURL = $BaseUrl; apiKey = '{env:LITELLM_API_KEY}' }
+  models  = $modelsObj
+}
+
+if (Test-Path $ConfigFile) {
+  $backup = "$ConfigFile.bak-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
+  Copy-Item $ConfigFile $backup
+  Ok "기존 설정 백업: $backup"
+  $cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+} else {
+  $cfg = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' }
+}
+if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([pscustomobject]@{}) }
+if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
+$cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
+
+$pick = { param($want) if ($chatModels -contains $want) { $want } else { $chatModels[0] } }
+# 이미지/영상 생성 MCP 서버 (config\mcp\media-mcp.ps1 → 전역 설정 폴더로 복사됨)
+$mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.ps1'
+if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
+$cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
+  type    = 'local'
+  command = @('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $mcpScript)
+  enabled = $true
+}) -Force
+
+# OpenCode 기본 제공(Free/Zen 등) 모델은 숨기고 게이트웨이 모델만 표시
+$cfg | Add-Member enabled_providers @($ProviderId) -Force
+$cfg | Add-Member model       ("$ProviderId/" + (& $pick $DefaultModel)) -Force
+$cfg | Add-Member small_model ("$ProviderId/" + (& $pick $SmallModel))   -Force
+
+$json = $cfg | ConvertTo-Json -Depth 20
+[IO.File]::WriteAllText($ConfigFile, $json, (New-Object Text.UTF8Encoding $false))
+Ok "기본 모델 $($cfg.model), 보조 모델 $($cfg.small_model)"
+
+# ---------------------------------------------------------------- 5. 공통 지침/에이전트/명령 배포
+$extra = Join-Path $ScriptDir 'config'
+if (Test-Path $extra) {
+  Step '공통 지침/에이전트/명령 복사'
+  foreach ($item in Get-ChildItem $extra) {
+    Copy-Item $item.FullName $ConfigDir -Recurse -Force
+    Ok $item.Name
+  }
+}
+
+# ---------------------------------------------------------------- 5-0. 설정 묶음 자동 업데이트 (GitHub 릴리즈)
+$updater = Join-Path $ScriptDir 'update-config.ps1'
+if (-not $NoAutoUpdate -and (Test-Path $updater)) {
+  Step '설정 자동 업데이트 등록 (매일 1회)'
+  $dst = Join-Path $ConfigDir 'update-config.ps1'
+  Copy-Item $updater $dst -Force
+  $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
+  & schtasks /Create /F /SC DAILY /ST 09:00 /TN 'MultiCode-ConfigUpdate' /TR $tr 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) { Ok '작업 스케줄러에 MultiCode-ConfigUpdate 등록' } else { Warn '작업 스케줄러 등록 실패 (수동 업데이트: update-config.ps1 실행)' }
+}
+
+# ---------------------------------------------------------------- 5-1. 문서 스킬용 파이썬 라이브러리
+if (-not $SkipPython) {
+  Step '문서 작업용 파이썬 라이브러리 (워드/엑셀/파워포인트/PDF)'
+  $py = Get-Command python -ErrorAction SilentlyContinue
+  if ($py -and $py.Source -notmatch 'WindowsApps') {
+    & $py.Source -m pip install --user --quiet --disable-pip-version-check python-pptx python-docx openpyxl pandas pypdf
+    if ($LASTEXITCODE -eq 0) { Ok '설치 완료' } else { Warn 'pip 설치 실패. 문서 스킬은 처음 쓸 때 다시 설치를 시도합니다.' }
+  } else {
+    Warn 'Python 이 없어 건너뜁니다. 워드/엑셀/파워포인트/PDF 기능을 쓰려면 Python 3 를 설치한 뒤 이 스크립트를 다시 실행하세요.'
+  }
+}
+
+# ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
+if ($cli) {
+  Step 'OpenCode 백그라운드 서버 재시작 (새 키 반영)'
+  try { & $cli service restart 2>&1 | Out-Null; Ok '재시작 완료' }
+  catch { Warn '재시작하지 못했습니다. OpenCode 앱을 완전히 종료 후 다시 실행하세요.' }
+
+  if (-not $SkipTest) {
+    Step '테스트 호출'
+    Push-Location $env:TEMP
+    try {
+      $out = & $cli run -m $cfg.model '숫자만 답해: 1+1' 2>&1 | ForEach-Object { "$_" }
+      if ($out -match 'Error') { Warn ($out -join "`n") } else { Ok (($out | Select-Object -Last 1)) }
+    } finally { Pop-Location }
+  }
+}
+
+Write-Host "`n완료. OpenCode 를 열어 사용하세요." -ForegroundColor Green
