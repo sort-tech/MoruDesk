@@ -616,8 +616,27 @@ export const node = configured()
 function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withBaseURL = patch.providerBaseURL ? applyProviderBaseURLPatch(withShell, patch.providerBaseURL) : withShell
-  if (patch.agents?.title?.model === undefined) return withBaseURL
-  return applyTitleModelPatch(withBaseURL, patch.agents.title.model)
+  const withMcp = patch.mcpEnvironment ? applyMcpEnvironmentPatch(withBaseURL, patch.mcpEnvironment) : withBaseURL
+  if (patch.agents?.title?.model === undefined) return withMcp
+  return applyTitleModelPatch(withMcp, patch.agents.title.model)
+}
+
+// MultiCode: sets each variable on the MCP server, in V1 (`mcp.<name>`) or native (`mcp.servers.<name>`) form,
+// leaving the file alone when the server is not there. A null value removes the variable.
+export function applyMcpEnvironmentPatch(
+  text: string,
+  input: { server: string; environment: Readonly<Record<string, string | null>> },
+) {
+  const parsed: unknown = parse(text, [], { allowTrailingComma: true })
+  if (!isRecord(parsed) || !isRecord(parsed.mcp)) return text
+  const native = isRecord(parsed.mcp.servers) && isRecord(parsed.mcp.servers[input.server])
+  const legacy = !native && isRecord(parsed.mcp[input.server])
+  if (!native && !legacy) return text
+  const base = native ? ["mcp", "servers", input.server, "environment"] : ["mcp", input.server, "environment"]
+  return Object.entries(input.environment).reduce(
+    (next, [name, value]) => editConfigJson(next, [...base, name], value ?? undefined),
+    text,
+  )
 }
 
 // MultiCode: a V1 file keeps `provider.<id>.options.baseURL`; a native file, or one without that provider, gets

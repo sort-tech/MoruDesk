@@ -20,6 +20,7 @@ import { activeProviderAccount, providerAccounts, type ProviderAccount } from ".
 import { AccountNameInput } from "./account-name"
 import { SettingsGoUsage } from "./go-usage"
 import { SettingsGateway } from "./gateway"
+import { SettingsMedia } from "./media"
 import { useProviderAccountActions } from "./account-actions"
 import {
   availableProviders,
@@ -488,6 +489,7 @@ export const SettingsProviders: Component<{
 
       <div class="settings-tab-body settings-tab-body--sectioned settings-providers">
         <SettingsGateway directory={props.directory} />
+        <SettingsMedia />
         <div class="settings-section" data-component="connected-providers-section">
           <h3 class="settings-section-title">{language.t("settings.providers.section.connected")}</h3>
           <SettingsList variant="catalog">

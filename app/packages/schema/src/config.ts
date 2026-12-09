@@ -132,6 +132,11 @@ export const Patch = Schema.Struct({
     providerID: Schema.String,
     baseURL: Schema.String,
   }).pipe(optional),
+  /** MultiCode: set or clear (null) environment variables of one MCP server already in the global config file. */
+  mcpEnvironment: Schema.Struct({
+    server: Schema.String,
+    environment: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+  }).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

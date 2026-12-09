@@ -3229,6 +3229,9 @@ export type ExperimentalConfigUpdateInput = {
   readonly shell?: string | null | undefined
   readonly agents?: { readonly title?: { readonly model?: string | null | undefined } | undefined } | undefined
   readonly providerBaseURL?: { readonly providerID: string; readonly baseURL: string } | undefined
+  readonly mcpEnvironment?:
+    | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
+    | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (

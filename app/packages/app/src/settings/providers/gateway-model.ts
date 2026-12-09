@@ -50,3 +50,41 @@ function globalDocuments(entries: readonly ConfigEntry[]) {
 
   return global.filter((entry): entry is Extract<ConfigEntry, { type: "document" }> => entry.type === "document")
 }
+
+/** MultiCode: the MCP server that runs the gateway's image, video and speech tools. */
+export const MEDIA_SERVER = "media"
+
+export const MEDIA_DEFAULTS = { image: "sy-image", video: "sy-video", speech: "sy-tts", voice: "F1" } as const
+
+export const MEDIA_VOICES = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const
+
+type Media = {
+  image: string
+  video: string
+  speech: string
+  voice: string
+  /** True when a media key is saved for the tools, without revealing it. */
+  hasKey: boolean
+}
+
+/** The global config's media MCP server and its gateway settings, or undefined when it is not installed. */
+export function findMedia(entries: readonly ConfigEntry[]): Media | undefined {
+  const servers = globalDocuments(entries).map((entry) => entry.info.mcp?.servers?.[MEDIA_SERVER])
+  const server = servers.findLast((item) => item !== undefined)
+
+  if (!server) return undefined
+  const environment = (server.type === "local" ? server.environment : undefined) ?? {}
+
+  return {
+    image: environment["LITELLM_IMAGE_MODEL"] ?? MEDIA_DEFAULTS.image,
+    video: environment["LITELLM_VIDEO_MODEL"] ?? MEDIA_DEFAULTS.video,
+    speech: environment["LITELLM_TTS_MODEL"] ?? MEDIA_DEFAULTS.speech,
+    voice: environment["LITELLM_TTS_VOICE"] ?? MEDIA_DEFAULTS.voice,
+    hasKey: !!environment["LITELLM_MEDIA_KEY"],
+  }
+}
+
+/** The gateway's root address for the media tools, which add `/v1` themselves. */
+export function mediaBaseURL(baseURL: string) {
+  return baseURL.replace(/\/v1\/?$/, "")
+}

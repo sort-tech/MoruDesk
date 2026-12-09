@@ -8,7 +8,7 @@ import { useServerSDK } from "@/runtime/server/client"
 import { useData } from "@/runtime/server/current"
 import { formatServerError } from "@/runtime/server/errors"
 import { showToast } from "@/shell/notifications/toast"
-import { DEFAULT_PROVIDER_ID, findGateway, normalizeBaseURL } from "./gateway-model"
+import { DEFAULT_PROVIDER_ID, findGateway, MEDIA_SERVER, mediaBaseURL, normalizeBaseURL } from "./gateway-model"
 
 export function SettingsGateway(props: { directory: string | undefined }) {
   const language = useLanguage()
@@ -19,6 +19,16 @@ export function SettingsGateway(props: { directory: string | undefined }) {
   const [gateway, { refetch }] = createResource(async () => findGateway(await sdk.api.config.get()))
 
   onCleanup(sdk.event.on("config.updated", () => void refetch()))
+
+  // Whether a key is already saved, to show it masked. The key itself never comes back to the app.
+  const [saved, { refetch: refetchSaved }] = createResource(
+    () => gateway()?.providerID ?? (gateway.loading ? undefined : DEFAULT_PROVIDER_ID),
+    async (integrationID) => {
+      const integration = await sdk.api.integration.get({ integrationID, location: location() }).catch(() => undefined)
+
+      return !!integration?.data?.connections.some((item) => item.type === "credential")
+    },
+  )
 
   const [address, setAddress] = createSignal<string>()
   const [key, setKey] = createSignal("")
@@ -47,9 +57,22 @@ export function SettingsGateway(props: { directory: string | undefined }) {
         data.location.integration.invalidate(location())
       }
 
+      // One key for everything: the image, video and speech tools run as their own process and cannot read the
+      // credential store, so they get the same address and key in their environment. No-op without the media tools.
+      const media: Record<string, string> = {}
+
+      if (next && next !== gateway()?.baseURL) media["LITELLM_BASE_URL"] = mediaBaseURL(next)
+
+      if (typedKey) media["LITELLM_MEDIA_KEY"] = typedKey
+
+      if (Object.keys(media).length > 0) {
+        await sdk.api.experimental.config.update({ mcpEnvironment: { server: MEDIA_SERVER, environment: media } })
+      }
+
       setAddress(undefined)
       setKey("")
       await refetch()
+      await refetchSaved()
       showToast({ variant: "success", title: language.t("multicode.gateway.saved") })
     } catch (error) {
       showToast({
@@ -94,12 +117,15 @@ export function SettingsGateway(props: { directory: string | undefined }) {
           <TextInput
             type="password"
             value={key()}
-            placeholder={language.t("multicode.gateway.key.placeholder")}
+            placeholder={saved() ? "**********" : language.t("multicode.gateway.key.placeholder")}
             disabled={saving()}
             autocomplete="off"
             onInput={(event) => setKey(event.currentTarget.value)}
           />
-          <span class="text-11-regular text-v2-text-text-muted">{language.t("multicode.gateway.key.hint")}</span>
+          <span class="text-11-regular text-v2-text-text-muted">
+            {saved() ? `${language.t("multicode.gateway.key.saved")} ` : ""}
+            {language.t("multicode.gateway.key.hint")}
+          </span>
         </label>
         <div class="flex items-center gap-2">
           <Button type="submit" variant="neutral" size="normal" disabled={!changed() || addressInvalid() || saving()}>
