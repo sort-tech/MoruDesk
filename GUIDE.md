@@ -243,13 +243,21 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 
 스킬은 "파이썬 스크립트를 `generated\` 에 쓰고 `mc-python` 으로 실행" 하는 방법을 알려 줍니다. 사용자 PC 에 파이썬이 없어도 되도록 **휴대용 파이썬**을 함께 설치합니다.
 
+파이썬을 받는 방법은 두 가지이고, 릴리즈에 둘 다 올라갑니다.
+
+| 방법 | 대상 | 동작 |
+|---|---|---|
+| **앱 setup(.exe)** (권장) | MultiCode 데스크톱 앱 사용자 | setup 안에 파이썬이 들어 있음(`resources\python`). 앱이 켜질 때 `mc-python` 을 만들고 PATH 에 넣음 (패치 0004) |
+| **`multicode-python-win64.zip`** | 앱 없이 OpenCode CLI 만 쓰는 PC, 라이브러리만 빨리 바꿀 때 | `install.cmd`(→ `install-python.ps1`)가 `%LOCALAPPDATA%\MultiCode\python` 에 풂. 앱에 파이썬이 있으면 건너뜀 |
+
 ### 7-1. 휴대용 파이썬 구성
 
 ```
 %LOCALAPPDATA%\MultiCode\python\      공식 embeddable 파이썬 3.12 + 라이브러리 (Lib\site-packages)
   multicode-runtime.txt               버전 (파이썬 버전 + 라이브러리 목록 해시)
 %LOCALAPPDATA%\MultiCode\bin\         사용자 PATH 에 추가됨
-  mc-python.cmd                       cmd/PowerShell 용 (UTF-8 출력, matplotlib Agg 설정 후 python.exe 실행)
+  mc-python.cmd                       cmd/PowerShell 용 (UTF-8 출력, matplotlib Agg 설정 후 python.exe 실행.
+                                      경로는 %LOCALAPPDATA% 로 적음: cmd 가 배치 파일을 CP949 로 읽어 한글 사용자 폴더가 깨지지 않게)
   mc-python                           Git Bash 용
 ```
 

@@ -1,0 +1,188 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MultiCode <noreply@github.com>
+Date: Wed, 9 Dec 2026 22:11:21 +0900
+Subject: [PATCH] MultiCode: portable Python in the Windows setup, run as
+ mc-python
+
+---
+ packages/desktop/electron-builder.config.ts   |  2 +
+ packages/desktop/src/main/index.ts            |  2 +
+ .../src/main/multicode-python-files.ts        | 16 ++++
+ .../desktop/src/main/multicode-python.test.ts | 25 ++++++
+ packages/desktop/src/main/multicode-python.ts | 79 +++++++++++++++++++
+ 5 files changed, 124 insertions(+)
+ create mode 100644 packages/desktop/src/main/multicode-python-files.ts
+ create mode 100644 packages/desktop/src/main/multicode-python.test.ts
+ create mode 100644 packages/desktop/src/main/multicode-python.ts
+
+diff --git a/packages/desktop/electron-builder.config.ts b/packages/desktop/electron-builder.config.ts
+index b983a6b9..31a162e0 100644
+--- a/packages/desktop/electron-builder.config.ts
++++ b/packages/desktop/electron-builder.config.ts
+@@ -123,6 +123,8 @@ const getBase = (appId: string): Configuration => {
+         to: "",
+         filter: ["opencode-cli", "opencode-cli.exe", "opencode-cli.version"],
+       },
++      // MultiCode: the portable Python (unpacked multicode-python-win64.zip) that skills run as mc-python.
++      ...(process.env.MULTICODE_PYTHON_DIR ? [{ from: process.env.MULTICODE_PYTHON_DIR, to: "python" }] : []),
+     ],
+     // Electron stores cookies in plain text by default. The browser pane keeps sign-ins, so encrypt them with the OS
+     // key store (Keychain, DPAPI, libsecret or kwallet). This is one-way: turning it off again loses every cookie.
+diff --git a/packages/desktop/src/main/index.ts b/packages/desktop/src/main/index.ts
+index f8e10961..2764ad4d 100644
+--- a/packages/desktop/src/main/index.ts
++++ b/packages/desktop/src/main/index.ts
+@@ -8,6 +8,7 @@ import { registerStorageSnapshotHandler } from "./storage/snapshot"
+ import { createEarlyWindow, earlyWindowClosed } from "./windows/early"
+ import { rendererAssetsServed } from "./windows/protocol"
+ import { registerRendererScheme } from "./windows/scheme"
++import { preparePython } from "./multicode-python"
+ 
+ // This module stays small on purpose. Electron holds the ready event until the entry module has
+ // finished, and the first window should be on screen before the rest of the main process — a few
+@@ -17,6 +18,7 @@ configureApplication()
+ 
+ if (acquireApplicationLock()) {
+   captureLaunchLinks()
++  preparePython()
+   registerRendererScheme()
+   // Window first, then the bundle: starting the import before ready delays ready itself, because the
+   // module graph evaluates on the same thread Chromium needs to finish initialising.
+diff --git a/packages/desktop/src/main/multicode-python-files.ts b/packages/desktop/src/main/multicode-python-files.ts
+new file mode 100644
+index 00000000..ff46f1b5
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-python-files.ts
+@@ -0,0 +1,16 @@
++// MultiCode: the mc-python launchers that multicode-python.ts writes. Kept apart from Electron so tests can load it.
++import path from "node:path"
++
++const env = ["PYTHONUTF8=1", "PYTHONIOENCODING=utf-8", "MPLBACKEND=Agg"]
++
++// cmd reads a batch file in the OEM code page, so a non-ASCII user folder would break a literal path. The install
++// folder is under %LOCALAPPDATA%, so the file names it through the variable.
++export function commandFiles(python: string, local: string) {
++  const inLocal = python.toLowerCase().startsWith(local.toLowerCase() + path.win32.sep)
++  const batchPath = inLocal ? "%LOCALAPPDATA%" + python.slice(local.length) : python
++  return {
++    "mc-python.cmd": ["@echo off", ...env.map((item) => `set "${item}"`), `"${batchPath}" %*`, ""].join("\r\n"),
++    // Git Bash and other sh shells skip .cmd files; cmd and PowerShell skip this one, which has no extension.
++    "mc-python": ["#!/bin/sh", `export ${env.join(" ")}`, `exec "${python.replaceAll("\\", "/")}" "$@"`, ""].join("\n"),
++  }
++}
+diff --git a/packages/desktop/src/main/multicode-python.test.ts b/packages/desktop/src/main/multicode-python.test.ts
+new file mode 100644
+index 00000000..d6cc4164
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-python.test.ts
+@@ -0,0 +1,25 @@
++import { expect, test } from "bun:test"
++import { commandFiles } from "./multicode-python-files"
++
++test("mc-python.cmd names a python under %LOCALAPPDATA% through the variable", () => {
++  const local = "C:\\Users\\홍길동\\AppData\\Local"
++  const files = commandFiles(`${local}\\Programs\\ai.opencode.desktop\\resources\\python\\python.exe`, local)
++  expect(files["mc-python.cmd"]).toBe(
++    [
++      "@echo off",
++      'set "PYTHONUTF8=1"',
++      'set "PYTHONIOENCODING=utf-8"',
++      'set "MPLBACKEND=Agg"',
++      '"%LOCALAPPDATA%\\Programs\\ai.opencode.desktop\\resources\\python\\python.exe" %*',
++      "",
++    ].join("\r\n"),
++  )
++  expect(files["mc-python"]).toContain(
++    'exec "C:/Users/홍길동/AppData/Local/Programs/ai.opencode.desktop/resources/python/python.exe" "$@"',
++  )
++})
++
++test("mc-python.cmd keeps a python outside %LOCALAPPDATA% as it is", () => {
++  const files = commandFiles("D:\\Apps\\MultiCode\\resources\\python\\python.exe", "C:\\Users\\a\\AppData\\Local")
++  expect(files["mc-python.cmd"]).toContain('"D:\\Apps\\MultiCode\\resources\\python\\python.exe" %*')
++})
+diff --git a/packages/desktop/src/main/multicode-python.ts b/packages/desktop/src/main/multicode-python.ts
+new file mode 100644
+index 00000000..d3394ab3
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-python.ts
+@@ -0,0 +1,79 @@
++// MultiCode: the Windows setup ships a portable Python in resources\python (built by the MultiCode repository's
++// runtime/build-python.sh, with pandas, duckdb and the Office libraries). Skills run it as `mc-python`, so this puts
++// that command in %LOCALAPPDATA%\MultiCode\bin and the folder on PATH: in this process, for the CLI it starts, and in
++// the user's PATH, for terminals and anything started later.
++import { execFile } from "node:child_process"
++import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
++import path from "node:path"
++import { app } from "electron"
++import { commandFiles } from "./multicode-python-files"
++
++type Paths = { python: string; bin: string }
++
++function paths(): Paths | undefined {
++  const local = process.env.LOCALAPPDATA
++  if (process.platform !== "win32" || !app.isPackaged || !local) return
++  const python = path.join(process.resourcesPath, "python", "python.exe")
++  if (!existsSync(python)) return
++  return { python, bin: path.join(local, "MultiCode", "bin") }
++}
++
++function writeIfChanged(file: string, content: string) {
++  try {
++    if (readFileSync(file, "utf8") === content) return
++  } catch {}
++  writeFileSync(file, content, "utf8")
++}
++
++// Synchronous and cheap (two small files at most), so the CLI the app starts next already finds the command.
++export function preparePython() {
++  const found = paths()
++  if (!found) return
++  try {
++    mkdirSync(found.bin, { recursive: true })
++    for (const [name, content] of Object.entries(commandFiles(found.python, process.env.LOCALAPPDATA!)))
++      writeIfChanged(path.join(found.bin, name), content)
++  } catch (error) {
++    console.warn("[multicode] could not write mc-python", error)
++    return
++  }
++  const parts = (process.env.PATH ?? "").split(";").filter(Boolean)
++  if (!parts.some((item) => item.toLowerCase() === found.bin.toLowerCase()))
++    process.env.PATH = [found.bin, ...parts].join(";")
++  void registerUserPath(found.bin)
++}
++
++// Adds the folder to the user's PATH once. PowerShell keeps the value's REG_EXPAND_SZ type (setx would not, and
++// truncates at 1024 characters) and setting MULTICODE_HOME through .NET announces the change to running programs.
++const script = `
++$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
++$p = [string]$k.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
++$b = $env:MULTICODE_BIN
++if (($p -split ';') -notcontains $b) {
++  $n = if ($p.TrimEnd(';')) { $p.TrimEnd(';') + ';' + $b } else { $b }
++  $k.SetValue('Path', $n, [Microsoft.Win32.RegistryValueKind]::ExpandString)
++}
++$k.Close()
++[Environment]::SetEnvironmentVariable('MULTICODE_HOME', (Split-Path $b), 'User')
++`
++
++function run(file: string, args: string[], extra?: Record<string, string>) {
++  return new Promise<string>((resolve) =>
++    execFile(file, args, { windowsHide: true, env: { ...process.env, ...extra } }, (error, stdout) =>
++      resolve(error ? "" : stdout),
++    ),
++  )
++}
++
++async function registerUserPath(bin: string) {
++  const current = await run("reg", ["query", "HKCU\\Environment", "/v", "Path"])
++  if (
++    current
++      .toLowerCase()
++      .split(/[;\r\n]/)
++      .some((item) => item.trim() === bin.toLowerCase())
++  )
++    return
++  const encoded = Buffer.from(script, "utf16le").toString("base64")
++  await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { MULTICODE_BIN: bin })
++}

@@ -7,7 +7,8 @@
 ## 설치
 1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
 2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
-   - 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
+   - MultiCode 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
+   - 앱 없이 CLI 만 쓰는데 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
 
 ## 업데이트
 - 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
