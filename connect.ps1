@@ -4,12 +4,13 @@
 
 .DESCRIPTION
   1) site.txt 에서 hostname, localport 를 읽음 (인자로 덮어쓰기 가능)
-  2) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
-  3) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
-  4) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
-  5) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
-  6) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (API 키 입력)
-  7) OpenCode 데스크톱 앱 실행
+  2) OpenCode 앱이 없으면 설치 페이지를 열고 멈춤
+  3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
+  4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
+  5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
+  6) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
+  7) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (API 키 입력)
+  8) OpenCode 데스크톱 앱 실행
 
 .EXAMPLE
   connect.cmd
@@ -50,6 +51,19 @@ $Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
 $GatewayUrl = "http://127.0.0.1:$LocalPort"
 Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
 
+# ---------------------------------------------------------------- 2. OpenCode 앱 확인 (없으면 먼저 설치)
+$AppDir = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop"
+function Find-App {
+  if (-not (Test-Path $AppDir)) { return $null }
+  Get-ChildItem $AppDir -Filter *.exe -File |
+    Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
+    Select-Object -First 1
+}
+if (-not (Find-App) -and -not (Get-Command opencode -ErrorAction SilentlyContinue)) {
+  Start-Process 'https://opencode.ai/download' | Out-Null
+  throw 'OpenCode 앱이 없습니다. 방금 열린 페이지에서 Windows 용 데스크톱 앱을 설치한 뒤 connect.cmd 를 다시 누르세요.'
+}
+
 function Test-Gateway {
   try {
     $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "$GatewayUrl/health/liveliness"
@@ -61,7 +75,7 @@ function Test-PortInUse {
   try { $c.Connect('127.0.0.1', $LocalPort); return $true } catch { return $false } finally { $c.Close() }
 }
 
-# ---------------------------------------------------------------- 2~5. 터널
+# ---------------------------------------------------------------- 3~6. 터널
 if (Test-Gateway) {
   Ok '이미 연결되어 있습니다.'
 } else {
@@ -112,7 +126,7 @@ if (Test-Gateway) {
   Ok "연결됨 (작업 표시줄에 최소화된 'MultiCode tunnel' 창이 있습니다)"
 }
 
-# ---------------------------------------------------------------- 6. 처음이면 설치
+# ---------------------------------------------------------------- 7. 처음이면 설치
 $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
 $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
 $installed = $savedKey -and $savedUrl -and ($savedUrl.TrimEnd('/') -eq $GatewayUrl)
@@ -122,16 +136,10 @@ if (-not $installed -and -not $NoInstall) {
   if ($LASTEXITCODE -ne 0) { throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
 }
 
-# ---------------------------------------------------------------- 7. 프로그램 실행
+# ---------------------------------------------------------------- 8. 프로그램 실행
 if (-not $NoLaunch) {
   Step 'OpenCode 실행'
-  $appDir = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop"
-  $app = $null
-  if (Test-Path $appDir) {
-    $app = Get-ChildItem $appDir -Filter *.exe -File |
-           Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
-           Select-Object -First 1
-  }
+  $app = Find-App
   if ($app) {
     Start-Process $app.FullName | Out-Null
     Ok "실행: $($app.Name)"
