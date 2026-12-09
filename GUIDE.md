@@ -366,7 +366,7 @@ git checkout <UPSTREAM 에 적힌 태그>
 git am ../MultiCode/app/patches/*.patch
 ```
 
-- 빌드는 GitHub Actions `build-app` 이 합니다. `app/` 을 고친 PR 을 올리면 Windows 설치 파일이 실행 결과 Artifacts 에, `app-v2.4.6-1` 같은 태그를 푸시하면 GitHub 릴리즈에 올라갑니다. 로컬 빌드 명령은 워크플로 파일(`.github/workflows/`)의 단계를 그대로 따르면 됩니다(앱은 TypeScript + Bun, 데스크톱 껍데기는 Tauri/Rust).
+- 빌드는 GitHub Actions `build-app` 이 합니다. `app/` 을 고친 PR 을 올리면 Windows 설치 파일이 실행 결과 Artifacts 에, `app/VERSION` 과 같은 `app-v1.0.0` 형식의 태그를 푸시하면 GitHub 릴리즈에 올라갑니다. 앱에 보이는 버전은 공식 OpenCode 버전이 아니라 `app/VERSION`(1.0.0 부터 시작)입니다. 로컬 빌드 명령은 워크플로 파일(`.github/workflows/`)의 단계를 그대로 따르면 됩니다(앱은 TypeScript + Bun, 데스크톱 껍데기는 Tauri/Rust).
 - 공식 버전을 올릴 때는 `UPSTREAM` 의 태그만 바꾸고 패치가 그대로 적용되는지 확인합니다.
 
 ### 알아 둘 점

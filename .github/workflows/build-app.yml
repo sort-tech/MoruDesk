@@ -41,8 +41,11 @@ jobs:
       - name: Version
         id: version
         run: |
-          upstream=$(tr -d '[:space:]v' < app/UPSTREAM)
-          if [[ "$GITHUB_REF" == refs/tags/app-v* ]]; then v="${GITHUB_REF#refs/tags/app-v}"; else v="$upstream-mc.${{ github.run_number }}"; fi
+          # MultiCode's own version (app/VERSION), not the upstream OpenCode one. A release tag app-vX.Y.Z must match it.
+          v=$(tr -d '[:space:]' < app/VERSION)
+          if [[ "$GITHUB_REF" == refs/tags/app-v* && "${GITHUB_REF#refs/tags/app-v}" != "$v" ]]; then
+            echo "::error::tag ${GITHUB_REF#refs/tags/} does not match app/VERSION ($v)"; exit 1
+          fi
           echo "value=$v" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
