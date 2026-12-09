@@ -68,6 +68,8 @@ jobs:
         run: bun run build --single
         env:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
+          # The desktop app bundles the baseline (no AVX2) Windows CLI, @opencode/cli-windows-x64-baseline.
+          OPENCODE_TARGET: windows-x64-baseline
 
       - name: Build desktop
         working-directory: ${{ runner.temp }}/opencode/packages/desktop
