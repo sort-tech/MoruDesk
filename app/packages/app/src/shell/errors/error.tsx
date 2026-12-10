@@ -9,6 +9,7 @@ import { usePlatform } from "@/runtime/platform/platform"
 import { useLanguage } from "@/runtime/i18n/language"
 import { createIpcClients } from "@/runtime/plugin/ipc"
 import { errorDescriptionKey, errorStatus } from "./description"
+import { bugReportUrl } from "./issue-link"
 import {
   INITIAL_ERROR_PAGE_STATE,
   isUpdaterBusy,
@@ -438,6 +439,18 @@ export const ErrorPage: Component<ErrorPageProps> = (props) => {
               {language.t("error.page.action.exportLogs")}
             </Button>
           </Show>
+          {/* MoruDesk: a GitHub issue with the error (keys, addresses and user names masked), for builds without Sentry. */}
+          <Button
+            size="large"
+            variant="ghost"
+            onClick={() =>
+              platform.openExternal(
+                bugReportUrl({ error: formattedError(), version: platform.version, os: platform.os ?? platform.platform }),
+              )
+            }
+          >
+            {language.t("error.page.action.reportIssue")}
+          </Button>
           <Show when={selectCanReport(pageState())}>
             <Button
               size="large"

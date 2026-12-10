@@ -702,6 +702,8 @@ export const dict = {
   "error.page.action.restart": "Restart",
   "error.page.action.reload": "Reload",
   "error.page.action.report": "Report Error",
+  // MoruDesk: opens a GitHub issue with the error filled in.
+  "error.page.action.reportIssue": "Report on GitHub",
   "error.page.action.reported": "Error Reported",
   "error.page.action.exportLogs": "Export Logs",
   "error.page.action.checking": "Checking…",

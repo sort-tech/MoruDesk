@@ -324,6 +324,7 @@ export const dict = {
   "error.page.details.label": "오류 상세 정보",
   "error.page.action.restart": "다시 시작",
   "error.page.action.report": "오류 신고",
+  "error.page.action.reportIssue": "GitHub 이슈로 신고",
   "error.page.action.reported": "오류가 신고됨",
   "error.page.action.checking": "확인 중…",
   "error.page.action.checkUpdates": "업데이트 확인",

@@ -1,4 +1,5 @@
 import type { DesktopNativeKey } from "@/runtime/i18n/desktop-native"
+import { issueFormUrl } from "@/shell/errors/issue-link"
 
 export type DesktopMenuPlatform = "macos" | "windows"
 
@@ -290,12 +291,13 @@ export const DESKTOP_MENU: DesktopMenu[] = [
       {
         type: "item",
         labelKey: "desktop.menu.shareFeedback",
-        href: "https://github.com/anomalyco/opencode/issues/new?template=feature_request.yml",
+        // MoruDesk: feedback and bug reports go to the MoruDesk repository's issue forms.
+        href: issueFormUrl("feature_request.yml"),
       },
       {
         type: "item",
         labelKey: "desktop.menu.reportBug",
-        href: "https://github.com/anomalyco/opencode/issues/new?template=bug_report.yml",
+        href: issueFormUrl("bug_report.yml"),
       },
     ],
   },
