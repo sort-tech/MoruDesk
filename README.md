@@ -9,6 +9,18 @@
 - 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
 - 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
 
+**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MultiCode-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 앱이 없으면 설치하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
+```json
+{
+  "gateway": "http://192.168.123.104:4100",
+  "apiKey": "sk-...",
+  "tunnel": { "hostname": "llm-test.opsora.dev", "localport": 4100 }
+}
+```
+- `gateway`, `apiKey`: 사내망에서 바로 붙는 게이트웨이와 키 (`install.cmd`). `tunnel`: 외부에서 붙는 터널 주소와 이 PC 의 포트 (`connect.cmd`).
+- 예시는 `config.example.json`. **키가 들어간 `config.json` 은 저장소에 올리지 않습니다** (`.gitignore`). 배포 폴더를 받은 사람은 누구나 그 키를 쓸 수 있으니, 사람마다 키를 따로 발급해 넣거나 사용량 한도를 건 키를 씁니다.
+- 키는 PC 의 사용자 환경변수 `LITELLM_API_KEY` 에 저장되고, `opencode.json` 에는 `{env:LITELLM_API_KEY}` 만 적힙니다.
+
 **앱 없이 CLI 로 쓰는 경우:**
 1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
 2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
@@ -18,11 +30,11 @@
 ## 외부에서 테스트 (터널 접속)
 사내망 밖에서는 `connect.cmd` 를 더블클릭합니다. 처음 한 번만 아래처럼 진행되고, 다음부터는 더블클릭하면 연결 후 바로 프로그램이 뜹니다.
 1. 브라우저가 열리면 등록된 이메일 입력 → 메일로 온 1회용 번호 입력 (24시간 유지)
-2. 처음이면 설치가 이어서 시작되고 API 키를 묻습니다 (관리자에게 따로 받은 키)
+2. 처음이면 설치가 이어서 시작됩니다. `config.json` 에 `apiKey` 가 있으면 그 키를 쓰고, 없으면 키를 묻습니다 (관리자에게 따로 받은 키)
 3. OpenCode 가 실행됩니다
 
 - 작업 표시줄에 최소화된 `MultiCode tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
-- 접속할 주소와 포트는 `site.txt` 의 `hostname`, `localport` 입니다. 사이트가 다르면 이 파일만 바꿔서 배포합니다.
+- 접속할 주소와 포트는 `config.json` 의 `tunnel.hostname`, `tunnel.localport` 입니다. 사이트가 다르면 이 파일만 바꿔서 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
 - `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
 
 ## 업데이트
