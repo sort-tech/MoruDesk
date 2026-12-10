@@ -4,3 +4,4 @@ generated/
 deploy/
 __pycache__/
 *.pyc
+docs/
