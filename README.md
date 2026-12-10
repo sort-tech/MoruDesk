@@ -13,11 +13,10 @@
 ```json
 {
   "gateway": "http://192.168.123.104:4100",
-  "apiKey": "sk-...",
-  "tunnel": { "hostname": "llm-test.opsora.dev", "localport": 4100 }
+  "apiKey": "sk-..."
 }
 ```
-- `gateway`, `apiKey`: 사내망에서 바로 붙는 게이트웨이와 키 (`install.cmd`). `tunnel`: 외부에서 붙는 터널 주소와 이 PC 의 포트 (`connect.cmd`).
+- `gateway`, `apiKey`: 사내망에서 바로 붙는 게이트웨이와 키 (`install.cmd`). `connect.cmd`(외부)는 기본 터널 `llm-test.opsora.dev`·포트 4100 을 쓰고 키는 같은 `apiKey` 를 씁니다. 다른 터널을 쓸 때만 `"tunnel": { "hostname": "...", "localport": 4100 }` 를 넣습니다.
 - 예시는 `config.example.json`. **키가 들어간 `config.json` 은 저장소에 올리지 않습니다** (`.gitignore`). 배포 폴더를 받은 사람은 누구나 그 키를 쓸 수 있으니, 사람마다 키를 따로 발급해 넣거나 사용량 한도를 건 키를 씁니다.
 - 키는 PC 의 사용자 환경변수 `LITELLM_API_KEY` 에 저장되고, `opencode.json` 에는 `{env:LITELLM_API_KEY}` 만 적힙니다.
 
@@ -34,7 +33,7 @@
 3. OpenCode 가 실행됩니다
 
 - 작업 표시줄에 최소화된 `MultiCode tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
-- 접속할 주소와 포트는 `config.json` 의 `tunnel.hostname`, `tunnel.localport` 입니다. 사이트가 다르면 이 파일만 바꿔서 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
+- 접속할 터널은 기본 `llm-test.opsora.dev`, 이 PC 포트 4100 입니다. 사이트가 다르면 `config.json` 에 `tunnel.hostname`, `tunnel.localport` 를 넣어 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
 - `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
 
 ## 업데이트

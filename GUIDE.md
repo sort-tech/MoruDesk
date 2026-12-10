@@ -294,7 +294,7 @@ PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCod
 
 ```
 install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp -Launch: 옆에 setup 이 있으면 앱 설치, 끝나면 앱 실행)
-config.example.json       config.json 예시 (gateway, apiKey, tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
+config.example.json       config.json 예시 (gateway, apiKey. 다른 터널을 쓸 때만 tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
 install-opencode.ps1      설치 본체
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
 update-config.ps1         config\ 자동 업데이트
@@ -338,7 +338,7 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 
 테스트 유저 쪽: `connect.cmd` 더블클릭. 순서는 다음과 같습니다.
 
-1. `config.json` 의 `tunnel.hostname`, `tunnel.localport` 읽기 (없으면 예전 `site.txt`, `-Hostname`, `-LocalPort` 인자로 덮어쓰기 가능)
+1. 터널 주소: 기본 `llm-test.opsora.dev`·포트 4100. `config.json` 의 `tunnel.hostname`·`tunnel.localport`(없으면 예전 `site.txt`)나 `-Hostname`, `-LocalPort` 인자로 바꿀 수 있음
 2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
 3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
 4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MultiCode tunnel`)으로 실행
