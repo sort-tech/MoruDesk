@@ -1019,6 +1019,27 @@ function TabGroupHeaderLookup(props: { groupKey: string }) {
 export function TabGroupHeader(props: { group: ComputedTabGroup }) {
   const tabGroups = useTabGroups()
   const language = useLanguage()
+  const tabs = useTabs()
+  const global = useGlobal()
+
+  // MultiCode: + on a project's header starts a new session in that project. A new session already open there is
+  // shown instead, so pressing + again adds no second empty one.
+  const newSessionHere = () => {
+    const group = props.group
+    const draft = group.allTabs.find((tab) => tab.type === "draft")
+
+    if (draft) {
+      if (group.collapsed) tabGroups.toggleCollapsed(group.key)
+      tabs.select(draft)
+
+      return
+    }
+
+    if (!group.server || !group.directory) return
+    const project = global.serverCtx(group.server)?.projects.forDirectory(group.directory)
+
+    void tabs.newDraft({ server: group.server, directory: project?.worktree ?? group.directory, draftID: uuid() })
+  }
   const [menu, setMenu] = createStore({ open: false })
   const count = () => props.group.allTabs.length
   const shiftY = () => tabGroups.headerShiftY(props.group.key)
@@ -1081,6 +1102,19 @@ export function TabGroupHeader(props: { group: ComputedTabGroup }) {
           </Menu.Content>
         </Menu.Portal>
       </Menu>
+      {/* MultiCode: + sits at the far right, after the hover … menu. */}
+      <Show when={props.group.kind === "project" && props.group.server && props.group.directory}>
+        <IconButton
+          variant="ghost-muted"
+          size="small"
+          data-action="tab-group-new-session"
+          aria-label={language.t("command.session.new")}
+          title={language.t("command.session.new")}
+          icon={<Icon name="plus" />}
+          class="shrink-0"
+          onClick={newSessionHere}
+        />
+      </Show>
     </div>
   )
 }

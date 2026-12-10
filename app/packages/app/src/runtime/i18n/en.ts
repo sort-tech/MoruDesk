@@ -499,8 +499,6 @@ export const dict = {
   "multicode.effort.max": "Max",
   "multicode.card.voice.title": "Make speech",
   "multicode.card.voice.description": "Text → mp3",
-  "multicode.card.game.title": "Make a game",
-  "multicode.card.game.description": "Idea → HTML game",
   "multicode.card.chart.title": "Table → chart",
   "multicode.card.chart.description": "Math + chart",
   "multicode.card.image.title": "Make an image",
@@ -513,6 +511,8 @@ export const dict = {
   "multicode.card.word.description": "Report drafts",
   "multicode.card.excel.title": "Excel",
   "multicode.card.excel.description": "Tidy and calculate",
+  "multicode.sidebar.new": "New",
+  "multicode.sidebar.search": "Search",
   "multicode.card.docs.divider": "Documents too",
   "prompt.action.attachFile": "Add files",
 

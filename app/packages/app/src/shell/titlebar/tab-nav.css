@@ -474,12 +474,13 @@
 }
 
 /* Under a project header the avatar is left out, but shortcut numbers still show in its slot. */
+/* MultiCode: the empty slot takes no room either, so titles start at the row's edge; it returns while hints show. */
 [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
-  visibility: hidden;
+  display: none;
 }
 
 [data-shortcut-hints] [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
-  visibility: visible;
+  display: flex;
 }
 
 /* Holding the mod key slides each tab's initial out as its shortcut number rises in. */

@@ -347,7 +347,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
               }
             }
 
-            const openNewTab = () => openDraft(uuid())
+            // MultiCode: while a new session that hasn't started is open, New shows it instead of adding another.
+            const openNewTab = () => {
+              const draft = tabs.visible.findLast((tab) => tab.type === "draft")
+
+              if (!draft) return openDraft(uuid())
+              tabs.select(draft)
+
+              return true
+            }
 
             const toggleHome = () => tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
 
@@ -455,7 +463,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 <SidebarAction
                   action="vertical-tabs-search"
                   icon="magnifying-glass"
-                  label={language.t("command.session.search")}
+                  label={language.t("multicode.sidebar.search")}
                   keybind={command.keybindParts("sessions.search")}
                   onClick={() => command.trigger("sessions.search")}
                 />
@@ -1082,9 +1090,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                             <>
                                               {searchButton(true)}
                                               {automationsButton(true)}
-                                              <Show when={projectNavigation()} fallback={newSessionButton()}>
-                                                {settingsButton()}
-                                              </Show>
+                                              {/* MultiCode: no Settings button above Add project; Settings opens from the menu bar or its shortcut. */}
+                                              <Show when={!projectNavigation()}>{newSessionButton()}</Show>
                                               {addProjectButton()}
                                             </>
                                           }

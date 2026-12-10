@@ -16,13 +16,6 @@ type TaskCard = {
 const CARDS: TaskCard[] = [
   { id: "voice", icon: "🔊", group: "special", command: "voice" },
   {
-    id: "game",
-    icon: "🎮",
-    group: "special",
-    template:
-      "아래 게임을 HTML 파일 하나로 만들어 generated 폴더에 저장해 주세요. 외부 라이브러리 없이 HTML·CSS·JavaScript만 쓰고, 다 되면 파일을 열 수 있게 경로를 알려 주세요.\n게임 설명: [예: 위에서 떨어지는 블록을 피하는 게임]",
-  },
-  {
     id: "chart",
     icon: "📊",
     group: "special",
