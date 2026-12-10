@@ -208,9 +208,33 @@ if (-not $SkipPython -and (Test-Path $pyInstaller)) {
 
 # ---------------------------------------------------------------- 5-2. 이미지·영상·음성 도구(media) 등록
 # config\mcp\media-mcp.py 를 실제로 있는 파이썬으로 실행한다: 휴대용 → 앱에 들어 있는 것 → PC 의 python.
-# 앱이 관리하는 PC 는 앱이 켜질 때 앱의 파이썬으로 등록하므로 건너뛴다.
+# 앱이 관리하는 PC 는 앱이 켜질 때 앱의 파이썬으로 등록하므로 실행 명령은 두고, 게이트웨이 주소·키만 맞춘다.
+# 사용자가 직접 만든 media 항목(media-mcp.ps1/py 가 아닌 것)은 건드리지 않는다.
 $mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.py'
-if (-not $appManaged -and (Test-Path $mcpScript)) {
+$cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$old = if ($cfg.PSObject.Properties['mcp'] -and $cfg.mcp.PSObject.Properties['media']) { $cfg.mcp.media } else { $null }
+$ours = $old -and (@($old.command) -match 'media-mcp\.(ps1|py)$').Count -gt 0
+
+# 게이트웨이를 바꾸면(connect.cmd 의 터널 ↔ 사내망) media 도구도 같은 곳으로 보낸다.
+# 앱이 채운 다른 값(모델 이름 등)은 두고, 예전 게이트웨이의 키(LITELLM_MEDIA_KEY)는 지워서
+# 앱이 저장된 키로 다시 채우거나 도구가 LITELLM_API_KEY 환경변수를 쓰게 한다. 키는 설정 파일에 적지 않는다.
+function Set-MediaGateway($envObj) {
+  $envObj | Add-Member PYTHONUTF8 '1' -Force
+  $envObj | Add-Member LITELLM_BASE_URL $GatewayUrl -Force
+  if ($envObj.PSObject.Properties['LITELLM_MEDIA_KEY'] -and $envObj.LITELLM_MEDIA_KEY -ne $ApiKey) {
+    $envObj.PSObject.Properties.Remove('LITELLM_MEDIA_KEY')
+  }
+}
+
+if ($appManaged) {
+  if ($ours) {
+    Step '이미지·영상·음성 도구의 게이트웨이 맞추기'
+    if (-not $old.environment) { $old | Add-Member environment ([pscustomobject]@{}) -Force }
+    Set-MediaGateway $old.environment
+    [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
+    Ok "media 도구 게이트웨이: $GatewayUrl"
+  }
+} elseif (Test-Path $mcpScript) {
   Step '이미지·영상·음성 도구 등록'
   $mcpPython = @(
     (Join-Path $env:LOCALAPPDATA 'MultiCode\python\python.exe'),
@@ -219,27 +243,20 @@ if (-not $appManaged -and (Test-Path $mcpScript)) {
   if (-not $mcpPython) { $mcpPython = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
   if (-not $mcpPython) {
     Warn '파이썬이 없어 이미지·영상·음성 도구를 등록하지 못했습니다. 파이썬을 설치한 뒤 install.cmd 를 다시 실행하세요.'
+  } elseif ($old -and -not $ours) {
+    Ok '직접 설정한 media 도구가 있어 그대로 둡니다'
   } else {
-    $cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
-    $old = if ($cfg.mcp.PSObject.Properties['media']) { $cfg.mcp.media } else { $null }
-    # 사용자가 직접 만든 media 항목은 두고, MultiCode 가 만든 것(media-mcp.ps1/py)만 바꾼다
-    $ours = (-not $old) -or (@($old.command) -match 'media-mcp\.(ps1|py)$').Count -gt 0
-    if ($ours) {
-      # 앱이 채운 게이트웨이 주소·키·모델 이름(environment)은 그대로 둔다
-      $mcpEnv = if ($old -and $old.environment) { $old.environment } else { [pscustomobject]@{} }
-      $mcpEnv | Add-Member PYTHONUTF8 '1' -Force
-      $cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
-        type        = 'local'
-        command     = @($mcpPython, $mcpScript)
-        environment = $mcpEnv
-        enabled     = $true
-      }) -Force
-      [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
-      Ok "media 도구: $mcpPython"
-    } else {
-      Ok '직접 설정한 media 도구가 있어 그대로 둡니다'
-    }
+    $mcpEnv = if ($old -and $old.environment) { $old.environment } else { [pscustomobject]@{} }
+    Set-MediaGateway $mcpEnv
+    $cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
+      type        = 'local'
+      command     = @($mcpPython, $mcpScript)
+      environment = $mcpEnv
+      enabled     = $true
+    }) -Force
+    [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
+    Ok "media 도구: $mcpPython  (게이트웨이 $GatewayUrl)"
   }
 }
 

@@ -1,0 +1,201 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 13:51:51 +0900
+Subject: [PATCH] MultiCode: media previews find paths only where a path
+ starts, and show each file once per answer however its path is spelled
+
+---
+ .../session-ui/src/components/markdown.tsx    |  7 +++++-
+ packages/session-ui/src/tools/media-path.ts   | 16 ++++++++++++
+ .../src/tools/tool-media-preview.test.ts      | 25 ++++++++++++++++++-
+ .../src/tools/tool-media-preview.tsx          | 21 +++++++++++++---
+ 4 files changed, 63 insertions(+), 6 deletions(-)
+ create mode 100644 packages/session-ui/src/tools/media-path.ts
+
+diff --git a/packages/session-ui/src/components/markdown.tsx b/packages/session-ui/src/components/markdown.tsx
+index 78a38b5a..af756b21 100644
+--- a/packages/session-ui/src/components/markdown.tsx
++++ b/packages/session-ui/src/components/markdown.tsx
+@@ -41,6 +41,7 @@ import {
+   type MarkdownCacheEntry,
+ } from "./markdown-cache"
+ import { inlineCodeKind } from "./markdown-inline-code-kind"
++import { mediaPathKey, mediaTurn } from "../tools/media-path"
+ import {
+   INITIAL_CODE_DECORATION_STATE,
+   transitionCodeDecoration,
+@@ -649,7 +650,9 @@ function addMediaPlayers(root: HTMLElement) {
+ 
+     if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
+ 
+-    if (document.querySelector(`[data-component="tool-media-preview"] [data-local-image="${CSS.escape(text)}"]`))
++    // The tool row of this answer already shows the file, however the path is spelled (`\` or `/`, case on Windows).
++    const key = mediaPathKey(text)
++    if (mediaTurn(code).querySelector(`[data-component="tool-media-preview"] [data-media-key="${CSS.escape(key)}"]`))
+       continue
+     const extension = match[1] ?? ""
+ 
+@@ -659,6 +662,7 @@ function addMediaPlayers(root: HTMLElement) {
+       image.className = "markdown-media-image"
+       image.dataset.markdownMedia = text
+       image.dataset.localImage = text
++      image.dataset.mediaKey = key
+       code.after(image)
+       continue
+     }
+@@ -669,6 +673,7 @@ function addMediaPlayers(root: HTMLElement) {
+     player.className = "markdown-media-player"
+     player.dataset.markdownMedia = text
+     player.dataset.localImage = text
++    player.dataset.mediaKey = key
+     code.after(player)
+   }
+ }
+diff --git a/packages/session-ui/src/tools/media-path.ts b/packages/session-ui/src/tools/media-path.ts
+new file mode 100644
+index 00000000..de0e93a7
+--- /dev/null
++++ b/packages/session-ui/src/tools/media-path.ts
+@@ -0,0 +1,16 @@
++// MultiCode: one spelling for a media file's path, so the tool row's strip (tool-media-preview.tsx) and the answer's
++// player (markdown.tsx) know they show the same file.
++
++/**
++ * `C:\\a\\B.png`, `C:/a/b.png` and `c:\\\\a\\\\b.png` (a path in JSON) are one key. Windows paths ignore case; other
++ * paths keep it.
++ */
++export function mediaPathKey(path: string) {
++  const slashes = path.replace(/[\\/]+/g, "/")
++  return /^[A-Za-z]:\//.test(slashes) ? slashes.toLowerCase() : slashes
++}
++
++/** The answer a media element is in: the strip and the players of one turn are checked against each other. */
++export function mediaTurn(element: Element): ParentNode {
++  return element.closest('[data-component="session-turn"]') ?? element.ownerDocument
++}
+diff --git a/packages/session-ui/src/tools/tool-media-preview.test.ts b/packages/session-ui/src/tools/tool-media-preview.test.ts
+index 945a4f82..ed5961a0 100644
+--- a/packages/session-ui/src/tools/tool-media-preview.test.ts
++++ b/packages/session-ui/src/tools/tool-media-preview.test.ts
+@@ -1,5 +1,6 @@
+ import { describe, expect, test } from "bun:test"
+-import { mediaToolFiles } from "./tool-media-preview"
++import { mediaToolFiles, toolCallsMediaFiles } from "./tool-media-preview"
++import { mediaPathKey } from "./media-path"
+ 
+ describe("mediaToolFiles", () => {
+   test("finds the files the media tools saved", () => {
+@@ -48,4 +49,26 @@ describe("mediaToolFiles", () => {
+     expect(mediaToolFiles("media_generate_video", "작업 ID: video_abc 상태: queued")).toEqual([])
+     expect(mediaToolFiles("media_generate_image", undefined)).toEqual([])
+   })
++
++  test("a path starts at a drive or after a space, not at the / of other words or web addresses", () => {
++    const paths = (output: string) =>
++      mediaToolFiles("execute", output, "media_generate_image({})").map((file) => file.path)
++    expect(paths("1/2 완료: C:\\work\\generated\\a.png")).toEqual(["C:\\work\\generated\\a.png"])
++    expect(paths("이미지/영상 저장: C:\\work\\out\\b.mp4")).toEqual(["C:\\work\\out\\b.mp4"])
++    expect(paths("see https://host/img/c.png")).toEqual([])
++    expect(paths("C:\\a\\notes.txt 와 C:\\a\\d.png, /tmp/x.txt and /tmp/e.wav")).toEqual(["C:\\a\\d.png", "/tmp/e.wav"])
++    expect(paths("![x](/Users/y/z.jpg)")).toEqual(["/Users/y/z.jpg"])
++  })
++
++  test("one file, however its path is spelled", () => {
++    expect(mediaPathKey("C:\\Work\\A.png")).toBe(mediaPathKey("c:/work/a.png"))
++    expect(mediaPathKey("C:\\\\work\\\\a.png")).toBe("c:/work/a.png")
++    expect(mediaPathKey("/Users/Me/A.png")).toBe("/Users/Me/A.png")
++    expect(
++      toolCallsMediaFiles([
++        { tool: "generate_image", output: "C:\\work\\a.png" },
++        { tool: "generate_image", output: "c:/work/a.png" },
++      ]),
++    ).toHaveLength(1)
++  })
+ })
+diff --git a/packages/session-ui/src/tools/tool-media-preview.tsx b/packages/session-ui/src/tools/tool-media-preview.tsx
+index c4095b34..1a1f713b 100644
+--- a/packages/session-ui/src/tools/tool-media-preview.tsx
++++ b/packages/session-ui/src/tools/tool-media-preview.tsx
+@@ -6,6 +6,7 @@ import { createEffect, createMemo, For, Match, onCleanup, Show, Switch } from "s
+ import { createImagePreview } from "../components/image-preview"
+ import { createMarkdownImages } from "../components/markdown-image"
+ import { useMarkdown } from "../context/markdown"
++import { mediaPathKey, mediaTurn } from "./media-path"
+ 
+ const MEDIA_TOOL = /(?:^|_)(?:generate_(?:image|video|speech)|video_status)$/
+ // A Code Mode script (`execute`) that calls a media tool answers with what the media tool did.
+@@ -13,14 +14,18 @@ const MEDIA_CALL = /generate_(?:image|video|speech)|video_status/
+ 
+ export type MediaCall = { tool: string; output?: string; input?: unknown }
+ 
+-// An absolute path on one line, spaces allowed ("Default Project"), up to the first media extension.
++// An absolute path on one line, spaces allowed ("Default Project"), up to the first media extension. It starts at a
++// drive (`C:\`, not the `s:` of `https:`) or at a `/` after a space, quote or bracket (not the `/` of `1/2` or
++// `이미지/영상`, nor a web address), and does not run on into the next path.
+ const MEDIA_PATH =
+-  /(?:[A-Za-z]:[\\/]|\/)[^\n"'`<>|*?]*?\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|m4a|aac|ogg|oga|opus|flac)(?![\w.])/gi
++  /(?:(?<!\w)[A-Za-z]:[\\/]|(?<![^\s"'`(\[=])\/(?!\/))(?:(?![A-Za-z]:[\\/]|\s\/)[^\n"'`<>|*?])*?\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|m4a|aac|ogg|oga|opus|flac)(?![\w.])/gi
+ 
+ export type MediaKind = "image" | "video" | "audio"
+ 
+ export type MediaFile = { path: string; kind: MediaKind }
+ 
++export { mediaPathKey }
++
+ export function mediaKind(extension: string): MediaKind {
+   if (/^(png|jpe?g|webp|gif)$/i.test(extension)) return "image"
+   if (/^(mp4|webm|mov)$/i.test(extension)) return "video"
+@@ -41,7 +46,8 @@ export function mediaToolFiles(tool: string, output: string | undefined, input?:
+ 
+   for (const match of output.matchAll(MEDIA_PATH)) {
+     const path = match[0]
+-    if (!files.has(path)) files.set(path, { path, kind: mediaKind(match[1] ?? "") })
++    const key = mediaPathKey(path)
++    if (!files.has(key)) files.set(key, { path, kind: mediaKind(match[1] ?? "") })
+   }
+ 
+   return [...files.values()]
+@@ -52,7 +58,7 @@ export function toolCallsMediaFiles(calls: readonly MediaCall[]): MediaFile[] {
+   const files = new Map<string, MediaFile>()
+ 
+   for (const call of calls)
+-    for (const file of mediaToolFiles(call.tool, call.output, call.input)) files.set(file.path, file)
++    for (const file of mediaToolFiles(call.tool, call.output, call.input)) files.set(mediaPathKey(file.path), file)
+ 
+   return [...files.values()]
+ }
+@@ -81,6 +87,10 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
+     const media = createMarkdownImages(markdown.readImage)
+     media.update(root)
+     previewImages(root)
++    // The answer may have put a player for the same file under its path first (markdown.tsx): the strip shows it.
++    const keys = new Set(props.files.map((file) => mediaPathKey(file.path)))
++    for (const element of mediaTurn(root).querySelectorAll<HTMLElement>("[data-markdown-media]"))
++      if (keys.has(element.dataset.mediaKey ?? "")) element.remove()
+     onCleanup(() => media.dispose())
+   })
+ 
+@@ -95,6 +105,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
+               <img
+                 data-slot="tool-media-image"
+                 data-local-image={file.path}
++                data-media-key={mediaPathKey(file.path)}
+                 alt={getFilename(file.path)}
+                 title={file.path}
+                 onLoad={done}
+@@ -105,6 +116,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
+               <video
+                 data-slot="tool-media-video"
+                 data-local-image={file.path}
++                data-media-key={mediaPathKey(file.path)}
+                 title={file.path}
+                 controls
+                 preload="metadata"
+@@ -115,6 +127,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
+               <audio
+                 data-slot="tool-media-audio"
+                 data-local-image={file.path}
++                data-media-key={mediaPathKey(file.path)}
+                 title={file.path}
+                 controls
+                 preload="metadata"
