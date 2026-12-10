@@ -5,6 +5,11 @@
 전체 구축 과정(수동 적용 방법, 커스텀 앱 패치 포함)은 [GUIDE.md](GUIDE.md) 를 보세요.
 
 ## 설치
+**앱으로 쓰는 경우: `MultiCode-Setup.exe` 하나만 설치하면 됩니다.** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
+- 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
+- 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
+
+**앱 없이 CLI 로 쓰는 경우:**
 1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
 2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
    - MultiCode 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
@@ -33,7 +38,7 @@
 3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
 4. 키로 쓸 수 있는 채팅 모델을 읽어 `%USERPROFILE%\.config\opencode\opencode.json` 에 등록
    - OpenCode 기본 Free 모델은 숨기고 게이트웨이 모델만 표시
-   - 이미지/영상 생성 MCP 서버(`media`) 등록
+   - 이미지·영상·음성 생성 MCP 서버(`media`, `config\mcp\media-mcp.py` 를 휴대용 파이썬으로 실행) 등록
    - 기존 파일은 `opencode.json.bak-날짜` 로 백업
 5. `config\` 폴더 내용(지침, 명령, 스킬, MCP 스크립트)을 전역 설정 폴더로 복사
 6. 휴대용 파이썬 설치: `%LOCALAPPDATA%\MultiCode\python` 에 압축만 풀고 `mc-python` 명령을 PATH 에 추가 (PC 에 파이썬이 없어도 됨, 관리자 권한 불필요)
@@ -49,11 +54,11 @@
 | 명령 | `/email` | 업무 메일 초안 |
 | 명령 | `/minutes` | 회의 메모 → 회의록 워드 파일 |
 | 명령 | `/ppt` `/word` `/excel` | 발표자료·문서·엑셀 작업 |
-| 명령 | `/image` `/video` | 이미지·영상 생성 (sy-image, sy-video) |
+| 명령 | `/image` `/video` `/voice` | 이미지·영상·음성 생성 (게이트웨이의 이미지·영상·음성 모델) |
 | 명령 | `/review` | 코드 변경사항 리뷰 |
 | 스킬 | office-pptx, office-docx, office-xlsx, office-hwp, pdf | 문서 파일 만들기·읽기 방법 (한글 .hwp/.hwpx 포함) |
 | 스킬 | data-analysis | 큰 CSV·엑셀 집계·그래프 (pandas / duckdb) |
-| MCP | media | 게이트웨이 이미지/영상 생성 도구 |
+| MCP | media | 게이트웨이 이미지·영상·음성 생성 도구 (`generate_image`, `generate_video`, `video_status`, `generate_speech`) |
 | 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
 
 ## 옵션

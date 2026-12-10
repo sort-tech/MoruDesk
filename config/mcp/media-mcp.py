@@ -1,0 +1,235 @@
+# LiteLLM 게이트웨이 이미지·영상·음성 생성용 MCP 서버 (Python 3 표준 라이브러리만 사용, 맥·윈도우 공용)
+# OpenCode 가 stdio 로 실행합니다. 도구: generate_image, generate_video, video_status, generate_speech
+# 설정(환경변수). 앱의 설정 → 프로바이더 에서 게이트웨이를 저장하면 앱이 채웁니다. 특정 서버의 기본값은 두지 않습니다.
+#   LITELLM_BASE_URL     게이트웨이 주소 (없으면 LITELLM_API_BASE)
+#   LITELLM_MEDIA_KEY    게이트웨이 키 (없으면 LITELLM_API_KEY)
+#   LITELLM_IMAGE_MODEL  이미지 모델 이름 (게이트웨이에서 자동으로 채움)
+#   LITELLM_VIDEO_MODEL  영상 모델 이름 (같음)
+#   LITELLM_TTS_MODEL    음성 모델 이름 (같음)
+#   LITELLM_TTS_VOICE    기본 목소리 (없으면 서버 기본값)
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+
+def env(name, default=None):
+    value = os.environ.get(name, "").strip()
+    return value or default
+
+
+BASE = (env("LITELLM_BASE_URL") or env("LITELLM_API_BASE") or "").rstrip("/")
+if BASE and not BASE.endswith("/v1"):
+    BASE += "/v1"
+IMAGE_MODEL = env("LITELLM_IMAGE_MODEL")
+VIDEO_MODEL = env("LITELLM_VIDEO_MODEL")
+SPEECH_MODEL = env("LITELLM_TTS_MODEL")
+VOICE = env("LITELLM_TTS_VOICE")
+
+SETTINGS = "앱의 설정 → 프로바이더 → LiteLLM 게이트웨이 에서 주소와 API 키를 저장해 주세요"
+
+
+def base():
+    if not BASE:
+        raise RuntimeError(f"게이트웨이 주소가 없습니다. {SETTINGS}.")
+    return BASE
+
+
+def model(name, kind):
+    if not name:
+        raise RuntimeError(
+            f"{kind} 모델이 정해지지 않았습니다. 게이트웨이에 {kind} 모델이 있는지 확인하고, "
+            f"설정 → 프로바이더 의 이미지·영상·음성 항목에서 모델을 골라 주세요."
+        )
+    return name
+
+# 게이트웨이는 사내 주소라 회사 프록시를 거치지 않는다.
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def key():
+    k = env("LITELLM_MEDIA_KEY") or env("LITELLM_API_KEY")
+    if not k:
+        raise RuntimeError(f"키가 없습니다. {SETTINGS} (이미지·영상·음성도 같은 키를 씁니다).")
+    return k
+
+
+def out_dir(folder):
+    base = Path(folder) if folder else Path.home() / "Documents" / "MultiCode"
+    # 모델이 generated 폴더 자체를 넘겨도 generated/generated 가 되지 않게
+    d = base if base.name.lower() == "generated" else base / "generated"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def stamp():
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def gateway(method, path, body=None, timeout=120, save_to=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    for attempt in range(7):
+        req = urllib.request.Request(base() + path, data=data, method=method)
+        req.add_header("Authorization", f"Bearer {key()}")
+        if data is not None:
+            req.add_header("Content-Type", "application/json")
+        try:
+            with DIRECT.open(req, timeout=timeout) as res:
+                raw = res.read()
+            if save_to:
+                Path(save_to).write_bytes(raw)
+                return None
+            return json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 6:  # 게이트웨이 동시 처리 한도
+                time.sleep(20)
+                continue
+            detail = e.read().decode("utf-8", "replace")[:300]
+            raise RuntimeError(f"게이트웨이 오류 {e.code}: {detail}")
+        except (TimeoutError, urllib.error.URLError) as e:
+            if isinstance(e, TimeoutError) or "timed out" in str(e):
+                raise RuntimeError(
+                    f"게이트웨이가 {timeout // 60}분 안에 끝내지 못했습니다. 서버가 다른 작업으로 바쁘거나 이미지가 큽니다. "
+                    "잠시 뒤 다시 하거나 size 를 512x512 처럼 작게 해 보세요."
+                )
+            raise RuntimeError(f"게이트웨이에 연결하지 못했습니다: {e}")
+
+
+def save_video(job_id, folder):
+    f = out_dir(folder) / f"video-{stamp()}.mp4"
+    gateway("GET", f"/videos/{job_id}/content", timeout=600, save_to=f)
+    return f
+
+
+TOOLS = [
+    {
+        "name": "generate_image",
+        "description": "사용자가 이미지(그림, 사진, 일러스트, 로고 등)를 만들어 달라고 할 때 사용. 사내 게이트웨이 이미지 모델로 생성해 output_dir/generated 에 PNG 로 저장하고 경로를 돌려준다. 서버에 따라 수십 분 걸릴 수 있으니 기다린다. 한 번에 한 장만 요청한다.",
+        "inputSchema": {"type": "object", "required": ["prompt"], "properties": {
+            "prompt": {"type": "string", "description": "만들 이미지 설명 (영어로 자세히 쓰면 품질이 좋아짐)"},
+            "size": {"type": "string", "description": "예: 1024x1024. 생략 가능"},
+            "output_dir": {"type": "string", "description": "저장할 폴더. 현재 작업 폴더(절대 경로)를 넣는다"}}},
+    },
+    {
+        "name": "generate_video",
+        "description": "사용자가 영상(동영상, 짧은 클립)을 만들어 달라고 할 때 사용. 사내 게이트웨이 영상 모델로 생성해 output_dir/generated 에 MP4 로 저장한다. 오래 걸리면 작업 ID 를 돌려주며, 나중에 video_status 로 받는다.",
+        "inputSchema": {"type": "object", "required": ["prompt"], "properties": {
+            "prompt": {"type": "string", "description": "만들 영상 설명 (영어 권장)"},
+            "seconds": {"type": "string", "description": "길이(초). 예: 4"},
+            "size": {"type": "string", "description": "예: 832x480"},
+            "wait_minutes": {"type": "number", "description": "완료를 기다릴 최대 시간(분). 기본 10"},
+            "output_dir": {"type": "string", "description": "저장할 폴더. 현재 작업 폴더(절대 경로)를 넣는다"}}},
+    },
+    {
+        "name": "video_status",
+        "description": "generate_video 가 돌려준 작업 ID 의 상태를 확인하고, 완료되었으면 MP4 로 저장한다.",
+        "inputSchema": {"type": "object", "required": ["id"], "properties": {
+            "id": {"type": "string"},
+            "output_dir": {"type": "string", "description": "저장할 폴더(절대 경로)"}}},
+    },
+    {
+        "name": "generate_speech",
+        "description": "사용자가 글을 음성(mp3, 안내 방송, 내레이션 등)으로 만들어 달라고 할 때 사용. 사내 게이트웨이 음성 모델로 읽어 output_dir/generated 에 MP3 로 저장한다.",
+        "inputSchema": {"type": "object", "required": ["text"], "properties": {
+            "text": {"type": "string", "description": "읽을 글 (한국어 그대로)"},
+            "voice": {"type": "string", "description": "목소리. 여성 F1~F5, 남성 M1~M5. 생략하면 설정의 기본 목소리"},
+            "output_dir": {"type": "string", "description": "저장할 폴더. 현재 작업 폴더(절대 경로)를 넣는다"}}},
+    },
+]
+
+
+def call(name, a):
+    if name == "generate_image":
+        body = {"model": model(IMAGE_MODEL, "이미지"), "prompt": a["prompt"], "n": 1}
+        if a.get("size"):
+            body["size"] = a["size"]
+        item = gateway("POST", "/images/generations", body, timeout=3600)["data"][0]
+        f = out_dir(a.get("output_dir")) / f"image-{stamp()}.png"
+        if item.get("b64_json"):
+            f.write_bytes(base64.b64decode(item["b64_json"]))
+        elif item.get("url"):
+            with urllib.request.urlopen(item["url"], timeout=300) as res:
+                f.write_bytes(res.read())
+        else:
+            raise RuntimeError("이미지 응답에 데이터가 없습니다.")
+        return f"이미지를 저장했습니다: {f}"
+    if name == "generate_video":
+        body = {"model": model(VIDEO_MODEL, "영상"), "prompt": a["prompt"]}
+        if a.get("seconds"):
+            body["seconds"] = str(a["seconds"])
+        if a.get("size"):
+            body["size"] = a["size"]
+        job = gateway("POST", "/videos", body)
+        until = time.time() + float(a.get("wait_minutes") or 10) * 60
+        st = job
+        while time.time() < until:
+            if st.get("status") == "completed":
+                return f"영상을 저장했습니다: {save_video(job['id'], a.get('output_dir'))}"
+            if st.get("status") == "failed":
+                raise RuntimeError(f"영상 생성 실패: {json.dumps(st.get('error'), ensure_ascii=False)}")
+            time.sleep(10)
+            st = gateway("GET", f"/videos/{job['id']}", timeout=30)
+        return f"아직 생성 중입니다 (상태: {st.get('status')}, 진행률: {st.get('progress')}%). 작업 ID: {job['id']}\n나중에 video_status 에 이 ID 를 넣어 받으세요."
+    if name == "video_status":
+        st = gateway("GET", f"/videos/{a['id']}", timeout=30)
+        if st.get("status") == "completed":
+            return f"영상을 저장했습니다: {save_video(a['id'], a.get('output_dir'))}"
+        if st.get("status") == "failed":
+            return f"영상 생성 실패: {json.dumps(st.get('error'), ensure_ascii=False)}"
+        return f"아직 생성 중입니다 (상태: {st.get('status')}, 진행률: {st.get('progress')}%)."
+    if name == "generate_speech":
+        f = out_dir(a.get("output_dir")) / f"speech-{stamp()}.mp3"
+        body = {"model": model(SPEECH_MODEL, "음성"), "input": a["text"], "response_format": "mp3"}
+        voice = a.get("voice") or VOICE
+        if voice:
+            body["voice"] = voice
+        gateway("POST", "/audio/speech", body, timeout=300, save_to=f)
+        return f"음성을 저장했습니다: {f}"
+    raise RuntimeError(f"알 수 없는 도구: {name}")
+
+
+def send(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def main():
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        if msg.get("id") is None:  # 알림(notification)은 응답 없음
+            continue
+        method = msg.get("method")
+        if method == "initialize":
+            pv = (msg.get("params") or {}).get("protocolVersion") or "2024-11-05"
+            result = {"protocolVersion": pv, "capabilities": {"tools": {}}, "serverInfo": {"name": "litellm-media", "version": "1.1.0"}}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": TOOLS}
+        elif method == "tools/call":
+            p = msg.get("params") or {}
+            try:
+                text = call(p.get("name"), p.get("arguments") or {})
+                result = {"content": [{"type": "text", "text": str(text)}]}
+            except Exception as e:  # 도구 오류는 대화에 그대로 보여 준다
+                result = {"isError": True, "content": [{"type": "text", "text": f"오류: {e}"}]}
+        else:
+            send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32601, "message": f"Method not found: {method}"}})
+            continue
+        send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+
+
+if __name__ == "__main__":
+    main()

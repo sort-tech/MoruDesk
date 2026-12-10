@@ -39,6 +39,14 @@ function Update-Python {
   }
 }
 
+# MultiCode 앱이 설정을 관리하는 PC(앱이 켜질 때 config 를 넣고 .multicode-config.json 을 남김)는 앱 업데이트로 갱신된다.
+# 두 곳에서 같은 파일을 고치지 않도록 여기서는 config 를 건너뛰고 파이썬만 확인한다.
+if ((Test-Path (Join-Path $ConfigDir '.multicode-config.json')) -and -not $Force) {
+  Write-Host 'MultiCode 앱이 설정을 관리합니다. config 는 앱 업데이트로 갱신됩니다.'
+  Update-Python
+  return
+}
+
 if ($current -eq $version -and -not $Force) { Write-Host "이미 최신입니다 ($version)"; Update-Python; return }
 
 $tmp = Join-Path $env:TEMP ("multicode-" + [guid]::NewGuid().ToString('N'))
