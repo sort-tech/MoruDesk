@@ -6,6 +6,7 @@ import { createEffect, createMemo, For, Match, onCleanup, Show, Switch } from "s
 import { createImagePreview } from "../components/image-preview"
 import { createMarkdownImages } from "../components/markdown-image"
 import { useMarkdown } from "../context/markdown"
+import { mediaPathKey, mediaTurn } from "./media-path"
 
 const MEDIA_TOOL = /(?:^|_)(?:generate_(?:image|video|speech)|video_status)$/
 // A Code Mode script (`execute`) that calls a media tool answers with what the media tool did.
@@ -13,13 +14,17 @@ const MEDIA_CALL = /generate_(?:image|video|speech)|video_status/
 
 export type MediaCall = { tool: string; output?: string; input?: unknown }
 
-// An absolute path on one line, spaces allowed ("Default Project"), up to the first media extension.
+// An absolute path on one line, spaces allowed ("Default Project"), up to the first media extension. It starts at a
+// drive (`C:\`, not the `s:` of `https:`) or at a `/` after a space, quote or bracket (not the `/` of `1/2` or
+// `이미지/영상`, nor a web address), and does not run on into the next path.
 const MEDIA_PATH =
-  /(?:[A-Za-z]:[\\/]|\/)[^\n"'`<>|*?]*?\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|m4a|aac|ogg|oga|opus|flac)(?![\w.])/gi
+  /(?:(?<!\w)[A-Za-z]:[\\/]|(?<![^\s"'`(\[=])\/(?!\/))(?:(?![A-Za-z]:[\\/]|\s\/)[^\n"'`<>|*?])*?\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|m4a|aac|ogg|oga|opus|flac)(?![\w.])/gi
 
 export type MediaKind = "image" | "video" | "audio"
 
 export type MediaFile = { path: string; kind: MediaKind }
+
+export { mediaPathKey }
 
 export function mediaKind(extension: string): MediaKind {
   if (/^(png|jpe?g|webp|gif)$/i.test(extension)) return "image"
@@ -41,7 +46,8 @@ export function mediaToolFiles(tool: string, output: string | undefined, input?:
 
   for (const match of output.matchAll(MEDIA_PATH)) {
     const path = match[0]
-    if (!files.has(path)) files.set(path, { path, kind: mediaKind(match[1] ?? "") })
+    const key = mediaPathKey(path)
+    if (!files.has(key)) files.set(key, { path, kind: mediaKind(match[1] ?? "") })
   }
 
   return [...files.values()]
@@ -52,7 +58,7 @@ export function toolCallsMediaFiles(calls: readonly MediaCall[]): MediaFile[] {
   const files = new Map<string, MediaFile>()
 
   for (const call of calls)
-    for (const file of mediaToolFiles(call.tool, call.output, call.input)) files.set(file.path, file)
+    for (const file of mediaToolFiles(call.tool, call.output, call.input)) files.set(mediaPathKey(file.path), file)
 
   return [...files.values()]
 }
@@ -81,6 +87,10 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
     const media = createMarkdownImages(markdown.readImage)
     media.update(root)
     previewImages(root)
+    // The answer may have put a player for the same file under its path first (markdown.tsx): the strip shows it.
+    const keys = new Set(props.files.map((file) => mediaPathKey(file.path)))
+    for (const element of mediaTurn(root).querySelectorAll<HTMLElement>("[data-markdown-media]"))
+      if (keys.has(element.dataset.mediaKey ?? "")) element.remove()
     onCleanup(() => media.dispose())
   })
 
@@ -95,6 +105,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
               <img
                 data-slot="tool-media-image"
                 data-local-image={file.path}
+                data-media-key={mediaPathKey(file.path)}
                 alt={getFilename(file.path)}
                 title={file.path}
                 onLoad={done}
@@ -105,6 +116,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
               <video
                 data-slot="tool-media-video"
                 data-local-image={file.path}
+                data-media-key={mediaPathKey(file.path)}
                 title={file.path}
                 controls
                 preload="metadata"
@@ -115,6 +127,7 @@ function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
               <audio
                 data-slot="tool-media-audio"
                 data-local-image={file.path}
+                data-media-key={mediaPathKey(file.path)}
                 title={file.path}
                 controls
                 preload="metadata"

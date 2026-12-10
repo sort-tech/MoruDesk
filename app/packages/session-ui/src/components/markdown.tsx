@@ -41,6 +41,7 @@ import {
   type MarkdownCacheEntry,
 } from "./markdown-cache"
 import { inlineCodeKind } from "./markdown-inline-code-kind"
+import { mediaPathKey, mediaTurn } from "../tools/media-path"
 import {
   INITIAL_CODE_DECORATION_STATE,
   transitionCodeDecoration,
@@ -649,7 +650,9 @@ function addMediaPlayers(root: HTMLElement) {
 
     if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
 
-    if (document.querySelector(`[data-component="tool-media-preview"] [data-local-image="${CSS.escape(text)}"]`))
+    // The tool row of this answer already shows the file, however the path is spelled (`\` or `/`, case on Windows).
+    const key = mediaPathKey(text)
+    if (mediaTurn(code).querySelector(`[data-component="tool-media-preview"] [data-media-key="${CSS.escape(key)}"]`))
       continue
     const extension = match[1] ?? ""
 
@@ -659,6 +662,7 @@ function addMediaPlayers(root: HTMLElement) {
       image.className = "markdown-media-image"
       image.dataset.markdownMedia = text
       image.dataset.localImage = text
+      image.dataset.mediaKey = key
       code.after(image)
       continue
     }
@@ -669,6 +673,7 @@ function addMediaPlayers(root: HTMLElement) {
     player.className = "markdown-media-player"
     player.dataset.markdownMedia = text
     player.dataset.localImage = text
+    player.dataset.mediaKey = key
     code.after(player)
   }
 }
