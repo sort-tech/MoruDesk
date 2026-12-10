@@ -66,7 +66,7 @@ jobs:
           assert mc.read(d + r'\a.csv')[sales].sum() == 180
           assert mc.read(d + r'\a.xlsx')[sales].sum() == 180
           con = mc.duckdb_connect()
-          assert con.sql(f"SELECT SUM(\"{sales}\") FROM {mc.csv_sql(d + r'\a.csv')}").fetchone()[0] == 180
+          assert con.sql(f"SELECT SUM(\"{sales}\") FROM {mc.csv_sql(d + r'\a.csv')}").fetchall()[0][0] == 180
           assert mc.chart_style() == 'Pretendard', 'bundled font'
           print('ok', sys.version)
           "@, (New-Object Text.UTF8Encoding $false))
