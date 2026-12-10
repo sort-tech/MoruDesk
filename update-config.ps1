@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  MultiCode 설정 묶음(지침/명령/스킬/MCP)을 GitHub 최신 릴리즈로 업데이트합니다.
+  MoruDesk 설정 묶음(지침/명령/스킬/MCP)을 GitHub 최신 릴리즈로 업데이트합니다.
   opencode.json 과 API 키는 건드리지 않습니다.
 
   설치 스크립트가 하루 한 번 실행되도록 작업 스케줄러(MultiCode-ConfigUpdate)에 등록합니다.
@@ -8,7 +8,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Repo = 'sort-tech/MultiCode',
+  [string]$Repo = 'sort-tech/MoruDesk',
   [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
@@ -39,11 +39,11 @@ function Update-Python {
   }
 }
 
-# MultiCode 앱이 설정을 관리하는 PC(앱이 켜질 때 config 를 넣고 .multicode-config.json 을 남김)는 앱 업데이트로 갱신된다.
+# MoruDesk 앱이 설정을 관리하는 PC(앱이 켜질 때 config 를 넣고 .multicode-config.json 을 남김)는 앱 업데이트로 갱신된다.
 # 두 곳에서 같은 파일을 고치지 않도록 여기서는 config 를 건너뛰고 파이썬만 확인한다. -Force 여도 마찬가지:
 # 여기서 덮어쓰면 앱은 그 파일을 사용자가 고친 것으로 보고 이후 앱 업데이트로 다시는 갱신하지 않는다.
 if (Test-Path (Join-Path $ConfigDir '.multicode-config.json')) {
-  Write-Host 'MultiCode 앱이 설정을 관리합니다. config 는 앱 업데이트로 갱신됩니다.'
+  Write-Host 'MoruDesk 앱이 설정을 관리합니다. config 는 앱 업데이트로 갱신됩니다.'
   if ($Force) {
     Write-Host '(-Force 여도 config 는 덮어쓰지 않습니다. 파이썬만 확인합니다.)'
   }

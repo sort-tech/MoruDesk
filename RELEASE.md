@@ -1,12 +1,12 @@
 # GitHub 배포 가이드
 
-MultiCode 를 GitHub 릴리스로 배포하는 방법입니다. 빌드와 업로드는 GitHub Actions 가 하고, 배포하는 사람은 **버전을 올리고 태그를 푸시**하면 됩니다.
+MoruDesk 를 GitHub 릴리스로 배포하는 방법입니다. 빌드와 업로드는 GitHub Actions 가 하고, 배포하는 사람은 **버전을 올리고 태그를 푸시**하면 됩니다.
 
 ## 1. 릴리스 종류
 
 | 릴리스 | 만드는 방법 | 들어 있는 것 | 누가 받나 |
 |---|---|---|---|
-| **`app-vX.Y.Z`** (일반 배포) | `app-v` 태그 푸시 → `build-app` | Windows 설치 파일(`MultiCode Setup *.exe`), 자동 업데이트 정보(`latest.yml`, `.blockmap`), 휴대용 파이썬 zip | 설치된 앱(자동 업데이트), 앱 없이 CLI 만 쓰는 PC(설정만, 매일 09:00) |
+| **`app-vX.Y.Z`** (일반 배포) | `app-v` 태그 푸시 → `build-app` | Windows 설치 파일(`MoruDesk-Setup-X.Y.Z.exe`), 자동 업데이트 정보(`latest.yml`, `.blockmap`), 휴대용 파이썬 zip | 설치된 앱(자동 업데이트), 앱 없이 CLI 만 쓰는 PC(설정만, 매일 09:00) |
 | `python-runtime` (사전 릴리스) | `runtime/` 이 main 에 반영되면 `build-python` 이 자동으로 덮어씀 | `multicode-python-win64.zip`, `.version` | 앱 없이 CLI 만 쓰는 PC 의 휴대용 파이썬 |
 
 - 설치된 앱은 이 저장소의 **최신(Latest) 릴리스**의 `latest.yml` 을 보고 업데이트합니다.
@@ -20,7 +20,7 @@ MultiCode 를 GitHub 릴리스로 배포하는 방법입니다. 빌드와 업로
 
 ### 2-2. 버전 올리기
 - `app/VERSION` 을 올려 main 에 반영합니다 (예: `1.0.2` → `1.0.3`). PR 로 해도 되고, 다른 변경과 같은 PR 에 넣어도 됩니다.
-- **배포할 때마다 반드시 올립니다.** 같은 버전으로 다시 설치하면 앱이 예전 CLI(`%APPDATA%\ai.opencode.desktop\cli\<버전>-x64`)를 계속 씁니다. 자동 업데이트도 버전이 올라가야 동작합니다.
+- **배포할 때마다 반드시 올립니다.** 같은 버전으로 다시 설치하면 앱이 예전 CLI(`%APPDATA%\ai.morudesk.desktop\cli\<버전>-x64`)를 계속 씁니다. 자동 업데이트도 버전이 올라가야 동작합니다.
 - 번호 규칙: 고친 것만 있으면 끝자리(`1.0.3`), 기능이 늘면 가운데(`1.1.0`).
 
 ### 2-3. 태그 푸시
@@ -33,7 +33,7 @@ cat app/VERSION
 ```
 
 ```bash
-git tag -a app-v1.0.3 -m "MultiCode 1.0.3"
+git tag -a app-v1.0.3 -m "MoruDesk 1.0.3"
 ```
 
 ```bash
@@ -48,7 +48,7 @@ git push origin refs/tags/app-v1.0.3
 - 빌드가 **성공해야만** 마지막 단계에서 릴리스가 만들어집니다. 실패하면 아무것도 공개되지 않습니다.
 
 ```bash
-gh run list -R sort-tech/MultiCode -w build-app -L 3
+gh run list -R sort-tech/MoruDesk -w build-app -L 3
 ```
 
 ### 2-5. 릴리스 확인
@@ -56,7 +56,7 @@ gh run list -R sort-tech/MultiCode -w build-app -L 3
 
 | 파일 | 용도 |
 |---|---|
-| `MultiCode Setup 1.0.3.exe` (이름은 빌드 설정을 따름) | 새로 설치하는 PC 에 전달 |
+| `MoruDesk-Setup-1.0.3.exe` | 새로 설치하는 PC 에 전달. 배포 폴더(`install.cmd`·`connect.cmd` 옆)에 이 이름 그대로 둡니다 |
 | `latest.yml` | 설치된 앱의 자동 업데이트가 읽음 — **없으면 자동 업데이트가 안 됨** |
 | `*.blockmap` | 자동 업데이트 때 바뀐 부분만 받기 |
 | `multicode-python-win64.zip`, `.version` | 휴대용 파이썬 (앱 안에도 들어 있음) |
@@ -65,13 +65,20 @@ gh run list -R sort-tech/MultiCode -w build-app -L 3
 - 릴리스 설명(Release notes)은 자동으로 비어 있으니, 바뀐 점을 짧게 적어 두면 좋습니다.
 
 ```bash
-gh release view app-v1.0.3 -R sort-tech/MultiCode
+gh release view app-v1.0.3 -R sort-tech/MoruDesk
 ```
 
 ### 2-6. 사용자 PC 반영
 - **설치된 앱:** 앱이 업데이트를 확인할 때(시작 시 또는 앱 메뉴 → `업데이트 확인…`) 새 버전을 받아, 다시 시작하면 적용됩니다.
-- **새 PC:** 릴리스의 `Setup.exe` 를 전달합니다. 게이트웨이 주소·키는 설치 후 **설정 → 프로바이더** 에서 넣습니다.
+- **새 PC:** 릴리스의 `MoruDesk-Setup-X.Y.Z.exe` 를 전달합니다. 게이트웨이 주소·키는 설치 후 **설정 → 프로바이더** 에서 넣습니다.
 - **앱 없이 CLI 만 쓰는 PC:** 다음 날 09:00 작업 스케줄러(`MultiCode-ConfigUpdate`)가 `config\` 와 휴대용 파이썬을 갱신합니다.
+
+### 2-7. MultiCode → MoruDesk (1.0.5 부터)
+- 저장소 이름이 `sort-tech/MultiCode` 에서 `sort-tech/MoruDesk` 로 바뀌었습니다. GitHub 가 예전 주소를 새 주소로 넘겨 주므로, 1.0.4 이하 앱도 자동 업데이트로 1.0.5 를 받습니다.
+- 1.0.5 부터 앱 ID 가 `ai.morudesk.desktop`, 설치 폴더가 `%LOCALAPPDATA%\Programs\MoruDesk`, 앱 데이터가 `%APPDATA%\ai.morudesk.desktop` 입니다. 예전에는 공식 OpenCode 앱과 같은 `ai.opencode.desktop` 이라 한 PC 에 둘이 있으면 서로 덮어썼습니다.
+- 1.0.5 설치 파일은 `Programs\ai.opencode.desktop` 에 `MultiCode.exe` 가 있으면 그 앱을 끄고, 앱 데이터(설정·초안·창 위치. 캐시·로그·CLI 복사본은 빼고)를 새 폴더로 옮긴 뒤 예전 앱을 지웁니다. 작업 표시줄 고정도 옮깁니다. 세션 기록과 게이트웨이 키는 OpenCode 폴더(`.local\share\opencode`)에 있어 그대로입니다. 공식 OpenCode(`OpenCode.exe`)는 건드리지 않습니다.
+- 예전 앱 데이터 폴더(`%APPDATA%\ai.opencode.desktop`, CLI 복사본 포함 수백 MB)는 남겨 둡니다. 필요 없으면 지워도 됩니다.
+- 이름만 바꾸고 그대로 둔 것: 휴대용 파이썬·`mc-python`·cloudflared 폴더 `%LOCALAPPDATA%\MultiCode`, 작업 스케줄러 `MultiCode-ConfigUpdate`, 환경변수 `MULTICODE_*`, `multicode-python-win64.zip`, 설정 폴더의 `.multicode-config.json`. 바꾸면 이미 설치된 PC 에 두 벌이 생깁니다.
 
 ## 3. 설정(config)만 바꿨을 때
 
@@ -99,7 +106,7 @@ git tag -d app-v1.0.3
 ```
 
 ```bash
-git pull --ff-only && git tag -a app-v1.0.3 -m "MultiCode 1.0.3" && git push origin refs/tags/app-v1.0.3
+git pull --ff-only && git tag -a app-v1.0.3 -m "MoruDesk 1.0.3" && git push origin refs/tags/app-v1.0.3
 ```
 
 ### 릴리스는 나갔는데 문제가 있다
@@ -108,7 +115,7 @@ git pull --ff-only && git tag -a app-v1.0.3 -m "MultiCode 1.0.3" && git push ori
 - 급하면 문제 있는 릴리스를 GitHub 에서 **Pre-release 로 바꾸거나 삭제**해, 바로 앞 릴리스가 Latest 가 되게 합니다. (태그 `app-v*` 를 지워도 소스에는 영향이 없습니다.)
 
 ### 앱에 보이는 버전이 다르다
-- 설치한 앱의 사이드바·오류 화면에는 `app/VERSION` 이 보입니다 (`MultiCode v1.0.3`).
+- 설치한 앱의 사이드바·오류 화면에는 `app/VERSION` 이 보입니다 (`MoruDesk v1.0.3`).
 - 개발 실행(`bun run dev`)한 앱은 `2.0.0-local-<숫자>` 로 보이는 것이 정상입니다.
 - 설치했는데 예전 버전이 보이면, 같은 번호로 덮어 설치했는지 확인합니다 (2-2).
 

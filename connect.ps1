@@ -5,7 +5,7 @@
 .DESCRIPTION
   1) 터널 주소는 기본값 llm-test.opsora.dev, 포트 4100. 바꿀 때만 config.json 의 tunnel.hostname/localport
      (예전 패키지는 site.txt) 또는 인자로 덮어씀
-  2) 앱이 없을 때만 같은 폴더의 MultiCode-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감)
+  2) 앱이 없을 때만 같은 폴더의 MoruDesk-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감)
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
@@ -57,26 +57,27 @@ $Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
 $GatewayUrl = "http://127.0.0.1:$LocalPort"
 Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
 
-# ---------------------------------------------------------------- 2. 앱 확인 (없으면 옆의 MultiCode-Setup*.exe 로 설치)
+# ---------------------------------------------------------------- 2. 앱 확인 (없으면 옆의 MoruDesk-Setup*.exe 로 설치)
 function Find-App {
-  foreach ($d in @("$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
+  # MoruDesk 는 Programs\MoruDesk, 예전 MultiCode 1.0.x 는 Programs\ai.opencode.desktop (공식 OpenCode 와 같은 폴더라 exe 이름으로 구분)
+  foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
     if (-not (Test-Path $d)) { continue }
     $exe = Get-ChildItem $d -Filter *.exe -File |
-           Where-Object { $_.Name -notmatch '^(unins|uninstall)' } |
+           Where-Object { $_.Name -in 'MoruDesk.exe', 'MoruDesk.exe' } |
            Select-Object -First 1
     if ($exe) { return $exe }
   }
   return $null
 }
 if (-not (Find-App)) {
-  $setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
+  $setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
   if ($setup) {
     Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
     Start-Process $setup.FullName -ArgumentList '/S' -Wait
     if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
     Ok '앱 설치 완료'
   } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
-    throw '앱이 없습니다. 이 폴더의 MultiCode-Setup 파일로 먼저 설치하세요.'
+    throw '앱이 없습니다. 이 폴더의 MoruDesk-Setup 파일로 먼저 설치하세요.'
   }
 }
 
@@ -96,7 +97,7 @@ if (Test-Gateway) {
   Ok '이미 연결되어 있습니다.'
 } else {
   if (Test-PortInUse) {
-    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, config.json 의 tunnel 항목에 다른 localport 를 적으세요 (예: 4200)."
+    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MoruDesk tunnel' 창을 닫거나, config.json 의 tunnel 항목에 다른 localport 를 적으세요 (예: 4200)."
   }
 
   Step 'cloudflared 확인'
@@ -127,7 +128,7 @@ if (Test-Gateway) {
   Ok '로그인 완료'
 
   Step '터널 열기'
-  $title = "MultiCode tunnel $Hostname - close this window to disconnect"
+  $title = "MoruDesk tunnel $Hostname - close this window to disconnect"
   $inner = "title $title & `"$cf`" access tcp --hostname $Hostname --url 127.0.0.1:$LocalPort"
   Start-Process -FilePath $env:ComSpec -ArgumentList '/c', $inner -WindowStyle Minimized | Out-Null
 
@@ -139,7 +140,7 @@ if (Test-Gateway) {
   if (-not $ok) {
     throw '터널은 열렸지만 게이트웨이가 응답하지 않습니다. 관리자에게 서버(4100) 상태 확인을 요청하세요.'
   }
-  Ok "연결됨 (작업 표시줄에 최소화된 'MultiCode tunnel' 창이 있습니다)"
+  Ok "연결됨 (작업 표시줄에 최소화된 'MoruDesk tunnel' 창이 있습니다)"
 }
 
 # ---------------------------------------------------------------- 7. 처음이면 설치
@@ -164,5 +165,5 @@ if (-not $NoLaunch) {
   }
 }
 
-Write-Host "`n준비 완료. 사용하는 동안 작업 표시줄의 'MultiCode tunnel' 창은 닫지 마세요." -ForegroundColor Green
+Write-Host "`n준비 완료. 사용하는 동안 작업 표시줄의 'MoruDesk tunnel' 창은 닫지 마세요." -ForegroundColor Green
 Start-Sleep -Seconds 3

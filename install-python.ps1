@@ -9,7 +9,7 @@
   설치된 버전(multicode-runtime.txt)과 같으면 아무것도 하지 않습니다.
   묶음을 구할 수 없고 PC 에 Python 이 있으면 그 Python 에 라이브러리를 pip 로 설치합니다.
   끝으로 어디서나 부를 수 있는 mc-python 명령(%LOCALAPPDATA%\MultiCode\bin)을 만들고 사용자 PATH 에 넣습니다.
-  MultiCode 데스크톱 앱(파이썬 포함 setup)이 설치돼 있으면 앱이 같은 일을 하므로 아무것도 하지 않습니다.
+  MoruDesk 데스크톱 앱(파이썬 포함 setup)이 설치돼 있으면 앱이 같은 일을 하므로 아무것도 하지 않습니다.
   관리자 권한은 필요 없습니다.
 
 .EXAMPLE
@@ -19,7 +19,7 @@
 [CmdletBinding()]
 param(
   [string]$Zip  = '',
-  [string]$Repo = 'sort-tech/MultiCode',
+  [string]$Repo = 'sort-tech/MoruDesk',
   [switch]$UpdateOnly   # 이미 설치된 경우에만 새 버전 확인 (자동 업데이트용)
 )
 $ErrorActionPreference = 'Stop'
@@ -50,10 +50,10 @@ function Zip-Version($path) {
 }
 function Bytes-Text($c) { if ($c -is [byte[]]) { [Text.Encoding]::UTF8.GetString($c) } else { "$c" } }
 
-# MultiCode 데스크톱 앱 setup 에는 파이썬이 들어 있고, 앱이 켜질 때 mc-python 을 등록한다. 그 경우 따로 설치하지 않는다.
+# MoruDesk 데스크톱 앱 setup 에는 파이썬이 들어 있고, 앱이 켜질 때 mc-python 을 등록한다. 그 경우 따로 설치하지 않는다.
 $appPython = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\python\python.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($appPython) {
-  Ok "MultiCode 앱에 들어 있는 파이썬을 사용합니다: $($appPython.DirectoryName)"
+  Ok "MoruDesk 앱에 들어 있는 파이썬을 사용합니다: $($appPython.DirectoryName)"
   return
 }
 
@@ -68,7 +68,7 @@ if (-not $Zip) {
 }
 if ($Zip) {
   $want = Zip-Version $Zip
-  if (-not $want) { throw "$Zip 은 MultiCode 파이썬 묶음이 아닙니다 ($Marker 없음)." }
+  if (-not $want) { throw "$Zip 은 MoruDesk 파이썬 묶음이 아닙니다 ($Marker 없음)." }
   Ok "파일 사용: $Zip ($want)"
 } else {
   try {

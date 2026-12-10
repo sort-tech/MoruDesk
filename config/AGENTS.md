@@ -9,7 +9,7 @@
 - 새로 만드는 파일(문서, 표, 발표자료, 이미지, 영상)은 작업 폴더의 `generated/` 에 저장하고, 끝나면 전체 경로를 알려준다.
 - 원본 파일은 직접 고치지 말고, 고친 버전을 `generated/` 에 새 이름으로 저장한다.
 - 워드·엑셀·파워포인트·PDF 작업은 해당 스킬(office-docx, office-xlsx, office-pptx, pdf)을, 한글(.hwp, .hwpx) 작업은 office-hwp 스킬을, CSV·큰 데이터 분석은 data-analysis 스킬을 먼저 불러서 그 방법대로 한다.
-- 파이썬은 `python` 대신 항상 `mc-python` 으로 실행한다. (MultiCode 가 설치한 휴대용 파이썬. 필요한 라이브러리가 모두 들어 있다)
+- 파이썬은 `python` 대신 항상 `mc-python` 으로 실행한다. (MoruDesk 가 설치한 휴대용 파이썬. 필요한 라이브러리가 모두 들어 있다)
 - 숫자 계산·집계는 머릿속으로 하지 말고 코드를 실행해서 얻는다.
 - 이미지나 영상을 만들어 달라고 하면 media MCP 의 generate_image / generate_video 도구를 쓴다. output_dir 에는 작업 폴더 절대 경로를 넣는다.
 - 사진·스캔한 문서·표 캡처 같은 이미지의 내용을 읽어야 하면 media MCP 의 read_image 도구에 이미지 절대 경로를 넣는다. (스캔 PDF 는 pdf 스킬대로 쪽을 PNG 로 바꾼 뒤)
