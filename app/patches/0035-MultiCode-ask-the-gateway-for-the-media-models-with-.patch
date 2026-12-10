@@ -1,0 +1,215 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 21:52:12 +0900
+Subject: [PATCH] MultiCode: ask the gateway for the media models with the
+ configured key, and show no other site's model names or a missing key in
+ Settings
+
+---
+ packages/app/src/runtime/i18n/en.ts           |  2 ++
+ packages/app/src/runtime/i18n/ko.ts           |  2 ++
+ .../settings/providers/gateway-model.test.ts  | 25 +++++++++++++++++--
+ .../src/settings/providers/gateway-model.ts   | 19 +++++++++++---
+ .../app/src/settings/providers/gateway.tsx    |  8 ++++--
+ packages/app/src/settings/providers/media.tsx |  3 ++-
+ packages/core/src/plugin/provider/litellm.ts  | 10 +++++++-
+ 7 files changed, 59 insertions(+), 10 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index bf801d5a..56977eaa 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -460,6 +460,7 @@ export const dict = {
+   "multicode.gateway.key": "API key",
+   "multicode.gateway.key.placeholder": "Enter the API key",
+   "multicode.gateway.key.saved": "A key is saved. Type a new one only to change it.",
++  "multicode.gateway.key.config": "The settings file gives a key (for example the LITELLM_API_KEY environment variable from install.cmd). Type a new one only to change it.",
+   "multicode.gateway.key.hint": "The key is kept in MultiCode's credential store, and also in the media tool entry of the global config file so the image, video and speech tools use the same key.",
+   "multicode.gateway.saved": "Gateway settings saved",
+   "multicode.gateway.missing": "No {{provider}} provider in the global config yet. Saving adds its address.",
+@@ -472,6 +473,7 @@ export const dict = {
+   "multicode.media.voice.female": "Female {{n}}",
+   "multicode.media.voice.male": "Male {{n}}",
+   "multicode.media.key.shared": "Uses the gateway API key above.",
++  "multicode.media.auto": "Automatic (picked from the gateway)",
+   "multicode.media.key.none": "No key is connected yet. Save the API key in the LiteLLM gateway section above once and it is used here too.",
+   "multicode.media.saved": "Image, video and speech settings saved",
+   "multicode.media.missing": "The media tools are not installed. Run the MultiCode install script to add them.",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 8a542fef..0f2eb7d1 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -145,6 +145,7 @@ export const dict = {
+   "multicode.gateway.key": "API 키",
+   "multicode.gateway.key.placeholder": "API 키를 입력하세요",
+   "multicode.gateway.key.saved": "저장된 키가 있습니다. 바꿀 때만 새 키를 입력하세요.",
++  "multicode.gateway.key.config": "설정 파일에 키가 있습니다 (예: install.cmd 가 넣은 환경변수 LITELLM_API_KEY). 바꿀 때만 새 키를 입력하세요.",
+   "multicode.gateway.key.hint": "키는 MultiCode 자격 증명 저장소에 보관되고, 이미지·영상·음성 도구도 같은 키를 쓰도록 전역 설정 파일의 media 도구 항목에도 저장됩니다.",
+   "multicode.gateway.saved": "게이트웨이 설정을 저장했습니다",
+   "multicode.gateway.missing": "전역 설정에 {{provider}} 프로바이더가 아직 없습니다. 저장하면 주소가 추가됩니다.",
+@@ -157,6 +158,7 @@ export const dict = {
+   "multicode.media.voice.female": "여성 {{n}}",
+   "multicode.media.voice.male": "남성 {{n}}",
+   "multicode.media.key.shared": "위의 게이트웨이 API 키를 같이 씁니다.",
++  "multicode.media.auto": "자동 (게이트웨이에서 고름)",
+   "multicode.media.key.none": "아직 키가 연결되지 않았습니다. 위의 LiteLLM 게이트웨이에서 API 키를 한 번 저장하면 여기에도 같이 연결됩니다.",
+   "multicode.media.saved": "이미지·영상·음성 설정을 저장했습니다",
+   "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MultiCode 설치 스크립트를 실행하면 추가됩니다.",
+diff --git a/packages/app/src/settings/providers/gateway-model.test.ts b/packages/app/src/settings/providers/gateway-model.test.ts
+index 3ea6790e..ab2f8bcc 100644
+--- a/packages/app/src/settings/providers/gateway-model.test.ts
++++ b/packages/app/src/settings/providers/gateway-model.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, test } from "bun:test"
+-import { findGateway, normalizeBaseURL } from "./gateway-model"
++import { findGateway, findMedia, normalizeBaseURL } from "./gateway-model"
+ 
+ describe("MultiCode gateway settings", () => {
+   test("normalizes addresses to the /v1 route", () => {
+@@ -16,7 +16,28 @@ describe("MultiCode gateway settings", () => {
+       { type: "directory", path: "/project" },
+       { type: "document", info: { providers: { litellm: { settings: { baseURL: "http://project/v1" } } } } },
+     ] as never
+-    expect(findGateway(entries)).toEqual({ providerID: "litellm", baseURL: "http://a/v1" })
++    expect(findGateway(entries)).toEqual({ providerID: "litellm", baseURL: "http://a/v1", hasKey: false })
+     expect(findGateway([] as never)).toBeUndefined()
+   })
++
++  test("says a key is there when the config gives one, such as install.cmd's {env:LITELLM_API_KEY}", () => {
++    const entries = [
++      { type: "document", info: { providers: { litellm: { settings: { baseURL: "http://a/v1", apiKey: "sk-x" } } } } },
++    ] as never
++    expect(findGateway(entries)?.hasKey).toBe(true)
++    const empty = [{ type: "document", info: { providers: { litellm: { settings: { apiKey: "" } } } } }] as never
++    expect(findGateway(empty)?.hasKey).toBe(false)
++  })
++
++  test("leaves unknown media model names empty instead of another site's names", () => {
++    const media = (environment: Record<string, string>) =>
++      findMedia([
++        { type: "document", info: { mcp: { servers: { media: { type: "local", command: ["x"], environment } } } } },
++      ] as never)
++    expect(media({})).toEqual({ image: "", video: "", speech: "", voice: "F1", hasKey: false })
++    expect(media({ LITELLM_IMAGE_MODEL: "gb-image", LITELLM_API_KEY: "sk-x" })).toMatchObject({
++      image: "gb-image",
++      hasKey: true,
++    })
++  })
+ })
+diff --git a/packages/app/src/settings/providers/gateway-model.ts b/packages/app/src/settings/providers/gateway-model.ts
+index 093409d9..71bbb833 100644
+--- a/packages/app/src/settings/providers/gateway-model.ts
++++ b/packages/app/src/settings/providers/gateway-model.ts
+@@ -3,7 +3,12 @@ import type { ConfigEntry } from "@opencode/client/promise"
+ 
+ export const DEFAULT_PROVIDER_ID = "litellm"
+ 
+-type Gateway = { providerID: string; baseURL: string }
++type Gateway = {
++  providerID: string
++  baseURL: string
++  /** True when the config gives the provider a key (e.g. `{env:LITELLM_API_KEY}` from install.cmd), without revealing it. */
++  hasKey: boolean
++}
+ 
+ /** The global config's LiteLLM provider: the one whose id or name says LiteLLM, else `litellm`. */
+ export function findGateway(entries: readonly ConfigEntry[]): Gateway | undefined {
+@@ -20,7 +25,12 @@ export function findGateway(entries: readonly ConfigEntry[]): Gateway | undefine
+     .map(([, info]) => info.settings?.["baseURL"])
+     .findLast((value): value is string => typeof value === "string")
+ 
+-  return { providerID, baseURL: baseURL ?? "" }
++  const apiKey = providers
++    .filter(([id]) => id === providerID)
++    .map(([, info]) => info.settings?.["apiKey"])
++    .findLast((value) => value !== undefined)
++
++  return { providerID, baseURL: baseURL ?? "", hasKey: typeof apiKey === "string" && apiKey.length > 0 }
+ }
+ 
+ export function normalizeBaseURL(value: string) {
+@@ -54,7 +64,8 @@ function globalDocuments(entries: readonly ConfigEntry[]) {
+ /** MultiCode: the MCP server that runs the gateway's image, video and speech tools. */
+ export const MEDIA_SERVER = "media"
+ 
+-export const MEDIA_DEFAULTS = { image: "sy-image", video: "sy-video", speech: "sy-tts", voice: "F1" } as const
++// Model names stay empty until the gateway fills them in: the media tools then pick the gateway's own models.
++export const MEDIA_DEFAULTS = { image: "", video: "", speech: "", voice: "F1" } as const
+ 
+ export const MEDIA_VOICES = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const
+ 
+@@ -80,7 +91,7 @@ export function findMedia(entries: readonly ConfigEntry[]): Media | undefined {
+     video: environment["LITELLM_VIDEO_MODEL"] ?? MEDIA_DEFAULTS.video,
+     speech: environment["LITELLM_TTS_MODEL"] ?? MEDIA_DEFAULTS.speech,
+     voice: environment["LITELLM_TTS_VOICE"] ?? MEDIA_DEFAULTS.voice,
+-    hasKey: !!environment["LITELLM_MEDIA_KEY"],
++    hasKey: !!(environment["LITELLM_MEDIA_KEY"] || environment["LITELLM_API_KEY"]),
+   }
+ }
+ 
+diff --git a/packages/app/src/settings/providers/gateway.tsx b/packages/app/src/settings/providers/gateway.tsx
+index 10776673..531e085c 100644
+--- a/packages/app/src/settings/providers/gateway.tsx
++++ b/packages/app/src/settings/providers/gateway.tsx
+@@ -117,13 +117,17 @@ export function SettingsGateway(props: { directory: string | undefined }) {
+           <TextInput
+             type="password"
+             value={key()}
+-            placeholder={saved() ? "**********" : language.t("multicode.gateway.key.placeholder")}
++            placeholder={saved() || gateway()?.hasKey ? "**********" : language.t("multicode.gateway.key.placeholder")}
+             disabled={saving()}
+             autocomplete="off"
+             onInput={(event) => setKey(event.currentTarget.value)}
+           />
+           <span class="text-11-regular text-v2-text-text-muted">
+-            {saved() ? `${language.t("multicode.gateway.key.saved")} ` : ""}
++            {saved()
++              ? `${language.t("multicode.gateway.key.saved")} `
++              : gateway()?.hasKey
++                ? `${language.t("multicode.gateway.key.config")} `
++                : ""}
+             {language.t("multicode.gateway.key.hint")}
+           </span>
+         </label>
+diff --git a/packages/app/src/settings/providers/media.tsx b/packages/app/src/settings/providers/media.tsx
+index 1bd278a3..61530164 100644
+--- a/packages/app/src/settings/providers/media.tsx
++++ b/packages/app/src/settings/providers/media.tsx
+@@ -64,6 +64,7 @@ export function SettingsMedia() {
+       <span class="text-12-medium">{language.t(`multicode.media.${field}`)}</span>
+       <TextInput
+         value={value(field)}
++        placeholder={language.t("multicode.media.auto")}
+         disabled={saving() || !media()}
+         spellcheck={false}
+         autocomplete="off"
+@@ -115,7 +116,7 @@ export function SettingsMedia() {
+             </div>
+           </label>
+           <span class="text-11-regular text-v2-text-text-muted">
+-            {language.t(media()?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
++            {language.t(media()?.hasKey || state()?.gateway?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
+           </span>
+           <div class="flex items-center gap-2">
+             <Button type="submit" variant="neutral" size="normal" disabled={!changed() || saving() || !media()}>
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+index 584a5076..3ecd3e86 100644
+--- a/packages/core/src/plugin/provider/litellm.ts
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -207,7 +207,15 @@ export function makeMedia() {
+         const active = yield* activeCredential(ctx, "litellm")
+         const saved = active.credential?.type === "key" ? active.credential.key : undefined
+         const connection = mediaConnection(environment, baseURL, saved)
+-        const key = saved ?? environment["LITELLM_MEDIA_KEY"]
++        // The provider's own key counts too: an install that keeps it in LITELLM_API_KEY puts only
++        // `{env:LITELLM_API_KEY}` in the config, which the config already resolved. It is only used to ask the gateway;
++        // mediaConnection still copies just a saved key, so a key from the environment never lands in a file.
++        const configured = foldSettings(entries, "litellm", undefined)?.["apiKey"]
++        const key =
++          saved ??
++          environment["LITELLM_MEDIA_KEY"] ??
++          environment["LITELLM_API_KEY"] ??
++          (typeof configured === "string" && configured.length > 0 ? configured : undefined)
+         const current = Object.fromEntries(Object.keys(MEDIA_FIELDS).map((name) => [name, environment[name]]))
+         const state = JSON.stringify([baseURL, key, current, connection])
+ 
