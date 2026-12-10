@@ -56,12 +56,22 @@ export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]
   }
 
   // The first chat model becomes the default when the configured one is gone: gpt-oss models first, as the
-  // MultiCode default, then the gateway's own order.
-  const models = [...byID.values()]
-  return [...models.filter((model) => PREFERRED.test(model.id)), ...models.filter((model) => !PREFERRED.test(model.id))]
+  // MultiCode default, the general gateway's (gb-) before others, then the gateway's own order.
+  return preferGeneral([...byID.values()], (model) => model.id).sort(
+    (a, b) => Number(!PREFERRED.test(a.id)) - Number(!PREFERRED.test(b.id)),
+  )
 }
 
 const PREFERRED = /gpt-oss/i
+
+// MultiCode: a gateway can serve the same models for several sites under name prefixes (gb-, sy-, ...); gb- is the
+// general one, so its models are picked first when nothing else decides.
+const GENERAL = /^gb[-_.]/i
+
+/** The items with a general (gb-) name first, each group in its own order. */
+export function preferGeneral<T>(items: readonly T[], name: (item: T) => string): T[] {
+  return [...items.filter((item) => GENERAL.test(name(item))), ...items.filter((item) => !GENERAL.test(name(item)))]
+}
 
 export const make = createLocalProviderPlugin({
   id: "multicode.provider.litellm",
@@ -121,7 +131,8 @@ export type MediaVariable = keyof typeof MEDIA_FIELDS
 
 /**
  * The media model names to change: a name the gateway serves for its kind stays, any other moves to the gateway's
- * first model of that kind, and a kind the gateway lacks is left alone. Empty when nothing needs to change.
+ * first model of that kind (a general gb- one first), and a kind the gateway lacks is left alone. Empty when nothing
+ * needs to change.
  */
 export function pickMedia(
   data: Schema.Schema.Type<typeof InfoResponse>["data"],
@@ -133,7 +144,10 @@ export function pickMedia(
     MediaVariable,
     (typeof MEDIA_FIELDS)[MediaVariable],
   ][]) {
-    const served = data.filter((item) => item.model_name.length > 0 && matches(item)).map((item) => item.model_name)
+    const served = preferGeneral(
+      data.filter((item) => item.model_name.length > 0 && matches(item)).map((item) => item.model_name),
+      (name) => name,
+    )
     const first = served[0]
 
     if (first === undefined || served.includes(current[variable] ?? "")) continue

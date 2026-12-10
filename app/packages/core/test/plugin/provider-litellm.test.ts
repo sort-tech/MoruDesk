@@ -62,6 +62,26 @@ describe("LiteLLMPlugin", () => {
     expect(ids).toEqual(["gpt-oss-120b", "ygpa-gpt-oss", "exaone3.5-32b", "solar-open-100b", "gemma4-31b"])
   })
 
+  test("puts the general gateway's (gb-) models before other sites' when names share a gateway", () => {
+    const ids = chatModels([
+      info("sy-gpt-oss", { mode: "chat" }),
+      info("sy-gemma", { mode: "chat" }),
+      info("gb-qwen3.8", { mode: "chat" }),
+      info("gb-gpt-oss", { mode: "chat" }),
+    ]).map((model) => model.id)
+    expect(ids).toEqual(["gb-gpt-oss", "sy-gpt-oss", "gb-qwen3.8", "sy-gemma"])
+    expect(pickMedia([...gateway("sy"), ...gateway("gb")], {})).toEqual({
+      LITELLM_IMAGE_MODEL: "gb-image",
+      LITELLM_VIDEO_MODEL: "gb-video",
+      LITELLM_TTS_MODEL: "gb-tts",
+      LITELLM_VISION_MODEL: "gb-qwen3-vl",
+    })
+    // A served name stays, gb- or not.
+    expect(pickMedia([...gateway("sy"), ...gateway("gb")], { LITELLM_IMAGE_MODEL: "sy-image" })).not.toHaveProperty(
+      "LITELLM_IMAGE_MODEL",
+    )
+  })
+
   it.live(
     "shows the new gateway's chat models after its address and key are saved",
     () =>
