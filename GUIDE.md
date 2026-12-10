@@ -308,15 +308,15 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 3. OpenCode 찾기(PATH, 데스크톱 앱 CLI, npm). 없으면 `npm install -g opencode-ai`, npm 도 없으면 데스크톱 앱 설치 안내
 4. `opencode.json` 백업(`.bak-날짜`) 후 `provider.litellm`, `mcp.media`, `enabled_providers`, `model`, `small_model` 만 갱신 (다른 설정은 유지)
 5. `config\` 내용을 설정 폴더로 복사
-6. `update-config.ps1` 복사 + 작업 스케줄러 `MultiCode-ConfigUpdate` (매일 09:00) 등록
-7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장)
+6. `update-config.ps1` 복사 + 작업 스케줄러 `MultiCode-ConfigUpdate` (매일 09:00) 등록 — 앱 없이 CLI 만 쓰는 PC 만. 앱이 설치돼 있으면 등록하지 않고 예전 작업은 지움(앱 업데이트가 config·파이썬을 바꿈)
+7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장) — 앱이 설치돼 있으면 앱의 파이썬을 쓰므로 건너뜀
 8. `opencode service restart` 후 테스트 질문
 
 기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식.
 
 옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ModelPrefix`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
-자동 업데이트(`update-config.ps1`):
+자동 업데이트(`update-config.ps1`, 앱 없이 CLI 만 쓰는 PC):
 - GitHub `sort-tech/MultiCode` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
 - 받은 버전은 `.config\opencode\.multicode-version` 에 기록, 같으면 건너뜀.
 - 끝에 휴대용 파이썬도 새 버전이 있으면 갱신합니다(설치돼 있는 PC 만).

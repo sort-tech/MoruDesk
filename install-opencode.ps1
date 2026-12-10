@@ -190,8 +190,18 @@ if ($appManaged) {
 }
 
 # ---------------------------------------------------------------- 5-0. 설정 묶음 자동 업데이트 (GitHub 릴리즈)
+# MultiCode 앱이 설치된 PC 는 앱이 config 와 파이썬을 넣고 앱 업데이트로 갱신한다. 매일 작업은 할 일이 없으므로
+# 등록하지 않고, 예전 설치가 남긴 작업은 지운다. (앱 없이 CLI 만 쓰는 PC 에서만 등록)
+$appBundle = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\config\AGENTS.md') -ErrorAction SilentlyContinue | Select-Object -First 1
 $updater = Join-Path $ScriptDir 'update-config.ps1'
-if (-not $NoAutoUpdate -and (Test-Path $updater)) {
+if ($appBundle -or $appManaged) {
+  & schtasks /Query /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    Step '설정 자동 업데이트'
+    & schtasks /Delete /F /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null
+    Ok 'MultiCode 앱이 업데이트하므로 예전 매일 작업(MultiCode-ConfigUpdate)을 지웠습니다'
+  }
+} elseif (-not $NoAutoUpdate -and (Test-Path $updater)) {
   Step '설정 자동 업데이트 등록 (매일 1회)'
   $dst = Join-Path $ConfigDir 'update-config.ps1'
   Copy-Item $updater $dst -Force
@@ -202,7 +212,7 @@ if (-not $NoAutoUpdate -and (Test-Path $updater)) {
 
 # ---------------------------------------------------------------- 5-1. 휴대용 파이썬 (문서·데이터 스킬용)
 $pyInstaller = Join-Path $ScriptDir 'install-python.ps1'
-if (-not $SkipPython -and (Test-Path $pyInstaller)) {
+if (-not $SkipPython -and -not $appBundle -and (Test-Path $pyInstaller)) {   # 앱이 있으면 앱의 파이썬을 쓴다
   Step '휴대용 파이썬 (워드/엑셀/파워포인트/PDF/데이터 분석)'
   Copy-Item $pyInstaller (Join-Path $ConfigDir 'install-python.ps1') -Force   # 자동 업데이트가 사용
   try { & $pyInstaller -Zip $PythonZip }
