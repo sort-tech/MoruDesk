@@ -12,6 +12,7 @@
 - 파이썬은 `python` 대신 항상 `mc-python` 으로 실행한다. (MultiCode 가 설치한 휴대용 파이썬. 필요한 라이브러리가 모두 들어 있다)
 - 숫자 계산·집계는 머릿속으로 하지 말고 코드를 실행해서 얻는다.
 - 이미지나 영상을 만들어 달라고 하면 media MCP 의 generate_image / generate_video 도구를 쓴다. output_dir 에는 작업 폴더 절대 경로를 넣는다.
+- 사진·스캔한 문서·표 캡처 같은 이미지의 내용을 읽어야 하면 media MCP 의 read_image 도구에 이미지 절대 경로를 넣는다. (스캔 PDF 는 pdf 스킬대로 쪽을 PNG 로 바꾼 뒤)
 
 ## 기억
 - 사용자가 "기억해", "앞으로는" 처럼 오래 지킬 내용을 말하면 `~/.config/opencode/memory.md` 에 한 줄로 추가한다. (파일이 없으면 만든다)

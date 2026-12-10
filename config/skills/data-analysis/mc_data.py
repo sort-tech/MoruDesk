@@ -1,0 +1,344 @@
+# MultiCode 데이터 분석 공용 함수. 스킬(data-analysis)이 안내하는 방법을 함수로 묶어, 모델이 매번 새로 짜다
+# 틀리기 쉬운 부분(인코딩, 글자 숫자, 소계 행, 병합 셀, 한글 그래프, 저장 형식, 검산)을 한 가지 방법으로 맞춘다.
+#
+# 쓰는 법 (generated/분석.py 맨 위):
+#   import sys, os; sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
+#   import mc_data as mc
+#
+# 휴대용 파이썬(mc-python)에 pandas·pyarrow·python-calamine·charset-normalizer·duckdb·matplotlib·seaborn·plotly 가
+# 들어 있다. 없는 라이브러리는 쓰는 함수에서만 필요하므로, 없으면 그 함수만 대신 방법으로 동작한다.
+from __future__ import annotations
+
+import csv
+import os
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+GENERATED = Path("generated")
+WEB_FONT = "Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
+TEXT = (".csv", ".tsv", ".txt")
+EXCEL = (".xlsx", ".xlsm", ".xls", ".xlsb", ".ods")
+
+
+# ---------------------------------------------------------------- 인코딩·구분자
+
+def detect_encoding(path, sample=1_000_000):
+    """CSV 의 인코딩. 한국 파일은 utf-8(BOM 포함) 아니면 cp949 가 대부분이라 그 둘을 먼저 확인한다."""
+    raw = Path(path).open("rb").read(sample)
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return "utf-8-sig"
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    for enc in ("utf-8", "cp949"):
+        try:
+            # 잘린 마지막 글자 때문에 틀리지 않게 끝 몇 바이트는 빼고 확인
+            raw[: max(0, len(raw) - 4)].decode(enc)
+            return enc
+        except UnicodeDecodeError:
+            pass
+    try:
+        from charset_normalizer import from_bytes
+
+        best = from_bytes(raw).best()
+        if best:
+            enc = best.encoding.lower().replace("_", "-")
+            return "cp949" if enc in ("euc-kr", "ks-c-5601-1987") else enc
+    except ImportError:
+        pass
+    return "cp949"
+
+
+def detect_separator(path, encoding):
+    with open(path, encoding=encoding, errors="replace", newline="") as f:
+        head = "".join(f.readline() for _ in range(20))
+    try:
+        return csv.Sniffer().sniff(head, delimiters=",\t;|").delimiter
+    except csv.Error:
+        return "\t" if head.count("\t") > head.count(",") else ","
+
+
+def count_rows(path):
+    """머리글을 뺀 행 수 (줄 수로 센다. 칸 안 줄바꿈이 있으면 조금 많게 나온다)."""
+    n = 0
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 24), b""):
+            n += chunk.count(b"\n")
+    return max(0, n - 1)
+
+
+# ---------------------------------------------------------------- 읽기
+
+def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
+    """CSV·TSV·엑셀을 빠르게 읽는다. CSV 는 인코딩·구분자를 알아서 찾고 pyarrow 로, 엑셀은 calamine 으로 읽는다.
+    sheet=None 이면 엑셀의 모든 시트를 {시트이름: 표} 로 돌려준다."""
+    p = Path(path)
+    ext = p.suffix.lower()
+    if ext in EXCEL:
+        try:
+            return pd.read_excel(p, sheet_name=sheet, header=header, usecols=usecols, nrows=nrows, engine="calamine", **kw)
+        except ImportError:  # python-calamine 이 없으면 기본(openpyxl)
+            return pd.read_excel(p, sheet_name=sheet, header=header, usecols=usecols, nrows=nrows, **kw)
+    if ext == ".parquet":
+        return pd.read_parquet(p, columns=usecols)
+    if ext == ".json":
+        return pd.read_json(p)
+    enc = kw.pop("encoding", None) or detect_encoding(p)
+    sep = kw.pop("sep", None) or detect_separator(p, enc)
+    if nrows is None and header == 0:
+        try:
+            return pd.read_csv(p, encoding=enc, sep=sep, usecols=usecols, engine="pyarrow", **kw)
+        except Exception:
+            pass  # pyarrow 가 못 읽는 모양(따옴표가 엉킨 줄 등)은 기본 엔진으로
+    return pd.read_csv(p, encoding=enc, sep=sep, header=header, usecols=usecols, nrows=nrows, low_memory=False, **kw)
+
+
+def preview(path, rows=5):
+    """파일을 통째로 읽지 않고 크기·인코딩·열·앞부분·행 수만 출력한다."""
+    p = Path(path)
+    print(f"파일: {p}  ({p.stat().st_size / 1024 / 1024:.1f} MB)")
+    ext = p.suffix.lower()
+    if ext in EXCEL:
+        sheets = read(p, sheet=None, nrows=rows)
+        for name, df in sheets.items():
+            print(f"\n[시트] {name}  열 {df.shape[1]}개")
+            print(df.to_string(max_cols=30, max_colwidth=30))
+        return
+    enc = detect_encoding(p)
+    sep = detect_separator(p, enc)
+    df = read(p, nrows=rows, encoding=enc, sep=sep)
+    print(f"인코딩: {enc}   구분자: {sep!r}   행 수(머리글 제외): {count_rows(p):,}")
+    print("열:", list(df.columns))
+    print(df.to_string(max_cols=30, max_colwidth=30))
+
+
+# ---------------------------------------------------------------- 정리
+
+def to_number(s: pd.Series, report=True) -> pd.Series:
+    """글자로 된 숫자를 숫자로. "1,200" "₩1,200" "￦1,200" "1,200원" "(1,200)"·"△1,200"(음수) "12.5%"(→12.5) "-"(빈 값).
+    바꾸지 못한 칸 수를 알려준다(원래 비어 있던 칸은 빼고)."""
+    if pd.api.types.is_numeric_dtype(s):
+        return s
+    t = s.astype("string").str.strip()
+    neg = t.str.match(r"^\(.*\)$", na=False) | t.str.startswith(("△", "▲", "-"), na=False)
+    t = t.str.replace(r"^\((.*)\)$", r"\1", regex=True)
+    t = t.str.replace(r"[,\s₩￦원$€¥%]|^[△▲+-]|^KRW", "", regex=True)
+    t = t.mask(t.isin(["", "nan", "None", "NaN"]), None)
+    n = pd.to_numeric(t, errors="coerce")
+    n = n.where(~neg, -n.abs())
+    if report:
+        bad = int((n.isna() & t.notna()).sum())
+        if bad:
+            sample = s[n.isna() & t.notna()].astype(str).unique()[:5].tolist()
+            print(f"[알림] '{s.name}' 열에서 숫자로 못 바꾼 칸 {bad}개, 예: {sample}")
+    return n
+
+
+def to_date(s: pd.Series) -> pd.Series:
+    """날짜 글자를 날짜로. "2026.01.05" "2026-01-05" "20260105" "2026/1/5" 모두."""
+    if pd.api.types.is_datetime64_any_dtype(s):
+        return s
+    t = s.astype("string").str.strip().str.replace(r"[./]", "-", regex=True).str.rstrip("-")
+    out = pd.to_datetime(t, errors="coerce", format="mixed")
+    digits = t.str.fullmatch(r"\d{8}", na=False)
+    if digits.any():
+        out = out.where(~digits, pd.to_datetime(t.where(digits), format="%Y%m%d", errors="coerce"))
+    bad = int((out.isna() & t.notna()).sum())
+    if bad:
+        print(f"[알림] '{s.name}' 열에서 날짜로 못 바꾼 칸 {bad}개")
+    return out
+
+
+TOTAL = re.compile(r"^\s*(소\s*계|합\s*계|총\s*계|누\s*계|계|total|sub\s*-?total|grand\s*total)\s*$", re.I)
+
+
+def total_rows(df: pd.DataFrame, columns=None) -> pd.Series:
+    """'소계·합계·총계·계·Total' 이라고 적힌 행 (그대로 더하면 두 번 더해진다)."""
+    cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    mask = pd.Series(False, index=df.index)
+    for c in cols:
+        mask |= df[c].astype("string").str.fullmatch(TOTAL.pattern, case=False, na=False)
+    return mask
+
+
+def drop_total_rows(df: pd.DataFrame, columns=None) -> pd.DataFrame:
+    mask = total_rows(df, columns)
+    if mask.any():
+        print(f"[알림] 소계·합계 행 {int(mask.sum())}개를 빼고 계산합니다.")
+    return df.loc[~mask].copy()
+
+
+def fill_merged(df: pd.DataFrame, columns) -> pd.DataFrame:
+    """엑셀 병합 셀(첫 칸만 값이 있고 아래는 비어 읽힘)을 위 값으로 채운다."""
+    out = df.copy()
+    for c in [columns] if isinstance(columns, str) else columns:
+        out[c] = out[c].ffill()
+    return out
+
+
+def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """열 이름의 앞뒤 공백·줄바꿈을 지운다 (엑셀 머리글에 흔함)."""
+    out = df.copy()
+    out.columns = [re.sub(r"\s+", " ", str(c)).strip() for c in out.columns]
+    return out
+
+
+# ---------------------------------------------------------------- 검산
+
+def check_total(label, expected, actual, tolerance=0.5):
+    """두 합계가 같은지 확인해 출력한다. 집계 뒤에 원본 합계와 결과 합계를 꼭 비교한다."""
+    ok = abs(float(expected) - float(actual)) <= tolerance
+    print(f"[검산] {label}: 원본 {expected:,.0f} / 결과 {actual:,.0f} → {'일치' if ok else '불일치! 다시 확인'}")
+    return ok
+
+
+# ---------------------------------------------------------------- 저장
+
+def save(df: pd.DataFrame, name, index=False) -> Path:
+    """generated/ 에 저장. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet."""
+    p = Path(name)
+    if not p.is_absolute() and p.parts[:1] != ("generated",):
+        p = GENERATED / p
+    p.parent.mkdir(parents=True, exist_ok=True)
+    ext = p.suffix.lower()
+    if ext == ".xlsx":
+        df.to_excel(p, index=index)
+    elif ext == ".parquet":
+        df.to_parquet(p, index=index)
+    else:
+        df.to_csv(p, index=index, encoding="utf-8-sig")
+    print(f"저장: {p.resolve()}")
+    return p
+
+
+# ---------------------------------------------------------------- 금액 표시
+
+def krw(value, digits=1):
+    """1234567890 → '12.3억', 45600000 → '4,560만', 1200 → '1,200'."""
+    if value is None or pd.isna(value):
+        return ""
+    v = float(value)
+    sign = "-" if v < 0 else ""
+    v = abs(v)
+    if v >= 1e8:
+        return f"{sign}{v / 1e8:,.{digits}f}억"
+    if v >= 1e4:
+        return f"{sign}{v / 1e4:,.0f}만"
+    return f"{sign}{v:,.0f}"
+
+
+def krw_axis(ax, axis="y"):
+    """matplotlib 축 눈금을 억/만 단위로."""
+    from matplotlib.ticker import FuncFormatter
+
+    fmt = FuncFormatter(lambda v, _: krw(v))
+    (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(fmt)
+
+
+# ---------------------------------------------------------------- 그래프
+
+def _runtime_dir():
+    # 휴대용 파이썬 폴더 (python.exe 가 있는 곳). fonts/ 와 duckdb_extensions/ 가 여기 들어 있다.
+    return Path(sys.prefix)
+
+
+def korean_font():
+    """한글 글꼴을 설정하고 이름을 돌려준다. 휴대용 파이썬에 들어 있는 Pretendard 가 있으면 그것, 없으면 PC 글꼴."""
+    import matplotlib
+    from matplotlib import font_manager
+
+    folder = Path(os.environ.get("MULTICODE_FONTS", "")) if os.environ.get("MULTICODE_FONTS") else _runtime_dir() / "fonts"
+    name = None
+    for f in sorted(folder.glob("*.[ot]tf")) if folder.is_dir() else []:
+        font_manager.fontManager.addfont(str(f))
+        name = name or font_manager.FontProperties(fname=str(f)).get_name()
+    if not name:
+        have = {f.name for f in font_manager.fontManager.ttflist}
+        name = next((n for n in ("Pretendard", "Noto Sans KR", "Malgun Gothic", "AppleGothic", "NanumGothic") if n in have), None)
+    if name:
+        matplotlib.rcParams["font.family"] = name
+    matplotlib.rcParams["axes.unicode_minus"] = False
+    return name
+
+
+def chart_style():
+    """보고서용 그래프 기본 모양 (seaborn 이 있으면 seaborn 테마) + 한글 글꼴. 그래프 그리기 전에 한 번 부른다."""
+    try:
+        import seaborn as sns
+
+        sns.set_theme(style="whitegrid", context="notebook")
+    except ImportError:
+        pass
+    import matplotlib
+
+    matplotlib.use("Agg")
+    name = korean_font()
+    matplotlib.rcParams.update({"figure.dpi": 110, "savefig.dpi": 200, "savefig.bbox": "tight"})
+    return name
+
+
+def save_chart(fig, name) -> Path:
+    p = Path(name)
+    if not p.is_absolute() and p.parts[:1] != ("generated",):
+        p = GENERATED / p
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(p)
+    print(f"저장: {p.resolve()}")
+    return p
+
+
+def save_html(fig, name, title=None) -> Path:
+    """plotly 그림을 인터넷 없이 열리는 HTML 로 저장 (plotly.js 포함, 약 4~5MB). PNG 가 필요하면 matplotlib 으로 따로."""
+    p = Path(name)
+    if not p.is_absolute() and p.parts[:1] != ("generated",):
+        p = GENERATED / p
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if title:
+        fig.update_layout(title=title)
+    fig.update_layout(font_family=WEB_FONT, separators=".,")
+    # 앱 미리보기에서는 파일 저장(카메라) 버튼이 동작하지 않으므로 뺀다
+    fig.write_html(p, include_plotlyjs=True, full_html=True,
+                   config={"displaylogo": False, "modeBarButtonsToRemove": ["toImage"], "locale": "ko"})
+    print(f"저장: {p.resolve()}")
+    return p
+
+
+# ---------------------------------------------------------------- duckdb
+
+def duckdb_connect(path=":memory:"):
+    """duckdb 연결. 휴대용 파이썬에 들어 있는 확장(encodings: cp949 등 직접 읽기)을 인터넷 없이 쓴다."""
+    import duckdb
+
+    con = duckdb.connect(path)
+    ext = _runtime_dir() / "duckdb_extensions"
+    if ext.is_dir():
+        con.execute(f"SET extension_directory = '{ext.as_posix()}'")
+        # 폐쇄망에서 내려받으려다 멈추지 않게 자동 설치를 끈다 (들어 있는 확장은 LOAD 로 바로 쓴다)
+        con.execute("SET autoinstall_known_extensions = false")
+    try:
+        con.execute("LOAD encodings")
+    except Exception:
+        pass
+    return con
+
+
+def csv_sql(path, encoding=None):
+    """duckdb SQL 의 FROM 에 넣을 read_csv(...) 글. CP949 파일도 변환 없이 읽는다 (encodings 확장 필요)."""
+    enc = encoding or detect_encoding(path)
+    p = Path(path).as_posix().replace("'", "''")
+    if enc in ("utf-8", "utf-8-sig"):
+        return f"read_csv('{p}')"
+    return f"read_csv('{p}', encoding = '{'cp949' if enc in ('cp949', 'euc-kr') else enc}')"
+
+
+def utf8_copy(path, encoding=None) -> Path:
+    """duckdb 확장이 없을 때 쓰는 대신 방법: CP949 CSV 를 generated/ 에 UTF-8 로 한 번 바꿔 둔다 (큰 파일도 조금씩)."""
+    enc = encoding or detect_encoding(path)
+    out = GENERATED / (Path(path).stem + ".utf8.csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, encoding=enc, errors="replace", newline="") as fi, open(out, "w", encoding="utf-8", newline="") as fo:
+        for block in iter(lambda: fi.read(1 << 20), ""):
+            fo.write(block)
+    return out
