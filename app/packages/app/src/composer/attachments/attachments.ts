@@ -6,7 +6,7 @@ import { uuid } from "@opencode/util/uuid"
 import type { ComposerPrompt } from "../types"
 import type { ImageAttachmentPart, PathAttachmentPart } from "../state"
 import { insertAttachmentMention, isAttachment } from "../prompt-parts"
-import type { AttachmentDestination } from "./destination"
+import { insideDirectory, type AttachmentDestination } from "./destination"
 import { uploads } from "./uploads"
 
 type PromptTarget = {
@@ -91,7 +91,9 @@ export function createComposerAttachments(
     if (native(mime, destination.input) && file.size <= MAX_INLINE_BYTES) return addInline(file, mime, target, options)
     const sourcePath = input.getPathForFile?.(file) || undefined
 
-    if (destination.local && sourcePath)
+    // MultiCode: only a file already inside the working folder is passed by its own path; any other is copied into
+    // the folder's 첨부 folder below, so reading it asks for no outside-folder approval.
+    if (destination.local && sourcePath && (!destination.directory || insideDirectory(sourcePath, destination.directory)))
       return addPath(target, { filename: file.name, mime, path: sourcePath }, options)
 
     const snapshot = options?.paste
