@@ -565,6 +565,8 @@ export const dict = {
   "desktop.menu.window": "윈도우",
   "desktop.menu.help": "도움말",
   "desktop.menu.settings": "설정",
+  "desktop.menu.settingsOpen": "설정 열기",
+  "desktop.menu.settingsOpenWindow": "새 창에서 설정 열기",
   "desktop.menu.reloadWebview": "새로 고침",
   "desktop.menu.restart": "다시 시작",
   "desktop.menu.exportLogs": "로그 내보내기…",

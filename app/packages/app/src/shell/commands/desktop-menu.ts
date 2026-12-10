@@ -112,13 +112,6 @@ export const DESKTOP_MENU: DesktopMenu[] = [
       },
       {
         type: "item",
-        labelKey: "desktop.menu.settings",
-        command: "settings.open",
-        accelerator: { windows: "Ctrl+," },
-        platforms: ["windows"],
-      },
-      {
-        type: "item",
         labelKey: "desktop.menu.newWindow",
         action: "window.new",
         accelerator: { macos: "Cmd+Shift+N", windows: "Ctrl+Shift+N" },
@@ -253,6 +246,26 @@ export const DESKTOP_MENU: DesktopMenu[] = [
         labelKey: "desktop.menu.nextSession",
         command: "session.next",
         accelerator: { macos: "Option+Down" },
+      },
+    ],
+  },
+  // MultiCode: on Windows, Settings is a menu of its own on the menu bar, not an item hidden under File.
+  {
+    id: "settings",
+    labelKey: "desktop.menu.settings",
+    platforms: ["windows"],
+    items: [
+      {
+        type: "item",
+        labelKey: "desktop.menu.settingsOpen",
+        command: "settings.open",
+        accelerator: { windows: "Ctrl+," },
+      },
+      {
+        type: "item",
+        labelKey: "desktop.menu.settingsOpenWindow",
+        command: "settings.openWindow",
+        accelerator: { windows: "Ctrl+Shift+," },
       },
     ],
   },
