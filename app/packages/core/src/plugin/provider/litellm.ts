@@ -128,6 +128,25 @@ export function pickMedia(
   return changes
 }
 
+/**
+ * The gateway address and key the media tools lack. Saving the gateway in Settings gives them both, but only when
+ * the media tools are already set up; a setup that added them later (or an install.cmd one) fills them in here.
+ * Ones already there stay: the media tools may use their own gateway.
+ */
+export function mediaConnection(
+  environment: Readonly<Record<string, string>>,
+  baseURL: string,
+  key: string | undefined,
+): Record<string, string> {
+  const changes: Record<string, string> = {}
+
+  if (!environment["LITELLM_BASE_URL"]) changes["LITELLM_BASE_URL"] = baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")
+
+  if (!environment["LITELLM_MEDIA_KEY"] && !environment["LITELLM_API_KEY"] && key) changes["LITELLM_MEDIA_KEY"] = key
+
+  return changes
+}
+
 function mediaEnvironment(entries: readonly Entry[]): Record<string, string> | undefined {
   const server = entries
     .filter((entry): entry is Document => entry.type === "document")
@@ -157,21 +176,33 @@ export function makeMedia() {
 
         if (!environment || typeof baseURL !== "string" || !URL.canParse(baseURL)) return
         const active = yield* activeCredential(ctx, "litellm")
-        const key = active.credential?.type === "key" ? active.credential.key : environment["LITELLM_MEDIA_KEY"]
+        const saved = active.credential?.type === "key" ? active.credential.key : undefined
+        const connection = mediaConnection(environment, baseURL, saved)
+        const key = saved ?? environment["LITELLM_MEDIA_KEY"]
         const current = Object.fromEntries(Object.keys(MEDIA_FIELDS).map((name) => [name, environment[name]]))
-        const state = JSON.stringify([baseURL, key, current])
+        const state = JSON.stringify([baseURL, key, current, connection])
 
         if (state === last) return
         last = state
         const url = `${baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/model/info`
         const request = HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson)
-        const response = yield* http
-          .execute(key ? HttpClientRequest.bearerToken(request, key) : request)
-          .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(InfoResponse)), Effect.timeout("15 seconds"))
-        const changes = pickMedia(response.data, current)
+        const models = yield* http.execute(key ? HttpClientRequest.bearerToken(request, key) : request).pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(InfoResponse)),
+          Effect.timeout("15 seconds"),
+          Effect.map((response) => pickMedia(response.data, current)),
+          // The address and key still go in when the gateway can't be asked; the models wait for the next check.
+          Effect.catchCause((cause) =>
+            Object.keys(connection).length > 0
+              ? Effect.logWarning("failed to check the gateway's media models", { cause }).pipe(
+                  Effect.as({} as Record<string, string>),
+                )
+              : Effect.failCause(cause),
+          ),
+        )
+        const changes = { ...connection, ...models }
 
         if (Object.keys(changes).length === 0) return
-        yield* Effect.logInfo("filled in the gateway's media models", { baseURL, changes })
+        yield* Effect.logInfo("filled in the media tools' gateway settings", { baseURL, fields: Object.keys(changes) })
         yield* update({ mcpEnvironment: { server: MEDIA_SERVER, environment: changes } })
       })
 

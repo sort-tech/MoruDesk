@@ -125,6 +125,8 @@ const getBase = (appId: string): Configuration => {
       },
       // MultiCode: the portable Python (unpacked multicode-python-win64.zip) that skills run as mc-python.
       ...(process.env.MULTICODE_PYTHON_DIR ? [{ from: process.env.MULTICODE_PYTHON_DIR, to: "python" }] : []),
+      // MultiCode: the MultiCode repository's config/ folder, put in OpenCode's config folder at start (multicode-config.ts).
+      ...(process.env.MULTICODE_CONFIG_DIR ? [{ from: process.env.MULTICODE_CONFIG_DIR, to: "config" }] : []),
     ],
     // Electron stores cookies in plain text by default. The browser pane keeps sign-ins, so encrypt them with the OS
     // key store (Keychain, DPAPI, libsecret or kwallet). This is one-way: turning it off again loses every cookie.

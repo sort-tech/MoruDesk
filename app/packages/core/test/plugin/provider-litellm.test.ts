@@ -5,7 +5,7 @@ import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
 import { Model } from "@opencode/core/model"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
-import { chatModels, make, makeMedia, pickMedia } from "@opencode/core/plugin/provider/litellm"
+import { chatModels, make, makeMedia, mediaConnection, pickMedia } from "@opencode/core/plugin/provider/litellm"
 import { Provider } from "@opencode/core/provider"
 import { Document, Event, Info } from "@opencode/schema/config"
 import { describe, expect, test } from "bun:test"
@@ -175,6 +175,18 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
 })
 
 describe("LiteLLM media models", () => {
+  test("fills in the gateway address and key the media tools lack, and keeps ones they have", () => {
+    expect(mediaConnection({}, "http://gw:4000/v1/", "k")).toEqual({
+      LITELLM_BASE_URL: "http://gw:4000",
+      LITELLM_MEDIA_KEY: "k",
+    })
+    expect(mediaConnection({ LITELLM_BASE_URL: "http://other", LITELLM_MEDIA_KEY: "mine" }, "http://gw", "k")).toEqual(
+      {},
+    )
+    expect(mediaConnection({ LITELLM_API_KEY: "env" }, "http://gw", "k")).toEqual({ LITELLM_BASE_URL: "http://gw" })
+    expect(mediaConnection({}, "http://gw", undefined)).toEqual({ LITELLM_BASE_URL: "http://gw" })
+  })
+
   test("keeps served names and replaces the rest by kind", () => {
     const data = gateway("gb")
     expect(
@@ -264,6 +276,8 @@ describe("LiteLLM media models", () => {
                 mcpEnvironment: {
                   server: "media",
                   environment: {
+                    // The media server had no address: it gets the gateway's along with the models.
+                    LITELLM_BASE_URL: server.url.origin,
                     LITELLM_IMAGE_MODEL: "gb-image",
                     LITELLM_VIDEO_MODEL: "gb-video",
                     LITELLM_TTS_MODEL: "gb-tts",

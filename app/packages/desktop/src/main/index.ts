@@ -9,6 +9,7 @@ import { createEarlyWindow, earlyWindowClosed } from "./windows/early"
 import { rendererAssetsServed } from "./windows/protocol"
 import { registerRendererScheme } from "./windows/scheme"
 import { preparePython } from "./multicode-python"
+import { prepareConfig } from "./multicode-config"
 
 // This module stays small on purpose. Electron holds the ready event until the entry module has
 // finished, and the first window should be on screen before the rest of the main process — a few
@@ -19,6 +20,7 @@ configureApplication()
 if (acquireApplicationLock()) {
   captureLaunchLinks()
   preparePython()
+  prepareConfig()
   registerRendererScheme()
   // Window first, then the bundle: starting the import before ready delays ready itself, because the
   // module graph evaluates on the same thread Chromium needs to finish initialising.
