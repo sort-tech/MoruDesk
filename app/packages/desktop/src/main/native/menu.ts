@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu } from "electron"
+import { app, BrowserWindow, Menu } from "electron"
 import type { MenuItemConstructorOptions } from "electron"
 import {
   DESKTOP_MENU,
@@ -101,6 +101,18 @@ export function sendMenuCommand(win: BrowserWindow, id: string, accelerator: boo
 }
 
 function nativeMenu(menu: DesktopMenu, extra: readonly MenubarEntry[], deps: Deps): MenuItemConstructorOptions {
+  // macOS fills the Window menu itself; give its own items translated labels instead of Electron's English ones.
+  if (menu.role === "windowMenu" && !extra.length)
+    return {
+      role: "windowMenu",
+      label: nativeT(menu.labelKey),
+      submenu: [
+        { role: "minimize", label: nativeT("desktop.menu.minimize") },
+        { role: "zoom", label: nativeT("desktop.menu.zoom") },
+        { type: "separator" },
+        { role: "front", label: nativeT("desktop.menu.bringAllToFront") },
+      ],
+    }
   if (menu.role && !extra.length) return { role: nativeRole(menu.role), label: nativeT(menu.labelKey) }
 
   const items = desktopMenuWithPlugins(
@@ -133,7 +145,8 @@ function nativeItem(entry: DesktopMenuEntry, deps: Deps): MenuItemConstructorOpt
   if (entry.role)
     return {
       role: nativeRole(entry.role),
-      label: entry.labelKey ? nativeT(entry.labelKey) : undefined,
+      // The app menu's About, Hide and Quit name the app, as macOS does ("MultiCode 종료").
+      label: entry.labelKey ? nativeT(entry.labelKey, { name: app.getName() }) : undefined,
       accelerator: entry.accelerator?.macos,
     }
 

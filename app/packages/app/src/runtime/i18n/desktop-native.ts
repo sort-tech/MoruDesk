@@ -245,6 +245,13 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.removableVolumesUsage":
     "MultiCode uses files on removable volumes for projects you open and commands you run there.",
   "desktop.menu.app": "MultiCode",
+  "desktop.menu.about": "About {{name}}",
+  "desktop.menu.hide": "Hide {{name}}",
+  "desktop.menu.hideOthers": "Hide Others",
+  "desktop.menu.showAll": "Show All",
+  "desktop.menu.quit": "Quit {{name}}",
+  "desktop.menu.zoom": "Zoom",
+  "desktop.menu.bringAllToFront": "Bring All to Front",
   "desktop.menu.file": "File",
   "desktop.menu.edit": "Edit",
   "desktop.menu.view": "View",
