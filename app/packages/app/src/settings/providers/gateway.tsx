@@ -117,13 +117,17 @@ export function SettingsGateway(props: { directory: string | undefined }) {
           <TextInput
             type="password"
             value={key()}
-            placeholder={saved() ? "**********" : language.t("multicode.gateway.key.placeholder")}
+            placeholder={saved() || gateway()?.hasKey ? "**********" : language.t("multicode.gateway.key.placeholder")}
             disabled={saving()}
             autocomplete="off"
             onInput={(event) => setKey(event.currentTarget.value)}
           />
           <span class="text-11-regular text-v2-text-text-muted">
-            {saved() ? `${language.t("multicode.gateway.key.saved")} ` : ""}
+            {saved()
+              ? `${language.t("multicode.gateway.key.saved")} `
+              : gateway()?.hasKey
+                ? `${language.t("multicode.gateway.key.config")} `
+                : ""}
             {language.t("multicode.gateway.key.hint")}
           </span>
         </label>

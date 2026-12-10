@@ -207,7 +207,15 @@ export function makeMedia() {
         const active = yield* activeCredential(ctx, "litellm")
         const saved = active.credential?.type === "key" ? active.credential.key : undefined
         const connection = mediaConnection(environment, baseURL, saved)
-        const key = saved ?? environment["LITELLM_MEDIA_KEY"]
+        // The provider's own key counts too: an install that keeps it in LITELLM_API_KEY puts only
+        // `{env:LITELLM_API_KEY}` in the config, which the config already resolved. It is only used to ask the gateway;
+        // mediaConnection still copies just a saved key, so a key from the environment never lands in a file.
+        const configured = foldSettings(entries, "litellm", undefined)?.["apiKey"]
+        const key =
+          saved ??
+          environment["LITELLM_MEDIA_KEY"] ??
+          environment["LITELLM_API_KEY"] ??
+          (typeof configured === "string" && configured.length > 0 ? configured : undefined)
         const current = Object.fromEntries(Object.keys(MEDIA_FIELDS).map((name) => [name, environment[name]]))
         const state = JSON.stringify([baseURL, key, current, connection])
 

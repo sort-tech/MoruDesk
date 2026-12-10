@@ -3,7 +3,12 @@ import type { ConfigEntry } from "@opencode/client/promise"
 
 export const DEFAULT_PROVIDER_ID = "litellm"
 
-type Gateway = { providerID: string; baseURL: string }
+type Gateway = {
+  providerID: string
+  baseURL: string
+  /** True when the config gives the provider a key (e.g. `{env:LITELLM_API_KEY}` from install.cmd), without revealing it. */
+  hasKey: boolean
+}
 
 /** The global config's LiteLLM provider: the one whose id or name says LiteLLM, else `litellm`. */
 export function findGateway(entries: readonly ConfigEntry[]): Gateway | undefined {
@@ -20,7 +25,12 @@ export function findGateway(entries: readonly ConfigEntry[]): Gateway | undefine
     .map(([, info]) => info.settings?.["baseURL"])
     .findLast((value): value is string => typeof value === "string")
 
-  return { providerID, baseURL: baseURL ?? "" }
+  const apiKey = providers
+    .filter(([id]) => id === providerID)
+    .map(([, info]) => info.settings?.["apiKey"])
+    .findLast((value) => value !== undefined)
+
+  return { providerID, baseURL: baseURL ?? "", hasKey: typeof apiKey === "string" && apiKey.length > 0 }
 }
 
 export function normalizeBaseURL(value: string) {
@@ -54,7 +64,8 @@ function globalDocuments(entries: readonly ConfigEntry[]) {
 /** MultiCode: the MCP server that runs the gateway's image, video and speech tools. */
 export const MEDIA_SERVER = "media"
 
-export const MEDIA_DEFAULTS = { image: "sy-image", video: "sy-video", speech: "sy-tts", voice: "F1" } as const
+// Model names stay empty until the gateway fills them in: the media tools then pick the gateway's own models.
+export const MEDIA_DEFAULTS = { image: "", video: "", speech: "", voice: "F1" } as const
 
 export const MEDIA_VOICES = ["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"] as const
 
@@ -80,7 +91,7 @@ export function findMedia(entries: readonly ConfigEntry[]): Media | undefined {
     video: environment["LITELLM_VIDEO_MODEL"] ?? MEDIA_DEFAULTS.video,
     speech: environment["LITELLM_TTS_MODEL"] ?? MEDIA_DEFAULTS.speech,
     voice: environment["LITELLM_TTS_VOICE"] ?? MEDIA_DEFAULTS.voice,
-    hasKey: !!environment["LITELLM_MEDIA_KEY"],
+    hasKey: !!(environment["LITELLM_MEDIA_KEY"] || environment["LITELLM_API_KEY"]),
   }
 }
 

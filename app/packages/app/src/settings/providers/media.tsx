@@ -64,6 +64,7 @@ export function SettingsMedia() {
       <span class="text-12-medium">{language.t(`multicode.media.${field}`)}</span>
       <TextInput
         value={value(field)}
+        placeholder={language.t("multicode.media.auto")}
         disabled={saving() || !media()}
         spellcheck={false}
         autocomplete="off"
@@ -115,7 +116,7 @@ export function SettingsMedia() {
             </div>
           </label>
           <span class="text-11-regular text-v2-text-text-muted">
-            {language.t(media()?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
+            {language.t(media()?.hasKey || state()?.gateway?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
           </span>
           <div class="flex items-center gap-2">
             <Button type="submit" variant="neutral" size="normal" disabled={!changed() || saving() || !media()}>
