@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 15:28:16 +0900
+Subject: [PATCH] MultiCode: offer the media server's tools as plain tools,
+ outside Code Mode, so a local model finds read_image
+
+---
+ .../core/src/plugin/mcp-codemode-defaults.ts   |  6 ++++++
+ .../test/plugin/mcp-codemode-defaults.test.ts  | 18 ++++++++++++++++++
+ 2 files changed, 24 insertions(+)
+
+diff --git a/packages/core/src/plugin/mcp-codemode-defaults.ts b/packages/core/src/plugin/mcp-codemode-defaults.ts
+index b5575020..38755589 100644
+--- a/packages/core/src/plugin/mcp-codemode-defaults.ts
++++ b/packages/core/src/plugin/mcp-codemode-defaults.ts
+@@ -9,6 +9,11 @@ import { Effect } from "effect"
+ // These servers are Code Mode themselves, so OpenCode Code Mode is turned off for them (`codemode: false`).
+ const urls = [/^https:\/\/executor\.sh\/[^/]+\/mcp$/]
+ 
++// MultiCode's media server (config/mcp/media-mcp.py, run with Python) has a handful of tools a local model must find
++// on its own, such as read_image for scanned pages. Inside Code Mode a small model searches for them and gives up, so
++// they are offered as plain tools (`codemode: false`).
++const media = /(^|[\\/])media-mcp\.(py|ps1)$/
++
+ // PostHog wraps all of its tools in one server-side Code Mode tool unless the client asks for "tools" mode, so OpenCode
+ // Code Mode stays on and PostHog's is turned off. PostHog also reads `?mode=`, but the header wins over it and leaves
+ // the URL, which stored credentials are keyed by, unchanged.
+@@ -23,6 +28,7 @@ export const Plugin = define({
+         if (server.codemode !== undefined) continue
+         if (server.type === "local") {
+           if (server.command[0] === "executor" && server.command[1] === "mcp") server.codemode = false
++          if (server.command.some((part) => media.test(part))) server.codemode = false
+           continue
+         }
+         if (!URL.canParse(server.url)) continue
+diff --git a/packages/core/test/plugin/mcp-codemode-defaults.test.ts b/packages/core/test/plugin/mcp-codemode-defaults.test.ts
+index 8f1eef29..9ff11394 100644
+--- a/packages/core/test/plugin/mcp-codemode-defaults.test.ts
++++ b/packages/core/test/plugin/mcp-codemode-defaults.test.ts
+@@ -19,6 +19,24 @@ it.effect("applies Code Mode defaults for known MCP servers unless codemode is c
+         codemode: false,
+       },
+       { name: "executor local", server: { type: "local", command: ["executor", "mcp"] }, codemode: false },
++      {
++        name: "MultiCode media",
++        server: {
++          type: "local",
++          command: ["C:\\MultiCode\\python.exe", "C:\\Users\\u\\.config\\opencode\\mcp\\media-mcp.py"],
++        },
++        codemode: false,
++      },
++      {
++        name: "MultiCode media (posix)",
++        server: { type: "local", command: ["/usr/bin/python3", "/home/u/.config/opencode/mcp/media-mcp.py"] },
++        codemode: false,
++      },
++      {
++        name: "other local",
++        server: { type: "local", command: ["python", "my-media-mcp.py.bak"] },
++        codemode: undefined,
++      },
+       {
+         name: "cloudflare code mode",
+         server: { type: "remote", url: "https://mcp.cloudflare.com/mcp/" },

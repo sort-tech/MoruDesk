@@ -136,6 +136,54 @@ def to_number(s: pd.Series, report=True) -> pd.Series:
     return n
 
 
+_NUMBER_CELL = re.compile(r"^\(?[△▲+-]?\s*(KRW|[₩￦$€¥])?\s*[\d,]+(\.\d+)?\s*(원|%)?\)?$")
+_SEPARATOR_ROW = re.compile(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$")
+
+
+def from_markdown(source, table=0, numbers=True):
+    """마크다운 표(read_image 가 돌려준 글, 또는 그 글을 저장한 .md 파일 경로)를 표로.
+    table=0 첫 번째 표, table="all" 모든 표의 목록. 숫자처럼 보이는 열은 to_number 로 숫자로 바꾼다.
+    읽은 글을 스크립트에 손으로 옮겨 적지 말고 이 함수에 .md 경로를 넣는다 (옮겨 적다 숫자가 틀린다)."""
+    text = str(source)
+    if "\n" not in text and "|" not in text and Path(text).expanduser().is_file():
+        text = Path(text).expanduser().read_text(encoding="utf-8")
+    blocks, current = [], []
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("|"):
+            current.append(line)
+        elif current:
+            blocks.append(current)
+            current = []
+    if current:
+        blocks.append(current)
+    frames = []
+    for block in blocks:
+        rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in block if not _SEPARATOR_ROW.match(line)]
+        if len(rows) < 2:
+            continue
+        width = max(len(row) for row in rows)
+        rows = [row + [""] * (width - len(row)) for row in rows]
+        header, seen = [], {}
+        for no, name in enumerate(rows[0]):
+            name = name or f"열{no + 1}"
+            seen[name] = seen.get(name, 0) + 1
+            header.append(name if seen[name] == 1 else f"{name}_{seen[name]}")
+        df = pd.DataFrame(rows[1:], columns=header).replace("", None)
+        if numbers:
+            for col in df.columns:
+                cells = df[col].dropna().astype(str).str.strip()
+                cells = cells[cells != "-"]
+                if len(cells) and cells.str.match(_NUMBER_CELL).mean() >= 0.8:
+                    df[col] = to_number(df[col])
+        frames.append(df)
+    if not frames:
+        raise ValueError("마크다운 표(| 로 시작하는 줄)를 찾지 못했습니다.")
+    if table == "all":
+        return frames
+    return frames[table]
+
+
 def to_date(s: pd.Series) -> pd.Series:
     """날짜 글자를 날짜로. "2026.01.05" "2026-01-05" "20260105" "2026/1/5" 모두."""
     if pd.api.types.is_datetime64_any_dtype(s):

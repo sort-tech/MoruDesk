@@ -8,6 +8,7 @@
 #   LITELLM_TTS_MODEL    음성 모델 이름 (같음)
 #   LITELLM_TTS_VOICE    기본 목소리 (없으면 서버 기본값)
 #   LITELLM_VISION_MODEL 그림을 읽는 채팅 모델 이름 (read_image, 게이트웨이에서 자동으로 채움)
+#   LITELLM_VISION_MAX_SIDE read_image 가 보내기 전에 줄이는 그림의 긴 변 (기본 2400 화소)
 import base64
 import json
 import os
@@ -160,6 +161,28 @@ TOOLS = [
 ]
 
 
+# 그림 읽기 모델은 화소 수만큼 느려진다 (200dpi 로 바꾼 A4 가로 쪽은 600만 화소). 긴 변을 이만큼으로 줄여 보낸다.
+READ_MAX_SIDE = int(env("LITELLM_VISION_MAX_SIDE", "2400"))
+
+
+def shrink(f, mime):
+    """긴 변이 READ_MAX_SIDE 보다 큰 그림은 줄여 PNG 로. Pillow 가 없거나 못 여는 그림은 그대로 보낸다."""
+    data = f.read_bytes()
+    try:
+        from io import BytesIO
+        from PIL import Image
+        with Image.open(BytesIO(data)) as img:
+            if max(img.size) <= READ_MAX_SIDE:
+                return data, mime
+            img = img.convert("RGB")
+            img.thumbnail((READ_MAX_SIDE, READ_MAX_SIDE), Image.LANCZOS)
+            out = BytesIO()
+            img.save(out, "PNG", optimize=True)
+            return out.getvalue(), "image/png"
+    except Exception:
+        return data, mime
+
+
 def call(name, a):
     if name == "generate_image":
         body = {"model": model(IMAGE_MODEL, "이미지"), "prompt": a["prompt"], "n": 1}
@@ -214,9 +237,10 @@ def call(name, a):
             raise RuntimeError(f"파일이 없습니다: {f}")
         if not mime:
             raise RuntimeError("png, jpg, webp, gif 이미지만 읽을 수 있습니다. PDF 는 쪽을 PNG 로 바꾼 뒤 넣으세요 (pdf 스킬 참고).")
-        if f.stat().st_size > 20 * 1024 * 1024:
+        data, mime = shrink(f, mime)
+        if len(data) > 20 * 1024 * 1024:
             raise RuntimeError("이미지가 20MB 보다 큽니다. 해상도를 줄여 다시 저장한 뒤 넣으세요.")
-        image = base64.b64encode(f.read_bytes()).decode("ascii")
+        image = base64.b64encode(data).decode("ascii")
         body = {
             "model": model(VISION_MODEL, "그림 읽기"),
             "temperature": 0,
@@ -230,7 +254,17 @@ def call(name, a):
         text = ((reply.get("choices") or [{}])[0].get("message") or {}).get("content")
         if not text:
             raise RuntimeError("모델이 빈 답을 돌려주었습니다. 이미지를 더 크게(해상도 높게) 해서 다시 해 보세요.")
-        return f"[{f.name} 을(를) {VISION_MODEL} 로 읽은 결과]\n{text}"
+        # 읽은 글을 generated/<그림 이름>.md 로 남긴다: 표를 스크립트에 손으로 옮겨 적지 않고 mc.from_markdown(경로) 로
+        # 읽게. 사용자 폴더의 그림이면 그 옆 generated/ 에 둬서 사용자 파일(같은 이름의 .md)을 덮어쓰지 않는다.
+        folder = f.parent if f.parent.name == "generated" else f.parent / "generated"
+        saved = folder / f"{f.stem}.md"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            saved.write_text(text, encoding="utf-8")
+            note = f"\n\n(저장: {saved} — 표는 data-analysis 의 mc.from_markdown(r\"{saved}\") 로 읽으세요. 숫자를 손으로 옮겨 적지 마세요.)"
+        except OSError:
+            note = ""
+        return f"[{f.name} 을(를) {VISION_MODEL} 로 읽은 결과]\n{text}{note}"
     raise RuntimeError(f"알 수 없는 도구: {name}")
 
 

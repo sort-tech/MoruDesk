@@ -74,6 +74,18 @@ for no in [3, 4]:                                   # 읽을 쪽 번호
     print(path)
 ```
 그다음 쪽마다 `read_image` 도구에 출력된 절대 경로를 넣는다. 질문을 생략하면 글자와 표를 그대로(표는 마크다운 표로) 옮겨 준다. 특정 내용만 필요하면 question 에 적는다 (예: "합계 행의 금액만").
+- 읽은 글은 `generated/<그림 이름>.md` 로 저장된다 (예: `generated/스캔_1쪽.md`). 큰 그림은 도구가 알아서 줄여 보낸다.
+- 표를 엑셀로 옮길 때는 숫자를 스크립트에 손으로 옮겨 적지 말고 그 `.md` 를 읽는다:
+```python
+import sys, os
+sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
+import mc_data as mc
+df = mc.from_markdown("generated/스캔_1쪽.md")          # 첫 번째 표. 숫자 열은 숫자로 ("(30,000)"·"△5,000" = 음수)
+본문 = mc.drop_total_rows(df)                             # 합계 행 빼고
+mc.check_total("매출", df.loc[mc.total_rows(df), "매출"].sum(), 본문["매출"].sum())  # 표의 합계와 맞는지
+mc.save(df, "스캔_1쪽_표.xlsx")
+```
+- 시간 초과로 실패하면 한 번 더 시도한다 (게이트웨이가 바쁠 때가 있다).
 - 한 번에 한 쪽씩. 쪽이 많으면 필요한 쪽만 고르고, 몇 쪽을 읽었는지 사용자에게 알린다.
 - 숫자가 중요한 표는 읽은 결과의 합계를 다시 계산해 맞는지 확인한다. 안 맞거나 [불명확] 이 있으면 그렇다고 알린다.
 - read_image 가 "그림을 읽을 수 있는 모델이 없다" 고 하면, 이 PC 에서는 스캔본을 읽을 수 없다고 알린다.
