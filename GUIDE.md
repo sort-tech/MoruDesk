@@ -320,7 +320,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 - GitHub `sort-tech/MultiCode` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
 - 받은 버전은 `.config\opencode\.multicode-version` 에 기록, 같으면 건너뜀.
 - 끝에 휴대용 파이썬도 새 버전이 있으면 갱신합니다(설치돼 있는 PC 만).
-- 배포: `config\` 수정 → 커밋 → GitHub 에서 새 릴리즈(`v1.1.0` 등) 생성 → 각 PC 다음 날 09:00 반영.
+- 배포: `config\` 수정 → main 반영 → `app/VERSION` 올리고 `app-vX.Y.Z` 태그 푸시 → 각 PC 다음 날 09:00 반영. 설정만 담은 릴리즈(`v1.1.0` 등)는 만들지 않습니다 (Latest 가 되어 설치된 앱의 자동 업데이트가 멈춤). 자세한 순서는 [RELEASE.md](RELEASE.md).
 - 비공개 저장소로 바꾸면 PC 마다 `MULTICODE_GITHUB_TOKEN` 환경변수(읽기 전용 토큰)가 필요합니다.
 
 PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 ANSI 로 읽으므로 한글이 들어간 `.ps1` 은 **UTF-8 BOM** 으로 저장합니다. `opencode.json` 은 BOM 없이 저장합니다.
@@ -371,7 +371,7 @@ git checkout <UPSTREAM 에 적힌 태그>
 git am ../MultiCode/app/patches/*.patch
 ```
 
-- 빌드는 GitHub Actions `build-app` 이 합니다. `app/` 을 고친 PR 을 올리면 Windows 설치 파일이 실행 결과 Artifacts 에, `app/VERSION` 과 같은 `app-v1.0.0` 형식의 태그를 푸시하면 GitHub 릴리즈에 올라갑니다. 앱에 보이는 버전은 공식 OpenCode 버전이 아니라 `app/VERSION`(1.0.0 부터 시작)입니다. 로컬 빌드 명령은 워크플로 파일(`.github/workflows/`)의 단계를 그대로 따르면 됩니다(앱은 TypeScript + Bun, 데스크톱 껍데기는 Tauri/Rust).
+- 빌드는 GitHub Actions `build-app` 이 합니다. `app/` 을 고친 PR 을 올리면 Windows 설치 파일이 실행 결과 Artifacts 에, `app/VERSION` 과 같은 `app-v1.0.0` 형식의 태그를 푸시하면 GitHub 릴리즈에 올라갑니다. 앱에 보이는 버전은 공식 OpenCode 버전이 아니라 `app/VERSION`(1.0.0 부터 시작)입니다. 로컬 빌드 명령은 워크플로 파일(`.github/workflows/`)의 단계를 그대로 따르면 됩니다(앱은 TypeScript + Bun, 데스크톱 껍데기는 Tauri/Rust). 배포 순서는 [RELEASE.md](RELEASE.md).
 - 공식 버전을 올릴 때는 `UPSTREAM` 의 태그만 바꾸고 패치가 그대로 적용되는지 확인합니다.
 
 ### 알아 둘 점
