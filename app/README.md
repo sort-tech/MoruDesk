@@ -34,6 +34,7 @@
 | 0026 | 이미지·영상·음성 도구(`generate_image`, `generate_video`·`video_status`, `generate_speech`, 코드 모드로 부른 경우 포함)가 저장한 파일을 그 도구 줄 아래에 **미리보기**로 보여 줌: 이미지는 썸네일(누르면 크게 보기), 영상·음성은 재생기. 줄이 접혀 있어도 보이고, 모델에는 아무것도 더 보내지 않음. 답변 글의 이미지 경로(`…/a.png`)에도 썸네일을 붙이되, 도구 줄에 이미 나온 파일은 다시 붙이지 않음. |
 | 0027 | Windows setup 에 저장소의 `config/`(지침·명령·스킬·`media-mcp.py`)를 `resources\config` 로 넣고, 앱이 켜질 때 `%USERPROFILE%\.config\opencode` 에 넣음. 앱이 넣은 그대로인 파일만 갱신하고 사용자가 고치거나 지운 파일은 그대로 둠(`.multicode-config.json` 에 해시 기록, 처음 들어갈 때 다른 파일은 `.multicode-backup\` 에 보관). `opencode.json` 에 `media` 도구(앱의 파이썬 + `media-mcp.py`)를 등록하고, 게이트웨이 주소·키가 비어 있으면 저장된 게이트웨이 설정으로 채움. Setup.exe 하나로 작업 카드·`/image` `/ppt` `/word` `/excel` `/voice` 가 동작. |
 | 0028 | 미디어 미리보기 보완: 경로는 드라이브(`C:\`)나 공백·따옴표·괄호 뒤의 `/` 에서만 시작(`1/2`, `이미지/영상`, `https://` 를 경로로 잡지 않음). 같은 파일은 `\`·`/`·대소문자(Windows) 차이와 상관없이 한 답변에 한 번만 표시(도구 줄의 미리보기가 있으면 답변 속 재생기를 빼고, 순서가 바뀌어도 마찬가지). |
+| 0030 | 왼쪽 세션 목록이 프로젝트별 탭 그룹으로 묶여 있으면 그 아래 세션 행마다 붙던 프로젝트 아이콘(`D`, `O`, `T` 등)을 숨김. 그룹 머리가 이미 프로젝트를 알려 주므로 반복하지 않음. 수동 그룹·묶이지 않은 행은 그대로. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
