@@ -57,13 +57,14 @@ Subject: [PATCH] MoruDesk: new name, app ID, install folder and icon; the
  packages/desktop/icons/prod/icon.png          | Bin 190179 -> 282888 bytes
  .../desktop/resources/windows/installer.nsh   |  48 +++++++++++-
  packages/desktop/script/copy-metainfo.ts      |   5 +-
+ packages/desktop/script/pack.ts               |   5 +-
  packages/desktop/src/main/identity.test.ts    |  42 +++++------
  packages/desktop/src/main/identity.ts         |  24 +++---
  .../desktop/src/main/windows/appearance.ts    |   2 +-
  packages/desktop/src/main/windows/early.ts    |   2 +-
  packages/desktop/src/renderer/index.html      |   2 +-
  .../ui/src/components/multicode-glyphs.tsx    |  26 ++++---
- 58 files changed, 201 insertions(+), 148 deletions(-)
+ 59 files changed, 205 insertions(+), 149 deletions(-)
 
 diff --git a/packages/app/src/app.tsx b/packages/app/src/app.tsx
 index 4c3e98bf..145cf502 100644
@@ -185259,7 +185260,7 @@ z&3|e9+fR+J?|=V^(Vc&C{P&gdcOM_n`%B|%UmnL#j!plg<IkTQMZqgifXKchF#Vrz
 c_D}fw|IdHZC&I|33;+NC07*qoM6N<$f@%G`=>Px#
 
 diff --git a/packages/desktop/resources/windows/installer.nsh b/packages/desktop/resources/windows/installer.nsh
-index 26511142..818ccbab 100644
+index 26511142..f27f2d6d 100644
 --- a/packages/desktop/resources/windows/installer.nsh
 +++ b/packages/desktop/resources/windows/installer.nsh
 @@ -1,12 +1,48 @@
@@ -185276,7 +185277,7 @@ index 26511142..818ccbab 100644
  
 +; MoruDesk: MultiCode 1.0.x used the official OpenCode app ID, so it is installed in
 +; %LOCALAPPDATA%\Programs\ai.opencode.desktop (with MultiCode.exe) and keeps its data in %APPDATA%\ai.opencode.desktop.
-+; Before this install, that app and the CLI it started are stopped, its data (settings, drafts, window positions,
++; Before this install, that app and its CLI (in the install folder or the data folder's cli\) are stopped, its data (settings, drafts, window positions,
 +; not the caches, logs or its copies of the CLI) is copied into this app's data folder unless that already exists,
 +; and it is uninstalled. Its data folder stays, sessions and the gateway key live in OpenCode's own folders and are
 +; untouched. Only a folder holding MultiCode.exe is touched, so an official OpenCode install is left alone.
@@ -185288,7 +185289,7 @@ index 26511142..818ccbab 100644
 +  ${If} ${FileExists} "${OLD_MULTICODE_DIR}\MultiCode.exe"
 +    nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM MultiCode.exe`
 +    Pop $0
-+    nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process opencode-cli -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\ai.opencode.desktop\cli\*' } | Stop-Process -Force"`
++    nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process opencode-cli -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\ai.opencode.desktop\*' } | Stop-Process -Force"`
 +    Pop $0
 +    Sleep 1000
 +    ${IfNot} ${FileExists} "$APPDATA\${APP_ID}\*.*"
@@ -185361,6 +185362,22 @@ index 0ad4b3e4..b5688289 100644
  
  const summary = `Open source AI coding agent${channel !== "prod" ? ` (${channel})` : ""}`
  
+diff --git a/packages/desktop/script/pack.ts b/packages/desktop/script/pack.ts
+index b9d9271c..05d9203d 100644
+--- a/packages/desktop/script/pack.ts
++++ b/packages/desktop/script/pack.ts
+@@ -36,7 +36,10 @@ if (app) {
+   // The installer uses the channel's icons; the rest of the app is already built and signed.
+   await $`bun ./script/copy-icons.ts ${resolveChannel()}`
+   await $`bunx electron-builder ${flags} --prepackaged ${app}`
+-  await cp(`dist/opencode-desktop-win-${cli.cpu}.exe`, path.join(out, `opencode-desktop-win-${cli.cpu}.exe`))
++  // MoruDesk: the setup is named MoruDesk-Setup-<version>.exe (electron-builder.config.ts), so copy whatever was built.
++  const setups = (await readdir("dist")).filter((file) => file.endsWith(".exe") && !file.includes("__uninstaller"))
++  if (setups.length === 0) throw new Error("electron-builder made no Windows setup in dist/")
++  await Promise.all(setups.map((file) => cp(path.join("dist", file), path.join(out, file))))
+ }
+ 
+ if (!app && os === "linux") {
 diff --git a/packages/desktop/src/main/identity.test.ts b/packages/desktop/src/main/identity.test.ts
 index 11798b83..53f58217 100644
 --- a/packages/desktop/src/main/identity.test.ts
