@@ -36,7 +36,10 @@ if (app) {
   // The installer uses the channel's icons; the rest of the app is already built and signed.
   await $`bun ./script/copy-icons.ts ${resolveChannel()}`
   await $`bunx electron-builder ${flags} --prepackaged ${app}`
-  await cp(`dist/opencode-desktop-win-${cli.cpu}.exe`, path.join(out, `opencode-desktop-win-${cli.cpu}.exe`))
+  // MoruDesk: the setup is named MoruDesk-Setup-<version>.exe (electron-builder.config.ts), so copy whatever was built.
+  const setups = (await readdir("dist")).filter((file) => file.endsWith(".exe") && !file.includes("__uninstaller"))
+  if (setups.length === 0) throw new Error("electron-builder made no Windows setup in dist/")
+  await Promise.all(setups.map((file) => cp(path.join("dist", file), path.join(out, file))))
 }
 
 if (!app && os === "linux") {

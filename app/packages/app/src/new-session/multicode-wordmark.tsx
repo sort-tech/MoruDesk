@@ -6,11 +6,11 @@ export function MultiCodeWordmark() {
   return (
     <div
       data-component="new-session-wordmark"
-      aria-label="MultiCode"
+      aria-label="MoruDesk"
       role="img"
       class="pointer-events-none mx-auto w-full max-w-[720px] text-v2-background-bg-inverse"
     >
-      <div data-slot="wordmark-box" class="relative mx-auto aspect-[228/42] w-4/5">
+      <div data-slot="wordmark-box" class="relative mx-auto aspect-[234/42] w-4/5">
         <svg viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`} fill="none" class="block size-full overflow-visible">
           <g class="opacity-[0.16]">
             {MULTICODE_LETTERS.map((letter) => (

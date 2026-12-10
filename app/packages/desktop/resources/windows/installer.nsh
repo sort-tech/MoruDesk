@@ -1,11 +1,61 @@
 ; electron-builder names a one-click per-user install directory after the package name, which every
 ; channel shares, so OpenCode, OpenCode Beta and OpenCode Dev all installed into one "@opencodedesktop"
 ; directory and each channel's installer and uninstaller replaced or deleted the others' files.
-; Each channel now installs into a directory named after its app ID, like its data directory.
+; Each channel now installs into a directory named after its product, "MoruDesk", "MoruDesk Beta" or "MoruDesk Dev".
 ; Only the installer moves, and NSIS rejects a variable that the uninstaller build never sets.
 !ifndef BUILD_UNINSTALLER
   Var /GLOBAL sharedInstallDir
+  Var /GLOBAL movedTaskbarPin
 !endif
+
+; MoruDesk: MultiCode 1.0.x used the official OpenCode app ID, so it is installed in
+; %LOCALAPPDATA%\Programs\ai.opencode.desktop (with MultiCode.exe) and keeps its data in %APPDATA%\ai.opencode.desktop.
+; Before this install, that app and its CLI (in the install folder or the data folder's cli\) are stopped, its data (settings, drafts, window positions,
+; not the caches, logs or its copies of the CLI) is copied into this app's data folder unless that already exists,
+; and it is uninstalled. Its data folder stays, sessions and the gateway key live in OpenCode's own folders and are
+; untouched. Only a folder holding MultiCode.exe is touched, so an official OpenCode install is left alone.
+!define OLD_MULTICODE_DIR "$LOCALAPPDATA\Programs\ai.opencode.desktop"
+!define OLD_MULTICODE_DATA "$APPDATA\ai.opencode.desktop"
+; electron-builder's registry GUID for the app ID ai.opencode.desktop (UUID v5 in its namespace).
+!define OLD_MULTICODE_GUID "d074f30d-5f88-5885-b075-be1348cc7676"
+
+!macro moveFromMultiCode
+  StrCpy $movedTaskbarPin ""
+  ${If} ${FileExists} "${OLD_MULTICODE_DIR}\MultiCode.exe"
+    nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM MultiCode.exe`
+    Pop $0
+    ; This installer is 32-bit: its own PowerShell cannot read a 64-bit process's path, so use the 64-bit one.
+    StrCpy $1 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    ${IfNot} ${FileExists} $1
+      StrCpy $1 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
+    ${EndIf}
+    nsExec::Exec `"$1" -NoProfile -NonInteractive -Command "Get-Process opencode-cli -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\ai.opencode.desktop\*' } | Stop-Process -Force"`
+    Pop $0
+    Sleep 1000
+    ${IfNot} ${FileExists} "$APPDATA\${APP_ID}\*.*"
+    ${AndIf} ${FileExists} "${OLD_MULTICODE_DATA}\*.*"
+      ; robocopy exits 0 to 7 when it copied what it could; a file it could not copy is left out.
+      nsExec::Exec `"$SYSDIR\robocopy.exe" "${OLD_MULTICODE_DATA}" "$APPDATA\${APP_ID}" /E /R:0 /W:0 /NP /NJH /NJS /NFL /NDL /XD cli logs Cache "Code Cache" compile-cache Crashpad GPUCache GPUPersistentCache GrShaderCache ShaderCache DawnGraphiteCache DawnWebGPUCache Dictionaries /XF lockfile .updaterId *.bdic`
+      Pop $0
+    ${EndIf}
+    ; _?= runs the uninstaller in place and waits for it. It keeps the data folder (no deleteAppDataOnUninstall).
+    ${If} ${FileExists} "${OLD_MULTICODE_DIR}\Uninstall MultiCode.exe"
+      ExecWait `"${OLD_MULTICODE_DIR}\Uninstall MultiCode.exe" /S _?=${OLD_MULTICODE_DIR}`
+    ${EndIf}
+    RMDir /r "${OLD_MULTICODE_DIR}"
+    ; Run from here the old uninstaller leaves its Add/Remove Programs entry and shortcuts behind (seen on Windows 11
+    ; with 1.0.4, though it removes them when started on its own), so remove them too. Start menu and desktop only:
+    ; opencode:// is registered again by this app each time it starts.
+    Delete "$DESKTOP\MultiCode.lnk"
+    Delete "$SMPROGRAMS\MultiCode.lnk"
+    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${OLD_MULTICODE_GUID}"
+    DeleteRegKey HKCU "Software\${OLD_MULTICODE_GUID}"
+    ${If} ${FileExists} "$QUICKLAUNCH\User Pinned\TaskBar\MultiCode.lnk"
+      Delete "$QUICKLAUNCH\User Pinned\TaskBar\MultiCode.lnk"
+      StrCpy $movedTaskbarPin "1"
+    ${EndIf}
+  ${EndIf}
+!macroend
 
 !macro customInit
   StrCpy $sharedInstallDir ""
@@ -21,8 +71,10 @@
         DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
       !endif
     ${EndIf}
-    StrCpy $INSTDIR "$R0\${APP_ID}"
+    StrCpy $INSTDIR "$R0\${PRODUCT_FILENAME}"
   ${EndIf}
+  ; Before the install, so the old uninstaller cannot remove what this one registers (the opencode:// link).
+  !insertmacro moveFromMultiCode
 !macroend
 
 !macro customInstall
@@ -31,6 +83,10 @@
   nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant "*S-1-15-2-2:(OI)(CI)(RX)"'
   Pop $0
   !insertmacro leaveSharedInstall
+  ${If} $movedTaskbarPin == "1"
+    CreateShortCut "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
+    WinShell::SetLnkAUMI "$QUICKLAUNCH\User Pinned\TaskBar\${SHORTCUT_NAME}.lnk" "${APP_ID}"
+  ${EndIf}
 !macroend
 
 ; Removes this channel's files from the shared directory, and the directory with the files every
@@ -196,7 +252,7 @@
         ${StdUtils.GetParentPath} $R5 $R1
         ${If} $R1 == "$R5\${APP_FILENAME}"
           !insertmacro removeStagedUpdates $R1
-          StrCpy $R1 "$R5\${APP_ID}"
+          StrCpy $R1 "$R5\${PRODUCT_FILENAME}"
         ${EndIf}
         StrCpy $R4 "${STAGED_PACKAGE_HASH}" 16
         ; The app stages its downloaded update again on every start until it installs. Staging renames the

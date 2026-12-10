@@ -233,18 +233,18 @@ const normalizeScript = (script?: string) => (script === "Aran" ? "Arab" : scrip
 
 export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.microphoneUsage":
-    "MultiCode uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
-  "desktop.cameraUsage": "MultiCode lets websites you allow in the browser pane use your camera.",
+    "MoruDesk uses your microphone for voice calls and lets websites you allow in the browser pane use it.",
+  "desktop.cameraUsage": "MoruDesk lets websites you allow in the browser pane use your camera.",
   "desktop.documentsFolderUsage":
-    "MultiCode uses files in your Documents folder for projects you open and commands you run there.",
-  "desktop.desktopFolderUsage": "MultiCode uses files on your Desktop for projects you open and commands you run there.",
+    "MoruDesk uses files in your Documents folder for projects you open and commands you run there.",
+  "desktop.desktopFolderUsage": "MoruDesk uses files on your Desktop for projects you open and commands you run there.",
   "desktop.downloadsFolderUsage":
-    "MultiCode uses files in your Downloads folder for projects you open and commands you run there.",
+    "MoruDesk uses files in your Downloads folder for projects you open and commands you run there.",
   "desktop.networkVolumesUsage":
-    "MultiCode uses files on network volumes for projects you open and commands you run there.",
+    "MoruDesk uses files on network volumes for projects you open and commands you run there.",
   "desktop.removableVolumesUsage":
-    "MultiCode uses files on removable volumes for projects you open and commands you run there.",
-  "desktop.menu.app": "MultiCode",
+    "MoruDesk uses files on removable volumes for projects you open and commands you run there.",
+  "desktop.menu.app": "MoruDesk",
   "desktop.menu.about": "About {{name}}",
   "desktop.menu.hide": "Hide {{name}}",
   "desktop.menu.hideOthers": "Hide Others",
@@ -293,11 +293,11 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.menu.nextProject": "Next Project",
   "desktop.menu.minimize": "Minimize",
   "desktop.menu.maximize": "Maximize",
-  "desktop.menu.documentation": "MultiCode Documentation",
+  "desktop.menu.documentation": "MoruDesk Documentation",
   "desktop.menu.supportForum": "Support Forum",
   "desktop.menu.shareFeedback": "Share Feedback",
   "desktop.menu.reportBug": "Report a Bug",
-  "desktop.menu.ariaLabel": "MultiCode menu",
+  "desktop.menu.ariaLabel": "MoruDesk menu",
 
   "desktop.cli.installed.title": "CLI Installed",
   "desktop.cli.installed.message": "CLI installed to {{path}}\n\nRestart your terminal to use the 'opencode' command.",
@@ -308,9 +308,9 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.recovery.action.exportLogs": "Export Logs",
   "desktop.recovery.action.keepWaiting": "Keep Waiting",
   "desktop.recovery.action.quit": "Quit",
-  "desktop.recovery.loadFailed": "MultiCode failed to load",
-  "desktop.recovery.terminated": "MultiCode window terminated unexpectedly",
-  "desktop.recovery.unresponsive": "MultiCode is not responding",
+  "desktop.recovery.loadFailed": "MoruDesk failed to load",
+  "desktop.recovery.terminated": "MoruDesk window terminated unexpectedly",
+  "desktop.recovery.unresponsive": "MoruDesk is not responding",
   "desktop.recovery.unresponsive.detail": "You can relaunch the app, open the logs, or keep waiting.",
   "desktop.recovery.loadFailed.detail": "Window: {{window}}\nURL: {{url}}\nError: {{code}} {{description}}",
   "desktop.recovery.terminated.detail": "Window: {{window}}\nReason: {{reason}}\nCode: {{code}}",
@@ -328,7 +328,7 @@ export const DESKTOP_NATIVE_ENGLISH = {
   "desktop.contextMenu.spellcheck": "Spellcheck",
   "desktop.contextMenu.spellcheckLanguages": "Spellcheck Languages",
 
-  "desktop.backgroundNotice.message": "MultiCode keeps running in the background",
+  "desktop.backgroundNotice.message": "MoruDesk keeps running in the background",
   "desktop.backgroundNotice.detail":
     "Your sessions, terminals and MCP servers keep going after you quit. You can change this anytime in Settings > General.",
   "desktop.backgroundNotice.quit": "Quit",

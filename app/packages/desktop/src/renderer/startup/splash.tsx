@@ -1,8 +1,9 @@
-import { Splash } from "@opencode/ui/logo"
 import { Wordmark } from "@opencode/ui/wordmark"
 import type { Platform } from "@opencode/app/desktop"
 import { onCleanup, onMount, Show } from "solid-js"
 import "./splash.css"
+// MoruDesk: the app icon on the loading screen, in place of the pixel logo.
+import icon from "./morudesk-icon.png"
 
 export function LoadingSplash(props: {
   deep: boolean
@@ -57,7 +58,7 @@ export function LoadingSplash(props: {
             "bg-v2-background-bg-base": !props.deep,
           }}
         >
-          <Splash class="w-16 h-20 opacity-50 animate-pulse" />
+          <img src={icon} alt="" draggable={false} class="size-24 select-none animate-pulse" />
         </div>
       }
     >

@@ -1,10 +1,10 @@
 {
   "groups": [
     {
-      "name": "OpenCode",
+      "name": "MoruDesk",
       "layers": [
         {
-          "name": "OpenCode",
+          "name": "MoruDesk",
           "image-name": "icon.png",
           "glass": false
         }

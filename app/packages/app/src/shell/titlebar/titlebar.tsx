@@ -1168,7 +1168,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                           data-slot="vertical-tabs-version"
                                           class="shrink-0 select-none px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
                                         >
-                                          {`MultiCode v${version()}`}
+                                          {`MoruDesk v${version()}`}
                                         </div>
                                       )}
                                     </Show>

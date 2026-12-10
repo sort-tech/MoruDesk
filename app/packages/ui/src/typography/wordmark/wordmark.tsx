@@ -25,7 +25,7 @@ export function Wordmark(
             stroke={props.outline ? "currentColor" : undefined}
             stroke-width={props.outline ? 1 : undefined}
           >
-            {/* MultiCode: the 228×42 glyphs scaled into this 720×129 box, centred. */}
+            {/* MultiCode: the app's pixel glyphs (MoruDesk: 234×42) scaled into this 720×129 box, centred. */}
             <g transform={`translate(${(720 - MULTICODE_WIDTH * (129 / MULTICODE_HEIGHT)) / 2} 0) scale(${129 / MULTICODE_HEIGHT})`}>
               {MULTICODE_LETTERS.map((letter) => (
                 <path pathLength={props.outline ? 1 : undefined} d={letter.d} />

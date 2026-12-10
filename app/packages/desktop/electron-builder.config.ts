@@ -41,10 +41,11 @@ function resolveChannel() {
   return "dev"
 }
 
+// MoruDesk: its own app IDs (see src/main/identity.ts).
 const APP_IDS = {
-  dev: "ai.opencode.desktop.dev",
-  beta: "ai.opencode.desktop.beta",
-  prod: "ai.opencode.desktop",
+  dev: "ai.morudesk.desktop.dev",
+  beta: "ai.morudesk.desktop.beta",
+  prod: "ai.morudesk.desktop",
 } as const
 
 // The update service answers a multi-range request that carries electron-updater's `Cache-Control: no-cache` with the
@@ -213,10 +214,13 @@ const getBase = (appId: string): Configuration => {
       target: ["dmg", "zip"],
     },
     protocols: {
-      name: "MultiCode",
+      name: "MoruDesk",
       schemes: ["opencode"],
     },
     win: {
+      // MoruDesk: the setup is named for people who download it, e.g. MoruDesk-Setup-1.0.5.exe. latest.yml names it,
+      // so the updater follows whatever it is called.
+      artifactName: "MoruDesk-Setup-${version}.${ext}",
       icon: `resources/icons/icon.ico`,
       target: ["nsis"],
       verifyUpdateCodeSignature: false,
@@ -269,7 +273,7 @@ function getChannelConfig() {
       return {
         ...base,
         appId,
-        productName: "MultiCode Dev",
+        productName: "MoruDesk Dev",
         publish: updateFeed("dev"),
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
@@ -283,8 +287,8 @@ function getChannelConfig() {
       return {
         ...base,
         appId,
-        productName: "MultiCode Beta",
-        protocols: { name: "MultiCode Beta", schemes: ["opencode"] },
+        productName: "MoruDesk Beta",
+        protocols: { name: "MoruDesk Beta", schemes: ["opencode"] },
         publish: updateFeed("beta"),
         deb: { fpm: [...previewCompressionFpm("deb"), metainfoFpm(appId)] },
         rpm: {
@@ -298,8 +302,8 @@ function getChannelConfig() {
       return {
         ...base,
         appId,
-        productName: "MultiCode",
-        protocols: { name: "MultiCode", schemes: ["opencode"] },
+        productName: "MoruDesk",
+        protocols: { name: "MoruDesk", schemes: ["opencode"] },
         // An Icon Composer package compiles to Assets.car, which macOS 26 and later draw the app icon from
         // (Dock, Finder, system dialogs and the system icon styles). Older macOS keeps using the ICNS.
         mac: { ...base.mac, icon: "resources/icons/icon.icon" },
