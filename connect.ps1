@@ -5,7 +5,7 @@
 .DESCRIPTION
   1) 터널 주소는 기본값 llm-test.opsora.dev, 포트 4100. 바꿀 때만 config.json 의 tunnel.hostname/localport
      (예전 패키지는 site.txt) 또는 인자로 덮어씀
-  2) 앱이 없으면 같은 폴더의 MultiCode-Setup*.exe 를 실행해 설치
+  2) 앱이 없을 때만 같은 폴더의 MultiCode-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감)
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
@@ -71,9 +71,8 @@ function Find-App {
 if (-not (Find-App)) {
   $setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
   if ($setup) {
-    Step "앱 설치: $($setup.Name)"
-    Write-Host '    설치 창이 뜨면 안내대로 진행하세요. (경고가 뜨면 "추가 정보 → 실행")'
-    Start-Process $setup.FullName -Wait
+    Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
+    Start-Process $setup.FullName -ArgumentList '/S' -Wait
     if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
     Ok '앱 설치 완료'
   } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {

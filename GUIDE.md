@@ -293,7 +293,7 @@ PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCod
 1~7장을 한 번에 하는 것이 이 저장소의 설치 패키지입니다.
 
 ```
-install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp -Launch: 옆에 setup 이 있으면 앱 설치, 끝나면 앱 실행)
+install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp -Launch: 옆에 setup 이 있으면 그 버전으로 앱 설치·업데이트, 끝나면 앱 실행)
 config.example.json       config.json 예시 (gateway, apiKey. 다른 터널을 쓸 때만 tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
 install-opencode.ps1      설치 본체
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)

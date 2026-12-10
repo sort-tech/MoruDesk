@@ -9,7 +9,7 @@
 - 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
 - 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
 
-**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MultiCode-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 앱이 없으면 설치하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
+**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MultiCode-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 그 폴더의 setup 버전으로 앱을 설치(이미 있으면 다시 설치·업데이트, 더 새 버전이 깔려 있으면 건너뜀)하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
 ```json
 {
   "gateway": "http://192.168.123.104:4100",
