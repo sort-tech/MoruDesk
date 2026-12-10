@@ -1,0 +1,290 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 22:40:33 +0900
+Subject: [PATCH 38/38] =?UTF-8?q?MultiCode:=20side=20bar=20tidy-up:=20+=20?=
+ =?UTF-8?q?on=20project=20headers,=20New=20and=20Search=20labels,=20one=20?=
+ =?UTF-8?q?unstarted=20new=20session=20at=20a=20time,=20no=20Settings=20bu?=
+ =?UTF-8?q?tton=20or=20empty=20avatar=20slot,=20no=20game=20card,=20Automa?=
+ =?UTF-8?q?tions=20as=20=EC=98=88=EC=95=BD=20=EC=9E=91=EC=97=85?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/new-session/task-cards.tsx   |  7 --
+ packages/app/src/runtime/i18n/en.ts           |  4 +-
+ packages/app/src/runtime/i18n/ko.ts           | 73 ++++++++++++++++++-
+ .../titlebar/recently-closed-tabs-menu.tsx    |  4 +-
+ .../app/src/shell/titlebar/tab-groups-ui.tsx  | 34 +++++++++
+ packages/app/src/shell/titlebar/tab-nav.css   |  5 +-
+ packages/app/src/shell/titlebar/titlebar.tsx  | 17 +++--
+ 7 files changed, 124 insertions(+), 20 deletions(-)
+
+diff --git a/packages/app/src/new-session/task-cards.tsx b/packages/app/src/new-session/task-cards.tsx
+index 13305cb7..ddbea407 100644
+--- a/packages/app/src/new-session/task-cards.tsx
++++ b/packages/app/src/new-session/task-cards.tsx
+@@ -15,13 +15,6 @@ type TaskCard = {
+ 
+ const CARDS: TaskCard[] = [
+   { id: "voice", icon: "🔊", group: "special", command: "voice" },
+-  {
+-    id: "game",
+-    icon: "🎮",
+-    group: "special",
+-    template:
+-      "아래 게임을 HTML 파일 하나로 만들어 generated 폴더에 저장해 주세요. 외부 라이브러리 없이 HTML·CSS·JavaScript만 쓰고, 다 되면 파일을 열 수 있게 경로를 알려 주세요.\n게임 설명: [예: 위에서 떨어지는 블록을 피하는 게임]",
+-  },
+   {
+     id: "chart",
+     icon: "📊",
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 56977eaa..ba935d38 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -499,8 +499,6 @@ export const dict = {
+   "multicode.effort.max": "Max",
+   "multicode.card.voice.title": "Make speech",
+   "multicode.card.voice.description": "Text → mp3",
+-  "multicode.card.game.title": "Make a game",
+-  "multicode.card.game.description": "Idea → HTML game",
+   "multicode.card.chart.title": "Table → chart",
+   "multicode.card.chart.description": "Math + chart",
+   "multicode.card.image.title": "Make an image",
+@@ -513,6 +511,8 @@ export const dict = {
+   "multicode.card.word.description": "Report drafts",
+   "multicode.card.excel.title": "Excel",
+   "multicode.card.excel.description": "Tidy and calculate",
++  "multicode.sidebar.new": "New",
++  "multicode.sidebar.search": "Search",
+   "multicode.card.docs.divider": "Documents too",
+   "prompt.action.attachFile": "Add files",
+ 
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 0f2eb7d1..936ad263 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -1,4 +1,73 @@
+ export const dict = {
++  // MultiCode: Automations as 예약 작업.
++  "automations.title": "예약 작업",
++  "automations.new": "새 예약 작업",
++  "automations.search": "검색",
++  "automations.status.active": "켜짐",
++  "automations.status.paused": "일시 중지",
++  "automations.status.done": "완료",
++  "automations.status.expired": "만료",
++  "automations.status.failed": "실패해서 일시 중지됨",
++  "automations.note.failed": "실패",
++  "automations.note.live": "실행 중",
++  "automations.note.ended": "끝남",
++  "automations.group.show": "보기",
++  "automations.group.hide": "숨기기",
++  "automations.action.pause": "일시 중지",
++  "automations.action.resume": "다시 시작",
++  "automations.action.runNow": "지금 실행",
++  "automations.action.running": "실행 중…",
++  "automations.status.running": "실행 중",
++  "automations.trigger.at": "한 번, {{date}}",
++  "automations.trigger.every": "{{interval}}마다",
++  "automations.trigger.daily": "매일 {{time}}",
++  "automations.trigger.weekdays": "평일 {{time}}",
++  "automations.trigger.weekends": "주말 {{time}}",
++  "automations.trigger.days": "매주 {{days}} {{time}}",
++  "automations.trigger.hourly": "매시 {{minute}}분",
++  "automations.trigger.minutes": "{{count}}분마다",
++  "automations.trigger.hours": "{{count}}시간마다 {{minute}}분",
++  "automations.trigger.event": "{{server}}의 {{event}}",
++  "automations.when": "언제",
++  "automations.do": "할 일",
++  "automations.do.prompt": "{{session}}에 요청 보내기",
++  "automations.session.unknown": "다른 세션",
++  "automations.do.subagent": "새 {{agent}} 하위 에이전트에 요청 보내기",
++  "automations.do.code": "스크립트를 실행하고 {{token}}을 돌려주면 세션에 알림",
++  "automations.do.codeHint": "코드가 send 를 돌려줄 때만 만든 세션을 깨웁니다.",
++  "automations.do.shell": "셸 명령 실행",
++  "automations.do.shellHint": "세션을 깨우지 않습니다.",
++  "automations.nextRun": "다음 실행 {{time}}",
++  "automations.lastRun": "마지막 실행",
++  "automations.neverRun": "아직 없음",
++  "automations.runCount.one": "{{count}}회 실행",
++  "automations.runCount.other": "{{count}}회 실행",
++  "automations.folder": "실행 폴더",
++  "automations.creator": "만든 곳",
++  "automations.empty.title": "아직 예약 작업이 없습니다",
++  "automations.empty.description": "언제, 무엇을 할지 새 세션에서 말로 설명해 주세요.",
++  "automations.example": "평일 아침 9시마다 오늘 뉴스 요약해 줘",
++  "automations.loading": "예약 작업을 불러오는 중…",
++  "automations.failed": "예약 작업을 불러오지 못했습니다.",
++  "automations.empty.filtered": "검색과 맞는 예약 작업이 없습니다.",
++  "automations.delete.title": "예약 작업 삭제",
++  "automations.delete.confirm": "“{{name}}”을(를) 삭제할까요? 더 이상 실행되지 않습니다.",
++  "automations.delete.button": "삭제",
++  "automations.nextRunLabel": "다음 실행",
++  "automations.args": "인수",
++  "automations.argsHint": "스크립트에 input.args 로 전달됩니다",
++  "automations.lastOutput": "마지막 출력",
++  "automations.expires": "만료",
++  "automations.copy": "복사",
++  "automations.copied": "복사됨",
++  "automations.endedOn": "{{date}}에 끝남",
++  "automations.lastRunFailed": "마지막 실행 실패",
++  "automations.action.fixInSession": "세션에서 고치기",
++  "automations.placeholder": "평일 아침 9시마다 오늘 뉴스 요약해 줘",
++  "automations.empty.cta": "예약 작업 만들기",
++  "automations.action": "할 일",
++  "automations.fixPrompt": "실패한 예약 작업 “{{name}}”({{id}})을 고쳐 줘.",
++  "automations.fixPromptWithError": "실패한 예약 작업 “{{name}}”({{id}})을 고쳐 줘.\n\n오류:\n{{error}}",
+   "command.category.suggested": "추천",
+   "command.category.view": "보기",
+   "command.category.project": "프로젝트",
+@@ -184,8 +253,6 @@ export const dict = {
+   "multicode.effort.max": "최대",
+   "multicode.card.voice.title": "음성 만들기",
+   "multicode.card.voice.description": "글 → mp3",
+-  "multicode.card.game.title": "게임 만들기",
+-  "multicode.card.game.description": "설명 → HTML 게임",
+   "multicode.card.chart.title": "표 → 그래프",
+   "multicode.card.chart.description": "계산 + 그래프",
+   "multicode.card.image.title": "이미지 만들기",
+@@ -198,6 +265,8 @@ export const dict = {
+   "multicode.card.word.description": "보고서·공문 초안",
+   "multicode.card.excel.title": "엑셀",
+   "multicode.card.excel.description": "표 정리·계산",
++  "multicode.sidebar.new": "새로 만들기",
++  "multicode.sidebar.search": "검색",
+   "multicode.card.docs.divider": "문서 작업도 돼요",
+   "prompt.action.attachFile": "파일 추가",
+   "prompt.toast.attachmentDuplicate.title": "이 파일은 이미 업로드되었습니다",
+diff --git a/packages/app/src/shell/titlebar/recently-closed-tabs-menu.tsx b/packages/app/src/shell/titlebar/recently-closed-tabs-menu.tsx
+index 1814d654..9499ec8d 100644
+--- a/packages/app/src/shell/titlebar/recently-closed-tabs-menu.tsx
++++ b/packages/app/src/shell/titlebar/recently-closed-tabs-menu.tsx
+@@ -116,10 +116,10 @@ export function RecentlyClosedTabsMenu(props: {
+           data-action="vertical-tabs-new-session"
+           class="group flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] px-2 text-[13px] leading-4 text-v2-text-text-faint hover:text-v2-text-text-base"
+           onClick={props.onNewTab}
+-          aria-label={language.t("command.session.new")}
++          aria-label={language.t("multicode.sidebar.new")}
+         >
+           <Icon name="edit" class="shrink-0" />
+-          <span class="min-w-0 truncate">{language.t("command.session.new")}</span>
++          <span class="min-w-0 truncate">{language.t("multicode.sidebar.new")}</span>
+           <div class="ms-auto hidden shrink-0 group-hover:block group-focus-visible:block" aria-hidden="true">
+             <Keybind keys={props.keybind ?? []} variant="neutral" dir="ltr" />
+           </div>
+diff --git a/packages/app/src/shell/titlebar/tab-groups-ui.tsx b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
+index 91ca6a2d..e069baef 100644
+--- a/packages/app/src/shell/titlebar/tab-groups-ui.tsx
++++ b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
+@@ -1019,6 +1019,27 @@ function TabGroupHeaderLookup(props: { groupKey: string }) {
+ export function TabGroupHeader(props: { group: ComputedTabGroup }) {
+   const tabGroups = useTabGroups()
+   const language = useLanguage()
++  const tabs = useTabs()
++  const global = useGlobal()
++
++  // MultiCode: + on a project's header starts a new session in that project. A new session already open there is
++  // shown instead, so pressing + again adds no second empty one.
++  const newSessionHere = () => {
++    const group = props.group
++    const draft = group.allTabs.find((tab) => tab.type === "draft")
++
++    if (draft) {
++      if (group.collapsed) tabGroups.toggleCollapsed(group.key)
++      tabs.select(draft)
++
++      return
++    }
++
++    if (!group.server || !group.directory) return
++    const project = global.serverCtx(group.server)?.projects.forDirectory(group.directory)
++
++    void tabs.newDraft({ server: group.server, directory: project?.worktree ?? group.directory, draftID: uuid() })
++  }
+   const [menu, setMenu] = createStore({ open: false })
+   const count = () => props.group.allTabs.length
+   const shiftY = () => tabGroups.headerShiftY(props.group.key)
+@@ -1081,6 +1102,19 @@ export function TabGroupHeader(props: { group: ComputedTabGroup }) {
+           </Menu.Content>
+         </Menu.Portal>
+       </Menu>
++      {/* MultiCode: + sits at the far right, after the hover … menu. */}
++      <Show when={props.group.kind === "project" && props.group.server && props.group.directory}>
++        <IconButton
++          variant="ghost-muted"
++          size="small"
++          data-action="tab-group-new-session"
++          aria-label={language.t("command.session.new")}
++          title={language.t("command.session.new")}
++          icon={<Icon name="plus" />}
++          class="shrink-0"
++          onClick={newSessionHere}
++        />
++      </Show>
+     </div>
+   )
+ }
+diff --git a/packages/app/src/shell/titlebar/tab-nav.css b/packages/app/src/shell/titlebar/tab-nav.css
+index 0dd3d176..7b045fcb 100644
+--- a/packages/app/src/shell/titlebar/tab-nav.css
++++ b/packages/app/src/shell/titlebar/tab-nav.css
+@@ -474,12 +474,13 @@
+ }
+ 
+ /* Under a project header the avatar is left out, but shortcut numbers still show in its slot. */
++/* MultiCode: the empty slot takes no room either, so titles start at the row's edge; it returns while hints show. */
+ [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
+-  visibility: hidden;
++  display: none;
+ }
+ 
+ [data-shortcut-hints] [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
+-  visibility: visible;
++  display: flex;
+ }
+ 
+ /* Holding the mod key slides each tab's initial out as its shortcut number rises in. */
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index 92b4bfe1..01b3159e 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -347,7 +347,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+               }
+             }
+ 
+-            const openNewTab = () => openDraft(uuid())
++            // MultiCode: while a new session that hasn't started is open, New shows it instead of adding another.
++            const openNewTab = () => {
++              const draft = tabs.visible.findLast((tab) => tab.type === "draft")
++
++              if (!draft) return openDraft(uuid())
++              tabs.select(draft)
++
++              return true
++            }
+ 
+             const toggleHome = () => tabs.toggleHome({ home: layout.route().type === "home", current: currentTab() })
+ 
+@@ -455,7 +463,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                 <SidebarAction
+                   action="vertical-tabs-search"
+                   icon="magnifying-glass"
+-                  label={language.t("command.session.search")}
++                  label={language.t("multicode.sidebar.search")}
+                   keybind={command.keybindParts("sessions.search")}
+                   onClick={() => command.trigger("sessions.search")}
+                 />
+@@ -1082,9 +1090,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                             <>
+                                               {searchButton(true)}
+                                               {automationsButton(true)}
+-                                              <Show when={projectNavigation()} fallback={newSessionButton()}>
+-                                                {settingsButton()}
+-                                              </Show>
++                                              {/* MultiCode: no Settings button above Add project; Settings opens from the menu bar or its shortcut. */}
++                                              <Show when={!projectNavigation()}>{newSessionButton()}</Show>
+                                               {addProjectButton()}
+                                             </>
+                                           }
