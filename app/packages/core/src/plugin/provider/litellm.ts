@@ -55,9 +55,13 @@ export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]
     })
   }
 
-  // The gateway's own order, so its first chat model becomes the default when the configured one is gone.
-  return [...byID.values()]
+  // The first chat model becomes the default when the configured one is gone: gpt-oss models first, as the
+  // MultiCode default, then the gateway's own order.
+  const models = [...byID.values()]
+  return [...models.filter((model) => PREFERRED.test(model.id)), ...models.filter((model) => !PREFERRED.test(model.id))]
 }
+
+const PREFERRED = /gpt-oss/i
 
 export const make = createLocalProviderPlugin({
   id: "multicode.provider.litellm",

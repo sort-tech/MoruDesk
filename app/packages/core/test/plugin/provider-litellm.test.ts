@@ -50,6 +50,18 @@ describe("LiteLLMPlugin", () => {
     )
   })
 
+  test("puts gpt-oss models first so one becomes the default", () => {
+    const ids = chatModels([
+      info("exaone3.5-32b", { mode: "chat" }),
+      info("solar-open-100b", { mode: "chat" }),
+      info("gpt-oss-120b", { mode: "chat" }),
+      info("granite-embedding-278m", { mode: "embedding" }),
+      info("ygpa-gpt-oss", { mode: "chat" }),
+      info("gemma4-31b", { mode: "chat" }),
+    ]).map((model) => model.id)
+    expect(ids).toEqual(["gpt-oss-120b", "ygpa-gpt-oss", "exaone3.5-32b", "solar-open-100b", "gemma4-31b"])
+  })
+
   it.live(
     "shows the new gateway's chat models after its address and key are saved",
     () =>
