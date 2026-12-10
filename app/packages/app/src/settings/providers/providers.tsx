@@ -6,7 +6,7 @@ import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
 import { showToast } from "@/shell/notifications/toast"
-import { popularProviders, useProviders } from "@/providers/catalog/providers"
+import { hiddenProviders, popularProviders, useProviders } from "@/providers/catalog/providers"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { createEffect, createMemo, createSignal, on, untrack, type Component, For, type JSX, Show } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -190,6 +190,7 @@ export const SettingsProviders: Component<{
       ?.connections.some((connection) => connection.type === "credential" || connection.type === "env")
 
     return connected
+      .filter((provider) => !hiddenProviders.has(provider.id))
       .filter(
         (provider) =>
           provider.id !== "opencode" ||
@@ -229,6 +230,7 @@ export const SettingsProviders: Component<{
 
     const items = providers
       .popular()
+      .filter((p) => !hiddenProviders.has(p.id))
       .filter((p) => p.id !== "opencode-go" || !!go?.connections.some((connection) => connection.type === "credential"))
       .filter((p) => {
         if (p.id !== CONSOLE_INTEGRATION || !account) return !connectedIDs.has(p.id)

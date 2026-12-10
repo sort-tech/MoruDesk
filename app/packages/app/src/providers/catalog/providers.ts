@@ -8,7 +8,7 @@ import { useIntegrations } from "./integrations"
 import { popularProviders } from "./order"
 import { retryCatalog } from "./retry"
 
-export { popularProviders } from "./order"
+export { hiddenProviders, popularProviders } from "./order"
 
 const emptyProviderCatalog: ProviderListResponse = { all: new Map(), connected: [], default: {} }
 
