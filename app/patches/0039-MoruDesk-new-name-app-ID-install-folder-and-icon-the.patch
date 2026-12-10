@@ -55,7 +55,7 @@ Subject: [PATCH] MoruDesk: new name, app ID, install folder and icon; the
  .../icons/prod/icon.icon/Assets/icon.png      | Bin 715713 -> 945012 bytes
  .../desktop/icons/prod/icon.icon/icon.json    |   4 +-
  packages/desktop/icons/prod/icon.png          | Bin 190179 -> 282888 bytes
- .../desktop/resources/windows/installer.nsh   |  48 +++++++++++-
+ .../desktop/resources/windows/installer.nsh   |  62 +++++++++++++++-
  packages/desktop/script/copy-metainfo.ts      |   5 +-
  packages/desktop/script/pack.ts               |   5 +-
  packages/desktop/src/main/identity.test.ts    |  42 +++++------
@@ -64,7 +64,7 @@ Subject: [PATCH] MoruDesk: new name, app ID, install folder and icon; the
  packages/desktop/src/main/windows/early.ts    |   2 +-
  packages/desktop/src/renderer/index.html      |   2 +-
  .../ui/src/components/multicode-glyphs.tsx    |  26 ++++---
- 59 files changed, 205 insertions(+), 149 deletions(-)
+ 59 files changed, 219 insertions(+), 149 deletions(-)
 
 diff --git a/packages/app/src/app.tsx b/packages/app/src/app.tsx
 index 4c3e98bf..145cf502 100644
@@ -185260,10 +185260,10 @@ z&3|e9+fR+J?|=V^(Vc&C{P&gdcOM_n`%B|%UmnL#j!plg<IkTQMZqgifXKchF#Vrz
 c_D}fw|IdHZC&I|33;+NC07*qoM6N<$f@%G`=>Px#
 
 diff --git a/packages/desktop/resources/windows/installer.nsh b/packages/desktop/resources/windows/installer.nsh
-index 26511142..f27f2d6d 100644
+index 26511142..5023dc45 100644
 --- a/packages/desktop/resources/windows/installer.nsh
 +++ b/packages/desktop/resources/windows/installer.nsh
-@@ -1,12 +1,48 @@
+@@ -1,12 +1,62 @@
  ; electron-builder names a one-click per-user install directory after the package name, which every
  ; channel shares, so OpenCode, OpenCode Beta and OpenCode Dev all installed into one "@opencodedesktop"
  ; directory and each channel's installer and uninstaller replaced or deleted the others' files.
@@ -185283,13 +185283,20 @@ index 26511142..f27f2d6d 100644
 +; untouched. Only a folder holding MultiCode.exe is touched, so an official OpenCode install is left alone.
 +!define OLD_MULTICODE_DIR "$LOCALAPPDATA\Programs\ai.opencode.desktop"
 +!define OLD_MULTICODE_DATA "$APPDATA\ai.opencode.desktop"
++; electron-builder's registry GUID for the app ID ai.opencode.desktop (UUID v5 in its namespace).
++!define OLD_MULTICODE_GUID "d074f30d-5f88-5885-b075-be1348cc7676"
 +
 +!macro moveFromMultiCode
 +  StrCpy $movedTaskbarPin ""
 +  ${If} ${FileExists} "${OLD_MULTICODE_DIR}\MultiCode.exe"
 +    nsExec::Exec `"$SYSDIR\taskkill.exe" /F /IM MultiCode.exe`
 +    Pop $0
-+    nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Process opencode-cli -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\ai.opencode.desktop\*' } | Stop-Process -Force"`
++    ; This installer is 32-bit: its own PowerShell cannot read a 64-bit process's path, so use the 64-bit one.
++    StrCpy $1 "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
++    ${IfNot} ${FileExists} $1
++      StrCpy $1 "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"
++    ${EndIf}
++    nsExec::Exec `"$1" -NoProfile -NonInteractive -Command "Get-Process opencode-cli -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like '*\ai.opencode.desktop\*' } | Stop-Process -Force"`
 +    Pop $0
 +    Sleep 1000
 +    ${IfNot} ${FileExists} "$APPDATA\${APP_ID}\*.*"
@@ -185303,6 +185310,13 @@ index 26511142..f27f2d6d 100644
 +      ExecWait `"${OLD_MULTICODE_DIR}\Uninstall MultiCode.exe" /S _?=${OLD_MULTICODE_DIR}`
 +    ${EndIf}
 +    RMDir /r "${OLD_MULTICODE_DIR}"
++    ; Run from here the old uninstaller leaves its Add/Remove Programs entry and shortcuts behind (seen on Windows 11
++    ; with 1.0.4, though it removes them when started on its own), so remove them too. Start menu and desktop only:
++    ; opencode:// is registered again by this app each time it starts.
++    Delete "$DESKTOP\MultiCode.lnk"
++    Delete "$SMPROGRAMS\MultiCode.lnk"
++    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${OLD_MULTICODE_GUID}"
++    DeleteRegKey HKCU "Software\${OLD_MULTICODE_GUID}"
 +    ${If} ${FileExists} "$QUICKLAUNCH\User Pinned\TaskBar\MultiCode.lnk"
 +      Delete "$QUICKLAUNCH\User Pinned\TaskBar\MultiCode.lnk"
 +      StrCpy $movedTaskbarPin "1"
@@ -185313,7 +185327,7 @@ index 26511142..f27f2d6d 100644
  !macro customInit
    StrCpy $sharedInstallDir ""
    ${StdUtils.GetParentPath} $R0 $INSTDIR
-@@ -21,8 +57,10 @@
+@@ -21,8 +71,10 @@
          DeleteRegValue SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}" UninstallString
        !endif
      ${EndIf}
@@ -185325,7 +185339,7 @@ index 26511142..f27f2d6d 100644
  !macroend
  
  !macro customInstall
-@@ -31,6 +69,10 @@
+@@ -31,6 +83,10 @@
    nsExec::ExecToLog '"$SYSDIR\icacls.exe" "$INSTDIR" /grant "*S-1-15-2-2:(OI)(CI)(RX)"'
    Pop $0
    !insertmacro leaveSharedInstall
@@ -185336,7 +185350,7 @@ index 26511142..f27f2d6d 100644
  !macroend
  
  ; Removes this channel's files from the shared directory, and the directory with the files every
-@@ -196,7 +238,7 @@
+@@ -196,7 +252,7 @@
          ${StdUtils.GetParentPath} $R5 $R1
          ${If} $R1 == "$R5\${APP_FILENAME}"
            !insertmacro removeStagedUpdates $R1
