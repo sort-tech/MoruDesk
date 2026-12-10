@@ -153,7 +153,7 @@ $env:LITELLM_BASE_URL = $GatewayUrl
 Ok '사용자 환경변수 LITELLM_API_KEY, LITELLM_BASE_URL 등록 (이미지/영상 도구도 사용)'
 
 # ---------------------------------------------------------------- 3. OpenCode 설치
-Step 'OpenCode 설치 확인'
+Step 'OpenCode CLI 확인'
 function Find-OpenCode {
   $c = Get-Command opencode -ErrorAction SilentlyContinue
   if ($c) { return $c.Source }
@@ -331,7 +331,7 @@ if ($appManaged) {
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
 if ($cli) {
-  Step 'OpenCode 백그라운드 서버 재시작 (새 키 반영)'
+  Step '백그라운드 서버 재시작 (새 키 반영)'
   # Windows PowerShell 5.1 은 ErrorActionPreference=Stop 에서 프로그램이 stderr 에 한 줄만 써도(로그·경고 포함)
   # 2>&1 로 받는 순간 설치 전체를 멈춘다. 여기서는 Continue 로 받아 글자로만 본다.
   $native = { param($argv) $ErrorActionPreference = 'Continue'; & $cli @argv 2>&1 | ForEach-Object { "$_" } }
