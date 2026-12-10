@@ -39,6 +39,7 @@
 | 0031 | media 도구(`media-mcp.py`)를 Code Mode 밖의 일반 도구로 제공(`codemode: false` 기본값). 로컬 모델(gpt-oss)이 Code Mode 안에서 `read_image` 를 찾지 못해 "OCR 도구가 없다"며 포기하던 문제. 직접 `codemode` 를 적은 설정은 그대로. |
 | 0032 | macOS 앱 메뉴 한글화: `MultiCode 정보`·`MultiCode 가리기`·`기타 가리기`·`모두 보기`·`MultiCode 종료`, 윈도우 메뉴의 `최소화`·`확대/축소`·`모두 앞으로 가져오기` (Electron 기본 영어 대신 언어별 문구, 번역 없는 언어는 영어). `WebView 새로고침` → `새로 고침`. `로그 내보내기` 는 도움말 메뉴에만 (앱 메뉴와 중복 제거). |
 | 0033 | 한 게이트웨이에 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) 일반용 `gb-` 를 먼저 고름: 기본 채팅 모델(설정한 모델이 없을 때)과 media 도구의 이미지·영상·음성·그림 읽기 모델. 이미 설정된 모델이 게이트웨이에 있으면 그대로. |
+| 0034 | Windows 메뉴 줄에 **설정** 메뉴를 따로 둠: `설정 열기`(Ctrl+,)·`새 창에서 설정 열기`(Ctrl+Shift+,). 파일 메뉴 안의 설정은 뺌. macOS 는 그대로 앱 메뉴. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
