@@ -177,6 +177,8 @@ description: 업무 이메일 초안 작성
 
 ### 6-2. 왜 MCP 서버인가
 
+> 지금은 **`config/mcp/media-mcp.py`**(파이썬 표준 라이브러리만 사용, 음성 `generate_speech` 포함)를 휴대용 파이썬으로 실행합니다. 앱은 켜질 때, `install.cmd` 는 설치할 때 이것으로 등록합니다. 아래 PowerShell 판(`media-mcp.ps1`, 이미지·영상만)은 예전 설치와의 호환을 위해 남겨 둔 것입니다.
+
 v1 방식의 `tool\*.ts` 커스텀 도구는 v2.4.6 에서 로드되지 않았습니다. 그래서 버전 영향을 덜 받는 **MCP 서버**로 만들었고, PC 에 추가 설치가 필요 없도록 **PowerShell** 로 작성했습니다: [`config/mcp/media-mcp.ps1`](config/mcp/media-mcp.ps1)
 
 도구 3개:

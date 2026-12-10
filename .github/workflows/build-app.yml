@@ -6,7 +6,7 @@ name: build-app
 
 on:
   pull_request:
-    paths: ["app/**", "runtime/**", ".github/workflows/build-app.yml"]
+    paths: ["app/**", "runtime/**", "config/**", ".github/workflows/build-app.yml"]
   push:
     tags: ["app-v*"]
   workflow_dispatch:
@@ -58,6 +58,11 @@ jobs:
           python -m zipfile -e "$RUNNER_TEMP/python-out/multicode-python-win64.zip" "$RUNNER_TEMP/python"
           echo "MULTICODE_PYTHON_DIR=$(cygpath -w "$RUNNER_TEMP/python")" >> "$GITHUB_ENV"
 
+      - name: Bundle config
+        # The app puts this in %USERPROFILE%\.config\opencode at start (patch: multicode-config.ts), so the setup alone
+        # brings the instructions, commands, skills and media tool.
+        run: echo "MULTICODE_CONFIG_DIR=$(cygpath -w "$GITHUB_WORKSPACE/config")" >> "$GITHUB_ENV"
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -102,6 +107,14 @@ jobs:
       - name: Check Python is in the app
         # The installer wraps $RUNNER_TEMP/app, the unpacked app the first pack made; the second pack removes its own dist.
         run: test -f "$RUNNER_TEMP/app/resources/python/python.exe" && cat "$RUNNER_TEMP/app/resources/python/multicode-runtime.txt"
+
+      - name: Check config is in the app
+        run: |
+          r="$RUNNER_TEMP/app/resources/config"
+          for f in AGENTS.md commands/image.md commands/voice.md commands/ppt.md skills/office-docx/SKILL.md skills/office-hwp/SKILL.md mcp/media-mcp.py; do
+            test -f "$r/$f" || { echo "missing $f"; exit 1; }
+          done
+          find "$r" -type f | sed "s|$r/||" | sort
 
       - uses: actions/upload-artifact@v4
         with:

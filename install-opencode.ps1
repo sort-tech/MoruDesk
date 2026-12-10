@@ -159,14 +159,7 @@ $pick = {
   if ($hit.Count -gt 0) { return $hit[0] }
   return $chatModels[0]
 }
-# 이미지/영상 생성 MCP 서버 (config\mcp\media-mcp.ps1 → 전역 설정 폴더로 복사됨)
-$mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.ps1'
-if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
-$cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
-  type    = 'local'
-  command = @('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $mcpScript)
-  enabled = $true
-}) -Force
+# 이미지·영상·음성 생성 MCP 서버(media)는 파이썬이 준비된 뒤 5-2 에서 등록한다.
 
 # OpenCode 기본 제공(Free/Zen 등) 모델은 숨기고 게이트웨이 모델만 표시
 $cfg | Add-Member enabled_providers @($ProviderId) -Force
@@ -178,8 +171,14 @@ $json = $cfg | ConvertTo-Json -Depth 20
 Ok "기본 모델 $($cfg.model), 보조 모델 $($cfg.small_model)"
 
 # ---------------------------------------------------------------- 5. 공통 지침/에이전트/명령 배포
+# MultiCode 앱이 config 를 관리하는 PC(.multicode-config.json 이 있음)는 앱이 켜질 때 넣고 앱 업데이트로 갱신한다.
+# 여기서 덮어쓰면 앱이 그 파일을 사용자가 고친 것으로 보고 다시는 갱신하지 않으므로 건너뛴다.
+$appManaged = Test-Path (Join-Path $ConfigDir '.multicode-config.json')
 $extra = Join-Path $ScriptDir 'config'
-if (Test-Path $extra) {
+if ($appManaged) {
+  Step '공통 지침/에이전트/명령'
+  Ok 'MultiCode 앱이 관리합니다 (앱이 켜질 때 넣고 앱 업데이트로 갱신)'
+} elseif (Test-Path $extra) {
   Step '공통 지침/에이전트/명령 복사'
   foreach ($item in Get-ChildItem $extra) {
     Copy-Item $item.FullName $ConfigDir -Recurse -Force
@@ -205,6 +204,43 @@ if (-not $SkipPython -and (Test-Path $pyInstaller)) {
   Copy-Item $pyInstaller (Join-Path $ConfigDir 'install-python.ps1') -Force   # 자동 업데이트가 사용
   try { & $pyInstaller -Zip $PythonZip }
   catch { Warn ("파이썬 설치 실패: " + $_.Exception.Message + "  (나중에 install-python.ps1 만 다시 실행해도 됩니다)") }
+}
+
+# ---------------------------------------------------------------- 5-2. 이미지·영상·음성 도구(media) 등록
+# config\mcp\media-mcp.py 를 실제로 있는 파이썬으로 실행한다: 휴대용 → 앱에 들어 있는 것 → PC 의 python.
+# 앱이 관리하는 PC 는 앱이 켜질 때 앱의 파이썬으로 등록하므로 건너뛴다.
+$mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.py'
+if (-not $appManaged -and (Test-Path $mcpScript)) {
+  Step '이미지·영상·음성 도구 등록'
+  $mcpPython = @(
+    (Join-Path $env:LOCALAPPDATA 'MultiCode\python\python.exe'),
+    (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\python\python.exe') -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName)
+  ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  if (-not $mcpPython) { $mcpPython = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+  if (-not $mcpPython) {
+    Warn '파이썬이 없어 이미지·영상·음성 도구를 등록하지 못했습니다. 파이썬을 설치한 뒤 install.cmd 를 다시 실행하세요.'
+  } else {
+    $cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
+    $old = if ($cfg.mcp.PSObject.Properties['media']) { $cfg.mcp.media } else { $null }
+    # 사용자가 직접 만든 media 항목은 두고, MultiCode 가 만든 것(media-mcp.ps1/py)만 바꾼다
+    $ours = (-not $old) -or (@($old.command) -match 'media-mcp\.(ps1|py)$').Count -gt 0
+    if ($ours) {
+      # 앱이 채운 게이트웨이 주소·키·모델 이름(environment)은 그대로 둔다
+      $mcpEnv = if ($old -and $old.environment) { $old.environment } else { [pscustomobject]@{} }
+      $mcpEnv | Add-Member PYTHONUTF8 '1' -Force
+      $cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
+        type        = 'local'
+        command     = @($mcpPython, $mcpScript)
+        environment = $mcpEnv
+        enabled     = $true
+      }) -Force
+      [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
+      Ok "media 도구: $mcpPython"
+    } else {
+      Ok '직접 설정한 media 도구가 있어 그대로 둡니다'
+    }
+  }
 }
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트

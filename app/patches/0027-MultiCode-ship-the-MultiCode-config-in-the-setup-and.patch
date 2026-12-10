@@ -1,0 +1,614 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 13:25:44 +0900
+Subject: [PATCH] MultiCode: ship the MultiCode config in the setup and put it
+ in place at start, with the media tool registered
+
+---
+ packages/core/src/plugin/provider/litellm.ts  |  45 +++-
+ .../core/test/plugin/provider-litellm.test.ts |  16 +-
+ packages/desktop/electron-builder.config.ts   |   2 +
+ packages/desktop/src/main/index.ts            |   2 +
+ .../src/main/multicode-config-files.ts        | 225 ++++++++++++++++++
+ .../desktop/src/main/multicode-config.test.ts | 173 ++++++++++++++
+ packages/desktop/src/main/multicode-config.ts |  34 +++
+ 7 files changed, 489 insertions(+), 8 deletions(-)
+ create mode 100644 packages/desktop/src/main/multicode-config-files.ts
+ create mode 100644 packages/desktop/src/main/multicode-config.test.ts
+ create mode 100644 packages/desktop/src/main/multicode-config.ts
+
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+index a786cc33..a38bcf7d 100644
+--- a/packages/core/src/plugin/provider/litellm.ts
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -128,6 +128,25 @@ export function pickMedia(
+   return changes
+ }
+ 
++/**
++ * The gateway address and key the media tools lack. Saving the gateway in Settings gives them both, but only when
++ * the media tools are already set up; a setup that added them later (or an install.cmd one) fills them in here.
++ * Ones already there stay: the media tools may use their own gateway.
++ */
++export function mediaConnection(
++  environment: Readonly<Record<string, string>>,
++  baseURL: string,
++  key: string | undefined,
++): Record<string, string> {
++  const changes: Record<string, string> = {}
++
++  if (!environment["LITELLM_BASE_URL"]) changes["LITELLM_BASE_URL"] = baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")
++
++  if (!environment["LITELLM_MEDIA_KEY"] && !environment["LITELLM_API_KEY"] && key) changes["LITELLM_MEDIA_KEY"] = key
++
++  return changes
++}
++
+ function mediaEnvironment(entries: readonly Entry[]): Record<string, string> | undefined {
+   const server = entries
+     .filter((entry): entry is Document => entry.type === "document")
+@@ -157,21 +176,33 @@ export function makeMedia() {
+ 
+         if (!environment || typeof baseURL !== "string" || !URL.canParse(baseURL)) return
+         const active = yield* activeCredential(ctx, "litellm")
+-        const key = active.credential?.type === "key" ? active.credential.key : environment["LITELLM_MEDIA_KEY"]
++        const saved = active.credential?.type === "key" ? active.credential.key : undefined
++        const connection = mediaConnection(environment, baseURL, saved)
++        const key = saved ?? environment["LITELLM_MEDIA_KEY"]
+         const current = Object.fromEntries(Object.keys(MEDIA_FIELDS).map((name) => [name, environment[name]]))
+-        const state = JSON.stringify([baseURL, key, current])
++        const state = JSON.stringify([baseURL, key, current, connection])
+ 
+         if (state === last) return
+         last = state
+         const url = `${baseURL.replace(/\/+$/, "").replace(/\/v1$/, "")}/v1/model/info`
+         const request = HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson)
+-        const response = yield* http
+-          .execute(key ? HttpClientRequest.bearerToken(request, key) : request)
+-          .pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(InfoResponse)), Effect.timeout("15 seconds"))
+-        const changes = pickMedia(response.data, current)
++        const models = yield* http.execute(key ? HttpClientRequest.bearerToken(request, key) : request).pipe(
++          Effect.flatMap(HttpClientResponse.schemaBodyJson(InfoResponse)),
++          Effect.timeout("15 seconds"),
++          Effect.map((response) => pickMedia(response.data, current)),
++          // The address and key still go in when the gateway can't be asked; the models wait for the next check.
++          Effect.catchCause((cause) =>
++            Object.keys(connection).length > 0
++              ? Effect.logWarning("failed to check the gateway's media models", { cause }).pipe(
++                  Effect.as({} as Record<string, string>),
++                )
++              : Effect.failCause(cause),
++          ),
++        )
++        const changes = { ...connection, ...models }
+ 
+         if (Object.keys(changes).length === 0) return
+-        yield* Effect.logInfo("filled in the gateway's media models", { baseURL, changes })
++        yield* Effect.logInfo("filled in the media tools' gateway settings", { baseURL, fields: Object.keys(changes) })
+         yield* update({ mcpEnvironment: { server: MEDIA_SERVER, environment: changes } })
+       })
+ 
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index a58be4df..f6fb3e81 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -5,7 +5,7 @@ import { ConfigProviderPlugin } from "@opencode/core/config/plugin/provider"
+ import { Model } from "@opencode/core/model"
+ import { Plugin } from "@opencode/core/plugin"
+ import { PluginHost } from "@opencode/core/plugin/host"
+-import { chatModels, make, makeMedia, pickMedia } from "@opencode/core/plugin/provider/litellm"
++import { chatModels, make, makeMedia, mediaConnection, pickMedia } from "@opencode/core/plugin/provider/litellm"
+ import { Provider } from "@opencode/core/provider"
+ import { Document, Event, Info } from "@opencode/schema/config"
+ import { describe, expect, test } from "bun:test"
+@@ -175,6 +175,18 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
+ })
+ 
+ describe("LiteLLM media models", () => {
++  test("fills in the gateway address and key the media tools lack, and keeps ones they have", () => {
++    expect(mediaConnection({}, "http://gw:4000/v1/", "k")).toEqual({
++      LITELLM_BASE_URL: "http://gw:4000",
++      LITELLM_MEDIA_KEY: "k",
++    })
++    expect(mediaConnection({ LITELLM_BASE_URL: "http://other", LITELLM_MEDIA_KEY: "mine" }, "http://gw", "k")).toEqual(
++      {},
++    )
++    expect(mediaConnection({ LITELLM_API_KEY: "env" }, "http://gw", "k")).toEqual({ LITELLM_BASE_URL: "http://gw" })
++    expect(mediaConnection({}, "http://gw", undefined)).toEqual({ LITELLM_BASE_URL: "http://gw" })
++  })
++
+   test("keeps served names and replaces the rest by kind", () => {
+     const data = gateway("gb")
+     expect(
+@@ -264,6 +276,8 @@ describe("LiteLLM media models", () => {
+                 mcpEnvironment: {
+                   server: "media",
+                   environment: {
++                    // The media server had no address: it gets the gateway's along with the models.
++                    LITELLM_BASE_URL: server.url.origin,
+                     LITELLM_IMAGE_MODEL: "gb-image",
+                     LITELLM_VIDEO_MODEL: "gb-video",
+                     LITELLM_TTS_MODEL: "gb-tts",
+diff --git a/packages/desktop/electron-builder.config.ts b/packages/desktop/electron-builder.config.ts
+index 31a162e0..fb77a066 100644
+--- a/packages/desktop/electron-builder.config.ts
++++ b/packages/desktop/electron-builder.config.ts
+@@ -125,6 +125,8 @@ const getBase = (appId: string): Configuration => {
+       },
+       // MultiCode: the portable Python (unpacked multicode-python-win64.zip) that skills run as mc-python.
+       ...(process.env.MULTICODE_PYTHON_DIR ? [{ from: process.env.MULTICODE_PYTHON_DIR, to: "python" }] : []),
++      // MultiCode: the MultiCode repository's config/ folder, put in OpenCode's config folder at start (multicode-config.ts).
++      ...(process.env.MULTICODE_CONFIG_DIR ? [{ from: process.env.MULTICODE_CONFIG_DIR, to: "config" }] : []),
+     ],
+     // Electron stores cookies in plain text by default. The browser pane keeps sign-ins, so encrypt them with the OS
+     // key store (Keychain, DPAPI, libsecret or kwallet). This is one-way: turning it off again loses every cookie.
+diff --git a/packages/desktop/src/main/index.ts b/packages/desktop/src/main/index.ts
+index 2764ad4d..966c94a1 100644
+--- a/packages/desktop/src/main/index.ts
++++ b/packages/desktop/src/main/index.ts
+@@ -9,6 +9,7 @@ import { createEarlyWindow, earlyWindowClosed } from "./windows/early"
+ import { rendererAssetsServed } from "./windows/protocol"
+ import { registerRendererScheme } from "./windows/scheme"
+ import { preparePython } from "./multicode-python"
++import { prepareConfig } from "./multicode-config"
+ 
+ // This module stays small on purpose. Electron holds the ready event until the entry module has
+ // finished, and the first window should be on screen before the rest of the main process — a few
+@@ -19,6 +20,7 @@ configureApplication()
+ if (acquireApplicationLock()) {
+   captureLaunchLinks()
+   preparePython()
++  prepareConfig()
+   registerRendererScheme()
+   // Window first, then the bundle: starting the import before ready delays ready itself, because the
+   // module graph evaluates on the same thread Chromium needs to finish initialising.
+diff --git a/packages/desktop/src/main/multicode-config-files.ts b/packages/desktop/src/main/multicode-config-files.ts
+new file mode 100644
+index 00000000..ec7bd0cc
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-config-files.ts
+@@ -0,0 +1,225 @@
++// MultiCode: puts the MultiCode configuration (instructions, commands, skills and the media tool) that the setup
++// ships in resources/config into OpenCode's global config folder, and registers the media tool in opencode.json.
++// Node only, no Electron, so tests can run it on temporary folders.
++import { createHash } from "node:crypto"
++import {
++  copyFileSync,
++  existsSync,
++  mkdirSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs"
++import path from "node:path"
++
++/** What the app last put there: each file's path, relative with `/`, and its SHA-256. */
++export type Manifest = { files: Record<string, string> }
++
++export type Action =
++  /** Missing, or what the app put there before and nobody changed since: write the bundled file. */
++  | { type: "write"; path: string }
++  /** Already there before the app managed the folder (an earlier install.cmd): keep a copy, then write. */
++  | { type: "backup"; path: string }
++  /** The app put it there, nobody changed it, and the bundle no longer has it. */
++  | { type: "delete"; path: string }
++
++export const MANIFEST = ".multicode-config.json"
++export const BACKUP = ".multicode-backup"
++export const MEDIA_SERVER = "media"
++export const MEDIA_SCRIPT = "mcp/media-mcp.py"
++
++/**
++ * The changes that bring the folder to the bundle without losing anyone's edits. `target` has the hash of each file
++ * named in the bundle or the manifest that exists in the folder. A file someone changed after the app wrote it stays.
++ */
++export function planDeploy(input: {
++  bundle: Record<string, string>
++  manifest: Manifest | undefined
++  target: Record<string, string | undefined>
++}): { actions: Action[]; manifest: Manifest } {
++  const actions: Action[] = []
++  const files: Record<string, string> = {}
++  const before = input.manifest?.files ?? {}
++
++  for (const [file, hash] of Object.entries(input.bundle)) {
++    const current = input.target[file]
++    const written = before[file]
++
++    if (current === hash) {
++      files[file] = hash
++      continue
++    }
++
++    // Deleted after the app wrote it: someone did not want it, so it stays away.
++    if (current === undefined && written !== undefined) {
++      files[file] = written
++      continue
++    }
++
++    if (current === undefined || (input.manifest && current === written)) {
++      actions.push({ type: "write", path: file })
++      files[file] = hash
++      continue
++    }
++
++    if (!input.manifest) {
++      actions.push({ type: "backup", path: file })
++      files[file] = hash
++      continue
++    }
++
++    // Changed by someone: theirs stays, and stays theirs on the next update too.
++    if (written !== undefined) files[file] = written
++  }
++
++  // On Windows and macOS file names ignore case, so a file the bundle only renamed by case is the same file.
++  const kept = new Set(Object.keys(input.bundle).map((file) => file.toLowerCase()))
++
++  for (const [file, written] of Object.entries(before)) {
++    if (kept.has(file.toLowerCase())) continue
++    if (input.target[file] === written) actions.push({ type: "delete", path: file })
++  }
++
++  return { actions, manifest: { files } }
++}
++
++function hash(file: string) {
++  return createHash("sha256").update(readFileSync(file)).digest("hex")
++}
++
++function listFiles(root: string, dir = ""): string[] {
++  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
++    if (entry.name.startsWith(".")) return []
++    const file = dir ? `${dir}/${entry.name}` : entry.name
++    if (entry.isDirectory()) return listFiles(root, file)
++    return entry.isFile() ? [file] : []
++  })
++}
++
++function readManifest(file: string): Manifest | undefined {
++  try {
++    const value = JSON.parse(readFileSync(file, "utf8"))
++    return value && typeof value.files === "object" && value.files ? { files: value.files } : undefined
++  } catch {
++    return undefined
++  }
++}
++
++/** Copies the bundle into the config folder by `planDeploy`'s rules and returns what it did. */
++export function deployConfig(source: string, target: string, now = new Date()): Action[] {
++  const bundle = Object.fromEntries(listFiles(source).map((file) => [file, hash(path.join(source, file))]))
++  const manifestFile = path.join(target, MANIFEST)
++  const manifest = readManifest(manifestFile)
++  const names = new Set([...Object.keys(bundle), ...Object.keys(manifest?.files ?? {})])
++  const existing = Object.fromEntries(
++    [...names].map((file) => {
++      const full = path.join(target, file)
++      return [file, existsSync(full) ? hash(full) : undefined]
++    }),
++  )
++  const plan = planDeploy({ bundle, manifest, target: existing })
++  const stamp = now.toISOString().replace(/[-:]/g, "").slice(0, 15)
++
++  for (const action of plan.actions) {
++    const to = path.join(target, action.path)
++
++    if (action.type === "delete") {
++      rmSync(to, { force: true })
++      continue
++    }
++
++    if (action.type === "backup") {
++      const backup = path.join(target, BACKUP, stamp, action.path)
++      mkdirSync(path.dirname(backup), { recursive: true })
++      renameSync(to, backup)
++    }
++    mkdirSync(path.dirname(to), { recursive: true })
++    copyFileSync(path.join(source, action.path), to)
++  }
++
++  const next = JSON.stringify(plan.manifest, null, 2) + "\n"
++  if (plan.actions.length > 0 || !manifest || readFileSync(manifestFile, "utf8") !== next) {
++    mkdirSync(target, { recursive: true })
++    writeFileSync(manifestFile, next, "utf8")
++  }
++
++  return plan.actions
++}
++
++type Json = Record<string, unknown>
++
++const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value)
++
++/** A media entry MultiCode wrote: the installer's PowerShell tool or this Python one, in this config folder. */
++function isOurs(command: unknown, configDir: string) {
++  if (!Array.isArray(command)) return false
++  const mcp = path.join(configDir, "mcp").toLowerCase().replaceAll("\\", "/")
++
++  return command.some((part) => {
++    if (typeof part !== "string") return false
++    const value = part.toLowerCase().replaceAll("\\", "/")
++    return value === `${mcp}/media-mcp.py` || value === `${mcp}/media-mcp.ps1`
++  })
++}
++
++/**
++ * opencode.json with the media tool registered, or undefined when nothing changes. A media entry someone set up
++ * themselves stays as it is; one MultiCode wrote is moved to this Python and script, keeping its environment (the
++ * gateway address, key and model names the app filled in).
++ */
++export function withMedia(config: Json, python: string, configDir: string): Json | undefined {
++  const command = [python, path.join(configDir, ...MEDIA_SCRIPT.split("/"))]
++  const mcp = isObject(config["mcp"]) ? config["mcp"] : {}
++  const current = mcp[MEDIA_SERVER]
++
++  if (current !== undefined && !(isObject(current) && isOurs(current["command"], configDir))) return undefined
++
++  const environment = {
++    ...(isObject(current) && isObject(current["environment"]) ? current["environment"] : {}),
++    PYTHONUTF8: "1",
++  }
++  const next = {
++    ...(isObject(current) ? current : {}),
++    type: "local",
++    command,
++    environment,
++    enabled: isObject(current) && typeof current["enabled"] === "boolean" ? current["enabled"] : true,
++  }
++
++  if (JSON.stringify(next) === JSON.stringify(current)) return undefined
++  return { ...config, mcp: { ...mcp, [MEDIA_SERVER]: next } }
++}
++
++/**
++ * Registers the media tool in the global opencode.json (or opencode.jsonc), creating opencode.json when there is none.
++ * A file that is not plain JSON, such as one with comments, is left alone. Returns whether it wrote the file.
++ */
++export function registerMedia(configDir: string, python: string): boolean {
++  if (!existsSync(path.join(configDir, ...MEDIA_SCRIPT.split("/")))) return false
++  // The same file OpenCode's own config updates write (core Config.update): the last of these that exists. Saving the
++  // gateway then fills the media entry in the file that has it.
++  const file =
++    ["opencode.json", "opencode.jsonc"]
++      .map((name) => path.join(configDir, name))
++      .filter((item) => existsSync(item))
++      .at(-1) ?? path.join(configDir, "opencode.json")
++  let config: Json = {}
++
++  if (existsSync(file)) {
++    try {
++      const parsed = JSON.parse(readFileSync(file, "utf8"))
++      if (!isObject(parsed)) return false
++      config = parsed
++    } catch {
++      return false
++    }
++  }
++
++  const next = withMedia(config, python, configDir)
++  if (!next) return false
++  mkdirSync(configDir, { recursive: true })
++  writeFileSync(file, JSON.stringify(next, null, 2) + "\n", "utf8")
++  return true
++}
+diff --git a/packages/desktop/src/main/multicode-config.test.ts b/packages/desktop/src/main/multicode-config.test.ts
+new file mode 100644
+index 00000000..b0824858
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-config.test.ts
+@@ -0,0 +1,173 @@
++import { afterEach, expect, test } from "bun:test"
++import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
++import os from "node:os"
++import path from "node:path"
++import { deployConfig, MANIFEST, planDeploy, registerMedia, withMedia } from "./multicode-config-files"
++
++const roots: string[] = []
++
++function folder(files: Record<string, string> = {}) {
++  const root = mkdtempSync(path.join(os.tmpdir(), "multicode-config-"))
++  roots.push(root)
++  for (const [file, content] of Object.entries(files)) write(root, file, content)
++  return root
++}
++
++function write(root: string, file: string, content: string) {
++  mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
++  writeFileSync(path.join(root, file), content)
++}
++
++const read = (root: string, file: string) => readFileSync(path.join(root, file), "utf8")
++
++afterEach(() => {
++  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
++})
++
++test("plan: writes new files, updates untouched ones, keeps changed and deleted ones", () => {
++  const plan = planDeploy({
++    bundle: { "new.md": "n2", "same.md": "s", "untouched.md": "u2", "changed.md": "c2", "deleted.md": "d2" },
++    manifest: {
++      files: { "same.md": "s", "untouched.md": "u1", "changed.md": "c1", "deleted.md": "d1", "gone.md": "g" },
++    },
++    target: { "same.md": "s", "untouched.md": "u1", "changed.md": "mine", "gone.md": "g" },
++  })
++
++  expect(plan.actions).toEqual([
++    { type: "write", path: "new.md" },
++    { type: "write", path: "untouched.md" },
++    { type: "delete", path: "gone.md" },
++  ])
++  expect(plan.manifest.files).toEqual({
++    "new.md": "n2",
++    "same.md": "s",
++    "untouched.md": "u2",
++    "changed.md": "c1",
++    "deleted.md": "d1",
++  })
++})
++
++test("plan: before the app managed the folder, different files are backed up and replaced", () => {
++  const plan = planDeploy({ bundle: { "a.md": "a2", "b.md": "b" }, manifest: undefined, target: { "a.md": "a1" } })
++  expect(plan.actions).toEqual([
++    { type: "backup", path: "a.md" },
++    { type: "write", path: "b.md" },
++  ])
++})
++
++test("deploy: first run over an install.cmd folder, then an update that keeps the user's edit", () => {
++  const target = folder({ "commands/image.md": "old image", "commands/mine.md": "user command", "memory.md": "m" })
++  const v1 = folder({ "AGENTS.md": "agents 1", "commands/image.md": "image 1", "skills/pdf/SKILL.md": "pdf 1" })
++  const now = new Date("2026-12-10T12:00:00Z")
++
++  deployConfig(v1, target, now)
++  expect(read(target, "commands/image.md")).toBe("image 1")
++  expect(read(target, ".multicode-backup/20261210T120000/commands/image.md")).toBe("old image")
++  expect(read(target, "commands/mine.md")).toBe("user command")
++  expect(read(target, "memory.md")).toBe("m")
++  expect(existsSync(path.join(target, MANIFEST))).toBe(true)
++
++  // Nothing changed: nothing to do.
++  expect(deployConfig(v1, target, now)).toEqual([])
++
++  write(target, "AGENTS.md", "my agents")
++  const v2 = folder({ "AGENTS.md": "agents 2", "commands/image.md": "image 2" })
++  expect(deployConfig(v2, target, now)).toEqual([
++    { type: "write", path: "commands/image.md" },
++    { type: "delete", path: "skills/pdf/SKILL.md" },
++  ])
++  expect(read(target, "AGENTS.md")).toBe("my agents")
++  expect(read(target, "commands/image.md")).toBe("image 2")
++  expect(existsSync(path.join(target, "skills/pdf/SKILL.md"))).toBe(false)
++})
++
++test("deploy: skips dot files in the bundle", () => {
++  const target = folder()
++  deployConfig(folder({ ".version": "x", "a.md": "a" }), target)
++  expect(readdirSync(target).sort()).toEqual([MANIFEST, "a.md"].sort())
++})
++
++const configDir = path.join("C:", "Users", "a", ".config", "opencode")
++const python = "C:\\Program Files\\MultiCode\\resources\\python\\python.exe"
++
++test("media: added when missing, keeping the rest of the config", () => {
++  const next = withMedia({ model: "litellm/gpt-oss", mcp: { other: { type: "remote" } } }, python, configDir)
++  expect(next).toEqual({
++    model: "litellm/gpt-oss",
++    mcp: {
++      other: { type: "remote" },
++      media: {
++        type: "local",
++        command: [python, path.join(configDir, "mcp", "media-mcp.py")],
++        environment: { PYTHONUTF8: "1" },
++        enabled: true,
++      },
++    },
++  })
++})
++
++test("media: the installer's PowerShell entry moves to Python and keeps its environment", () => {
++  const next = withMedia(
++    {
++      mcp: {
++        media: {
++          type: "local",
++          command: ["powershell", "-File", path.join(configDir, "mcp", "media-mcp.ps1")],
++          environment: { LITELLM_BASE_URL: "http://gw:4000", LITELLM_IMAGE_MODEL: "flux" },
++          enabled: false,
++        },
++      },
++    },
++    python,
++    configDir,
++  )
++  expect(next?.["mcp"]).toEqual({
++    media: {
++      type: "local",
++      command: [python, path.join(configDir, "mcp", "media-mcp.py")],
++      environment: { LITELLM_BASE_URL: "http://gw:4000", LITELLM_IMAGE_MODEL: "flux", PYTHONUTF8: "1" },
++      enabled: false,
++    },
++  })
++  // Once moved, nothing more to change.
++  expect(withMedia(next!, python, configDir)).toBeUndefined()
++})
++
++test("media: an entry someone set up themselves stays", () => {
++  expect(withMedia({ mcp: { media: { type: "local", command: ["node", "my-media.js"] } } }, python, configDir)).toBe(
++    undefined,
++  )
++})
++
++test("registerMedia: creates opencode.json, and leaves a file with comments alone", () => {
++  const dir = folder({ "mcp/media-mcp.py": "print()" })
++  expect(registerMedia(dir, "python3")).toBe(true)
++  expect(JSON.parse(read(dir, "opencode.json")).mcp.media.command).toEqual([
++    "python3",
++    path.join(dir, "mcp", "media-mcp.py"),
++  ])
++  expect(registerMedia(dir, "python3")).toBe(false)
++
++  const commented = folder({ "mcp/media-mcp.py": "print()", "opencode.jsonc": '{\n  // mine\n  "model": "x"\n}\n' })
++  expect(registerMedia(commented, "python3")).toBe(false)
++  expect(read(commented, "opencode.jsonc")).toContain("// mine")
++
++  // Without the script there is nothing to register.
++  expect(registerMedia(folder(), "python3")).toBe(false)
++})
++
++test("plan: a file the bundle only renamed by case is not deleted", () => {
++  const plan = planDeploy({
++    bundle: { "skills/pdf/SKILL.md": "p" },
++    manifest: { files: { "skills/PDF/SKILL.md": "p" } },
++    target: { "skills/pdf/SKILL.md": "p", "skills/PDF/SKILL.md": "p" },
++  })
++  expect(plan.actions).toEqual([])
++})
++
++test("registerMedia: with opencode.json and opencode.jsonc, writes the .jsonc one as OpenCode does", () => {
++  const dir = folder({ "mcp/media-mcp.py": "print()", "opencode.json": "{}\n", "opencode.jsonc": '{ "model": "x" }\n' })
++  expect(registerMedia(dir, "python3")).toBe(true)
++  expect(JSON.parse(read(dir, "opencode.jsonc")).mcp.media).toBeDefined()
++  expect(read(dir, "opencode.json")).toBe("{}\n")
++})
+diff --git a/packages/desktop/src/main/multicode-config.ts b/packages/desktop/src/main/multicode-config.ts
+new file mode 100644
+index 00000000..74e13961
+--- /dev/null
++++ b/packages/desktop/src/main/multicode-config.ts
+@@ -0,0 +1,34 @@
++// MultiCode: the setup ships MultiCode's configuration in resources/config (the MultiCode repository's config/
++// folder: instructions, commands, skills and the media tool). Before the CLI starts, this puts it in OpenCode's global
++// config folder and registers the media tool, so the commands, task cards and image, video and speech tools work
++// with the setup alone. Files someone changed stay as they are (see multicode-config-files.ts).
++import { existsSync } from "node:fs"
++import os from "node:os"
++import path from "node:path"
++import { app } from "electron"
++import { deployConfig, registerMedia } from "./multicode-config-files"
++
++function python() {
++  // The portable Python of the Windows setup (multicode-python.ts); elsewhere the system's.
++  const bundled = path.join(process.resourcesPath, "python", "python.exe")
++  if (process.platform === "win32" && app.isPackaged && existsSync(bundled)) return bundled
++  return process.platform === "win32" ? "python" : "python3"
++}
++
++// Synchronous: a few dozen small files, read and compared, written only when they changed.
++export function prepareConfig() {
++  // MULTICODE_CONFIG_SOURCE lets a development run use a checkout's config/ folder.
++  const source =
++    process.env.MULTICODE_CONFIG_SOURCE || (app.isPackaged ? path.join(process.resourcesPath, "config") : undefined)
++  if (!source || !existsSync(source)) return
++  const home = os.homedir()
++  const target = path.join(process.env.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode")
++
++  try {
++    const actions = deployConfig(source, target)
++    if (actions.length > 0) console.info("[multicode] config", actions)
++    registerMedia(target, python())
++  } catch (error) {
++    console.warn("[multicode] could not set up the MultiCode config", error)
++  }
++}
