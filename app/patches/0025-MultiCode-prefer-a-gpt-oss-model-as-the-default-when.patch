@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 09:06:09 +0900
+Subject: [PATCH 25/26] MultiCode: prefer a gpt-oss model as the default when
+ the configured one is not on the gateway
+
+---
+ packages/core/src/plugin/provider/litellm.ts       |  8 ++++++--
+ packages/core/test/plugin/provider-litellm.test.ts | 12 ++++++++++++
+ 2 files changed, 18 insertions(+), 2 deletions(-)
+
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+index 8ab13226..a786cc33 100644
+--- a/packages/core/src/plugin/provider/litellm.ts
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -55,10 +55,14 @@ export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]
+     })
+   }
+ 
+-  // The gateway's own order, so its first chat model becomes the default when the configured one is gone.
+-  return [...byID.values()]
++  // The first chat model becomes the default when the configured one is gone: gpt-oss models first, as the
++  // MultiCode default, then the gateway's own order.
++  const models = [...byID.values()]
++  return [...models.filter((model) => PREFERRED.test(model.id)), ...models.filter((model) => !PREFERRED.test(model.id))]
+ }
+ 
++const PREFERRED = /gpt-oss/i
++
+ export const make = createLocalProviderPlugin({
+   id: "multicode.provider.litellm",
+   providerID: "litellm",
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index 8698b15f..a58be4df 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -50,6 +50,18 @@ describe("LiteLLMPlugin", () => {
+     )
+   })
+ 
++  test("puts gpt-oss models first so one becomes the default", () => {
++    const ids = chatModels([
++      info("exaone3.5-32b", { mode: "chat" }),
++      info("solar-open-100b", { mode: "chat" }),
++      info("gpt-oss-120b", { mode: "chat" }),
++      info("granite-embedding-278m", { mode: "embedding" }),
++      info("ygpa-gpt-oss", { mode: "chat" }),
++      info("gemma4-31b", { mode: "chat" }),
++    ]).map((model) => model.id)
++    expect(ids).toEqual(["gpt-oss-120b", "ygpa-gpt-oss", "exaone3.5-32b", "solar-open-100b", "gemma4-31b"])
++  })
++
+   it.live(
+     "shows the new gateway's chat models after its address and key are saved",
+     () =>
