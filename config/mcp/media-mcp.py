@@ -1,5 +1,5 @@
 # LiteLLM 게이트웨이 이미지·영상·음성 생성용 MCP 서버 (Python 3 표준 라이브러리만 사용, 맥·윈도우 공용)
-# OpenCode 가 stdio 로 실행합니다. 도구: generate_image, generate_video, video_status, generate_speech
+# OpenCode 가 stdio 로 실행합니다. 도구: generate_image, generate_video, video_status, generate_speech, read_image
 # 설정(환경변수). 앱의 설정 → 프로바이더 에서 게이트웨이를 저장하면 앱이 채웁니다. 특정 서버의 기본값은 두지 않습니다.
 #   LITELLM_BASE_URL     게이트웨이 주소 (없으면 LITELLM_API_BASE)
 #   LITELLM_MEDIA_KEY    게이트웨이 키 (없으면 LITELLM_API_KEY)
@@ -7,6 +7,7 @@
 #   LITELLM_VIDEO_MODEL  영상 모델 이름 (같음)
 #   LITELLM_TTS_MODEL    음성 모델 이름 (같음)
 #   LITELLM_TTS_VOICE    기본 목소리 (없으면 서버 기본값)
+#   LITELLM_VISION_MODEL 그림을 읽는 채팅 모델 이름 (read_image, 게이트웨이에서 자동으로 채움)
 import base64
 import json
 import os
@@ -30,6 +31,10 @@ IMAGE_MODEL = env("LITELLM_IMAGE_MODEL")
 VIDEO_MODEL = env("LITELLM_VIDEO_MODEL")
 SPEECH_MODEL = env("LITELLM_TTS_MODEL")
 VOICE = env("LITELLM_TTS_VOICE")
+VISION_MODEL = env("LITELLM_VISION_MODEL")
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
+READ_ALL = ("이 이미지에 있는 글자와 표를 빠짐없이 그대로 옮겨 적어 주세요. 표는 마크다운 표로 쓰고, 병합된 칸은 같은 값을 칸마다 채우세요. "
+            "숫자·단위·괄호(음수)는 보이는 그대로 적고, 읽기 어려운 부분은 [불명확] 으로 표시하세요. 설명은 붙이지 마세요.")
 
 SETTINGS = "앱의 설정 → 프로바이더 → LiteLLM 게이트웨이 에서 주소와 API 키를 저장해 주세요"
 
@@ -41,6 +46,11 @@ def base():
 
 
 def model(name, kind):
+    if not name and kind == "그림 읽기":
+        raise RuntimeError(
+            "게이트웨이에 그림을 읽을 수 있는 채팅 모델(예: gemma, 이름에 -vl 이 있는 모델)이 없어 이미지를 읽지 못합니다. "
+            "관리자에게 게이트웨이에 그런 모델을 추가해 달라고 하세요."
+        )
     if not name:
         raise RuntimeError(
             f"{kind} 모델이 정해지지 않았습니다. 게이트웨이에 {kind} 모델이 있는지 확인하고, "
@@ -140,6 +150,13 @@ TOOLS = [
             "voice": {"type": "string", "description": "목소리. 여성 F1~F5, 남성 M1~M5. 생략하면 설정의 기본 목소리"},
             "output_dir": {"type": "string", "description": "저장할 폴더. 현재 작업 폴더(절대 경로)를 넣는다"}}},
     },
+    {
+        "name": "read_image",
+        "description": "이미지(사진, 스캔한 PDF 쪽을 PNG 로 바꾼 것, 표·도표·영수증 캡처)를 사내 게이트웨이의 그림을 볼 수 있는 모델로 읽어 글로 돌려준다. 스캔 PDF 의 글자 뽑기, 복잡한 표를 마크다운 표로 옮기기, 그래프·사진 설명에 쓴다. 한 번에 한 장.",
+        "inputSchema": {"type": "object", "required": ["path"], "properties": {
+            "path": {"type": "string", "description": "이미지 파일의 절대 경로 (png, jpg, webp)"},
+            "question": {"type": "string", "description": "무엇을 뽑거나 물을지. 생략하면 글자와 표를 그대로 옮겨 적는다"}}},
+    },
 ]
 
 
@@ -190,6 +207,30 @@ def call(name, a):
             body["voice"] = voice
         gateway("POST", "/audio/speech", body, timeout=300, save_to=f)
         return f"음성을 저장했습니다: {f}"
+    if name == "read_image":
+        f = Path(a["path"]).expanduser()
+        mime = IMAGE_TYPES.get(f.suffix.lower())
+        if not f.is_file():
+            raise RuntimeError(f"파일이 없습니다: {f}")
+        if not mime:
+            raise RuntimeError("png, jpg, webp, gif 이미지만 읽을 수 있습니다. PDF 는 쪽을 PNG 로 바꾼 뒤 넣으세요 (pdf 스킬 참고).")
+        if f.stat().st_size > 20 * 1024 * 1024:
+            raise RuntimeError("이미지가 20MB 보다 큽니다. 해상도를 줄여 다시 저장한 뒤 넣으세요.")
+        image = base64.b64encode(f.read_bytes()).decode("ascii")
+        body = {
+            "model": model(VISION_MODEL, "그림 읽기"),
+            "temperature": 0,
+            "max_tokens": 8192,
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": a.get("question") or READ_ALL},
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image}"}},
+            ]}],
+        }
+        reply = gateway("POST", "/chat/completions", body, timeout=900)
+        text = ((reply.get("choices") or [{}])[0].get("message") or {}).get("content")
+        if not text:
+            raise RuntimeError("모델이 빈 답을 돌려주었습니다. 이미지를 더 크게(해상도 높게) 해서 다시 해 보세요.")
+        return f"[{f.name} 을(를) {VISION_MODEL} 로 읽은 결과]\n{text}"
     raise RuntimeError(f"알 수 없는 도구: {name}")
 
 
