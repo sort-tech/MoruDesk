@@ -30,7 +30,7 @@ param(
   [switch]$SkipPython,
   [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
   [switch]$NoAutoUpdate,
-  [switch]$InstallApp,   # 앱이 없고 같은 폴더에 MultiCode-Setup*.exe 가 있으면 조용히 설치 (install.cmd)
+  [switch]$InstallApp,   # 같은 폴더의 MultiCode-Setup*.exe 로 앱을 조용히 설치·업데이트 (install.cmd). 더 새 버전이 깔려 있으면 건너뜀
   [switch]$Launch        # 끝나면 MultiCode 앱 실행 (install.cmd)
 )
 
@@ -65,9 +65,29 @@ function Find-App {
 }
 
 # ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
+# 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 앱이 더 새 버전이면 낮추지 않는다.
 $setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
-if ($InstallApp -and $setup -and -not (Find-App)) {
+function Get-Version($file) {
+  # setup 은 1.0.3, 깔린 앱은 1.0.3.0 처럼 자릿수가 달라 네 자리로 맞춰 비교한다.
+  $v = "$((Get-Item $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''
+  $parts = @($v.Split('.') | Where-Object { $_ -ne '' }) + @('0', '0', '0', '0')
+  try { [version](($parts[0..3]) -join '.') } catch { $null }
+}
+$installed = Find-App
+$skipSetup = $false
+if ($InstallApp -and $setup -and $installed) {
+  $have = Get-Version $installed.FullName
+  $new  = Get-Version $setup.FullName
+  if ($have -and $new -and $have -gt $new) {
+    Step '앱 설치'
+    Ok "더 새 버전($have)이 깔려 있어 $($setup.Name) 설치는 건너뜁니다"
+    $skipSetup = $true
+  }
+}
+if ($InstallApp -and $setup -and -not $skipSetup) {
   Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
+  Get-Process MultiCode, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
+  Start-Sleep -Seconds 2
   Start-Process $setup.FullName -ArgumentList '/S' -Wait
   if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MultiCode-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
   Ok '앱 설치 완료'
@@ -227,10 +247,11 @@ if ($appManaged) {
 $appBundle = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\config\AGENTS.md') -ErrorAction SilentlyContinue | Select-Object -First 1
 $updater = Join-Path $ScriptDir 'update-config.ps1'
 if ($appBundle -or $appManaged) {
-  & schtasks /Query /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null
+  # 작업이 없으면 schtasks 가 오류 글을 내므로, 그 글 때문에 설치가 멈추지 않게 Continue 로 부른다.
+  & { $ErrorActionPreference = 'Continue'; & schtasks /Query /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null }
   if ($LASTEXITCODE -eq 0) {
     Step '설정 자동 업데이트'
-    & schtasks /Delete /F /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null
+    & { $ErrorActionPreference = 'Continue'; & schtasks /Delete /F /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null }
     Ok 'MultiCode 앱이 업데이트하므로 예전 매일 작업(MultiCode-ConfigUpdate)을 지웠습니다'
   }
 } elseif (-not $NoAutoUpdate -and (Test-Path $updater)) {
@@ -238,7 +259,7 @@ if ($appBundle -or $appManaged) {
   $dst = Join-Path $ConfigDir 'update-config.ps1'
   Copy-Item $updater $dst -Force
   $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
-  & schtasks /Create /F /SC DAILY /ST 09:00 /TN 'MultiCode-ConfigUpdate' /TR $tr 2>&1 | Out-Null
+  & { $ErrorActionPreference = 'Continue'; & schtasks /Create /F /SC DAILY /ST 09:00 /TN 'MultiCode-ConfigUpdate' /TR $tr 2>&1 | Out-Null }
   if ($LASTEXITCODE -eq 0) { Ok '작업 스케줄러에 MultiCode-ConfigUpdate 등록' } else { Warn '작업 스케줄러 등록 실패 (수동 업데이트: update-config.ps1 실행)' }
 }
 

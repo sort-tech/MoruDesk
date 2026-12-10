@@ -3,8 +3,9 @@
   Cloudflare Access 터널로 외부 LiteLLM 게이트웨이에 연결하고, 처음이면 설치까지 한 뒤 OpenCode 를 실행합니다.
 
 .DESCRIPTION
-  1) config.json 의 tunnel.hostname, tunnel.localport 를 읽음 (예전 패키지는 site.txt, 인자로 덮어쓰기 가능)
-  2) 앱이 없으면 같은 폴더의 MultiCode-Setup*.exe 를 실행해 설치
+  1) 터널 주소는 기본값 llm-test.opsora.dev, 포트 4100. 바꿀 때만 config.json 의 tunnel.hostname/localport
+     (예전 패키지는 site.txt) 또는 인자로 덮어씀
+  2) 앱이 없을 때만 같은 폴더의 MultiCode-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감)
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
@@ -40,6 +41,7 @@ $siteFile = Join-Path $ScriptDir 'site.txt'
 if (Test-Path $configFile) {
   try { $json = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json }
   catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
+  # 보통은 비워 둔다 (기본 터널). 다른 터널을 쓸 때만 "tunnel": { "hostname": ..., "localport": ... }
   if ($json.tunnel) { $site['hostname'] = "$($json.tunnel.hostname)"; $site['localport'] = "$($json.tunnel.localport)" }
 } elseif (Test-Path $siteFile) {
   foreach ($line in Get-Content -Encoding UTF8 $siteFile) {
@@ -49,9 +51,8 @@ if (Test-Path $configFile) {
     if ($kv.Count -eq 2) { $site[$kv[0].Trim().ToLower()] = $kv[1].Trim() }
   }
 }
-if (-not $Hostname)  { $Hostname  = $site['hostname'] }
+if (-not $Hostname)  { $Hostname  = $(if ($site['hostname']) { $site['hostname'] } else { 'llm-test.opsora.dev' }) }
 if (-not $LocalPort) { $LocalPort = [int]($(if ($site['localport']) { $site['localport'] } else { 4100 })) }
-if (-not $Hostname)  { throw 'config.json 에 tunnel.hostname 이 없습니다.' }
 $Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
 $GatewayUrl = "http://127.0.0.1:$LocalPort"
 Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
@@ -70,9 +71,8 @@ function Find-App {
 if (-not (Find-App)) {
   $setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
   if ($setup) {
-    Step "앱 설치: $($setup.Name)"
-    Write-Host '    설치 창이 뜨면 안내대로 진행하세요. (경고가 뜨면 "추가 정보 → 실행")'
-    Start-Process $setup.FullName -Wait
+    Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
+    Start-Process $setup.FullName -ArgumentList '/S' -Wait
     if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
     Ok '앱 설치 완료'
   } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
@@ -96,7 +96,7 @@ if (Test-Gateway) {
   Ok '이미 연결되어 있습니다.'
 } else {
   if (Test-PortInUse) {
-    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, config.json 의 tunnel.localport 를 바꾸세요."
+    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, config.json 의 tunnel 항목에 다른 localport 를 적으세요 (예: 4200)."
   }
 
   Step 'cloudflared 확인'

@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 22:07:22 +0900
+Subject: [PATCH] MultiCode: no OpenCode (Zen, Go) in Settings > Providers or
+ the connect dialog
+
+---
+ packages/app/src/providers/catalog/order.ts       | 6 ++++--
+ packages/app/src/providers/catalog/providers.ts   | 2 +-
+ packages/app/src/providers/connect/dialog.tsx     | 3 ++-
+ packages/app/src/settings/providers/providers.tsx | 4 +++-
+ 4 files changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/packages/app/src/providers/catalog/order.ts b/packages/app/src/providers/catalog/order.ts
+index 92c0e634..855bffd0 100644
+--- a/packages/app/src/providers/catalog/order.ts
++++ b/packages/app/src/providers/catalog/order.ts
+@@ -1,8 +1,6 @@
+ // One order for every list that ranks providers: the Popular sections in Settings and the connect dialog, and
+ // the model pickers.
+ export const popularProviders = [
+-  "opencode-go",
+-  "opencode",
+   "google-ai-plan",
+   "openai",
+   "anthropic",
+@@ -12,3 +10,7 @@ export const popularProviders = [
+   "openrouter",
+   "vercel",
+ ]
++
++// MultiCode: models come from the company's LiteLLM gateway, so OpenCode's own services (Zen and Go) are not offered
++// to connect. Hidden from the Popular lists, the connect dialog and the connected providers.
++export const hiddenProviders: ReadonlySet<string> = new Set(["opencode", "opencode-go"])
+diff --git a/packages/app/src/providers/catalog/providers.ts b/packages/app/src/providers/catalog/providers.ts
+index 9df70911..a3eecf3f 100644
+--- a/packages/app/src/providers/catalog/providers.ts
++++ b/packages/app/src/providers/catalog/providers.ts
+@@ -8,7 +8,7 @@ import { useIntegrations } from "./integrations"
+ import { popularProviders } from "./order"
+ import { retryCatalog } from "./retry"
+ 
+-export { popularProviders } from "./order"
++export { hiddenProviders, popularProviders } from "./order"
+ 
+ const emptyProviderCatalog: ProviderListResponse = { all: new Map(), connected: [], default: {} }
+ 
+diff --git a/packages/app/src/providers/connect/dialog.tsx b/packages/app/src/providers/connect/dialog.tsx
+index 550f1795..841337a4 100644
+--- a/packages/app/src/providers/connect/dialog.tsx
++++ b/packages/app/src/providers/connect/dialog.tsx
+@@ -16,7 +16,7 @@ import { useLanguage } from "@/runtime/i18n/language"
+ import { usePlatform } from "@/runtime/platform/platform"
+ import { useServerSDK } from "@/runtime/server/client"
+ import { useIntegrations } from "@/providers/catalog/integrations"
+-import { popularProviders } from "@/providers/catalog/order"
++import { hiddenProviders, popularProviders } from "@/providers/catalog/order"
+ import { ProviderModelIcon } from "@/providers/models/provider-group"
+ import type { ModelSelection } from "@/providers/models/selection"
+ import { decode64 } from "@/runtime/persistence/base64"
+@@ -305,6 +305,7 @@ function ProviderPicker(props: { directory?: string; onSelect: (provider: string
+     return integrations
+       .list()
+       .filter((row) => row.metadata?.source !== "mcp")
++      .filter((row) => !hiddenProviders.has(row.id))
+       .filter((row) => row.id !== "opencode-go" || row.connections.some((item) => item.type === "credential"))
+       .filter((row) => !query || `${row.id} ${row.name}`.toLowerCase().includes(query))
+   })
+diff --git a/packages/app/src/settings/providers/providers.tsx b/packages/app/src/settings/providers/providers.tsx
+index 17cee74d..a0acfa93 100644
+--- a/packages/app/src/settings/providers/providers.tsx
++++ b/packages/app/src/settings/providers/providers.tsx
+@@ -6,7 +6,7 @@ import { Icon } from "@opencode/ui/icon"
+ import { IconButton } from "@opencode/ui/icon-button"
+ import { Menu } from "@opencode/ui/menu"
+ import { showToast } from "@/shell/notifications/toast"
+-import { popularProviders, useProviders } from "@/providers/catalog/providers"
++import { hiddenProviders, popularProviders, useProviders } from "@/providers/catalog/providers"
+ import { useIntegrations } from "@/providers/catalog/integrations"
+ import { createEffect, createMemo, createSignal, on, untrack, type Component, For, type JSX, Show } from "solid-js"
+ import { useLanguage } from "@/runtime/i18n/language"
+@@ -190,6 +190,7 @@ export const SettingsProviders: Component<{
+       ?.connections.some((connection) => connection.type === "credential" || connection.type === "env")
+ 
+     return connected
++      .filter((provider) => !hiddenProviders.has(provider.id))
+       .filter(
+         (provider) =>
+           provider.id !== "opencode" ||
+@@ -229,6 +230,7 @@ export const SettingsProviders: Component<{
+ 
+     const items = providers
+       .popular()
++      .filter((p) => !hiddenProviders.has(p.id))
+       .filter((p) => p.id !== "opencode-go" || !!go?.connections.some((connection) => connection.type === "credential"))
+       .filter((p) => {
+         if (p.id !== CONSOLE_INTEGRATION || !account) return !connectedIDs.has(p.id)
