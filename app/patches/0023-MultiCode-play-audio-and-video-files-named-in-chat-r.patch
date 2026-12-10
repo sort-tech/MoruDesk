@@ -1,0 +1,172 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 01:12:56 +0900
+Subject: [PATCH 23/26] MultiCode: play audio and video files named in chat
+ replies, such as generated speech, inline
+
+---
+ packages/app/src/runtime/server/image.ts      | 12 +++++++++
+ .../src/components/markdown-cache.tsx         | 11 +++++---
+ .../src/components/markdown-image.ts          |  7 ++++-
+ .../session-ui/src/components/markdown.css    | 21 +++++++++++++++
+ .../session-ui/src/components/markdown.tsx    | 26 +++++++++++++++++++
+ 5 files changed, 72 insertions(+), 5 deletions(-)
+
+diff --git a/packages/app/src/runtime/server/image.ts b/packages/app/src/runtime/server/image.ts
+index f4104ada..5f3a1c0d 100644
+--- a/packages/app/src/runtime/server/image.ts
++++ b/packages/app/src/runtime/server/image.ts
+@@ -11,6 +11,18 @@ const types = new Map([
+   ["avif", "image/avif"],
+   ["bmp", "image/bmp"],
+   ["ico", "image/x-icon"],
++  // MultiCode: generated speech and video play inline in chat replies.
++  ["mp3", "audio/mpeg"],
++  ["wav", "audio/wav"],
++  ["m4a", "audio/mp4"],
++  ["aac", "audio/aac"],
++  ["ogg", "audio/ogg"],
++  ["oga", "audio/ogg"],
++  ["opus", "audio/ogg"],
++  ["flac", "audio/flac"],
++  ["mp4", "video/mp4"],
++  ["webm", "video/webm"],
++  ["mov", "video/quicktime"],
+ ])
+ 
+ export async function readLocalImage(
+diff --git a/packages/session-ui/src/components/markdown-cache.tsx b/packages/session-ui/src/components/markdown-cache.tsx
+index 60a54d9b..772a1ef4 100644
+--- a/packages/session-ui/src/components/markdown-cache.tsx
++++ b/packages/session-ui/src/components/markdown-cache.tsx
+@@ -50,7 +50,7 @@ const renderedFragments = new Map<string, Node>()
+ if (typeof window !== "undefined" && purifier.isSupported) {
+   const appLinks = new WeakMap<HTMLAnchorElement, string>()
+   const files = new WeakMap<HTMLAnchorElement, string>()
+-  const images = new WeakMap<HTMLImageElement, string>()
++  const images = new WeakMap<HTMLImageElement | HTMLMediaElement, string>()
+ 
+   const prose = new Set(
+     "a abbr b bdi bdo blockquote br caption center cite code col colgroup data dd del details dfn div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q rp rt ruby s samp small span strong sub summary sup table tbody td tfoot th thead time tr u ul var wbr".split(
+@@ -60,7 +60,10 @@ if (typeof window !== "undefined" && purifier.isSupported) {
+ 
+   // The rest of what the chat rendered before this allow-list: legacy, sectioning and media markup. Outside `prose`,
+   // each is marked for paint containment, so none can lay itself out over the app.
+-  const contained = "acronym address article aside audio big blink dir font footer header hgroup main marquee menu nav nobr picture search section source spacer strike track tt video".split(" ")
++  const contained =
++    "acronym address article aside audio big blink dir font footer header hgroup main marquee menu nav nobr picture search section source spacer strike track tt video".split(
++      " ",
++    )
+ 
+   const paint = [
+     "fill",
+@@ -227,7 +230,7 @@ if (typeof window !== "undefined" && purifier.isSupported) {
+       return
+     }
+ 
+-    if (!(node instanceof HTMLImageElement)) return
++    if (!(node instanceof HTMLImageElement) && !(node instanceof HTMLMediaElement)) return
+     // Local paths are not browser URLs. Keep them inert until the host reads them.
+     const path = localImagePath(node.getAttribute("src") ?? "")
+ 
+@@ -245,7 +248,7 @@ if (typeof window !== "undefined" && purifier.isSupported) {
+     )
+       node.setAttribute("data-markdown-contain", "")
+ 
+-    if (node instanceof HTMLImageElement) {
++    if (node instanceof HTMLImageElement || node instanceof HTMLMediaElement) {
+       const path = images.get(node)
+ 
+       if (path) node.dataset.localImage = path
+diff --git a/packages/session-ui/src/components/markdown-image.ts b/packages/session-ui/src/components/markdown-image.ts
+index 42bc5864..a9be518b 100644
+--- a/packages/session-ui/src/components/markdown-image.ts
++++ b/packages/session-ui/src/components/markdown-image.ts
+@@ -78,8 +78,13 @@ export function createMarkdownImages(read: ReadMarkdownImage) {
+   let root: HTMLElement | undefined
+   const pending = new Map<number, { controller?: AbortController; timer: ReturnType<typeof setTimeout> }>()
+ 
++  // MultiCode: local audio and video load the same way as images.
+   const images = (container: HTMLElement) =>
+-    Array.from(container.querySelectorAll<HTMLImageElement>("img[data-local-image]"))
++    Array.from(
++      container.querySelectorAll<HTMLImageElement | HTMLMediaElement>(
++        "img[data-local-image], audio[data-local-image], video[data-local-image]",
++      ),
++    )
+ 
+   const syncDom = (container: HTMLElement) =>
+     images(container).forEach((image) => {
+diff --git a/packages/session-ui/src/components/markdown.css b/packages/session-ui/src/components/markdown.css
+index 45637ba9..d849ca90 100644
+--- a/packages/session-ui/src/components/markdown.css
++++ b/packages/session-ui/src/components/markdown.css
+@@ -670,3 +670,24 @@
+   text-decoration: underline;
+   text-underline-offset: 2px;
+ }
++
++/* MultiCode: players under audio and video file paths, shown once the file is loaded. */
++[data-component="markdown"] .markdown-media-player {
++  display: block;
++  margin-top: 6px;
++  max-width: min(100%, 420px);
++}
++
++[data-component="markdown"] audio.markdown-media-player {
++  width: 100%;
++  height: 36px;
++}
++
++[data-component="markdown"] video.markdown-media-player {
++  max-height: 360px;
++  border-radius: 8px;
++}
++
++[data-component="markdown"] .markdown-media-player:not([src]) {
++  display: none;
++}
+diff --git a/packages/session-ui/src/components/markdown.tsx b/packages/session-ui/src/components/markdown.tsx
+index 77777816..1c3de9bb 100644
+--- a/packages/session-ui/src/components/markdown.tsx
++++ b/packages/session-ui/src/components/markdown.tsx
+@@ -633,6 +633,31 @@ const publicFaviconHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,6
+ 
+ const privateFaviconSuffix = /\.(?:alt|example|internal|invalid|local|localhost|onion|test|ts\.net)$/
+ 
++// MultiCode: a reply that names an audio or video file, such as generated speech, gets a player under the path. The
++// player loads through the same local reader as images and stays hidden until it has the file.
++const mediaPathPattern = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
++
++function addMediaPlayers(root: HTMLElement) {
++  for (const code of root.querySelectorAll<HTMLElement>(":not(pre) > code")) {
++    if (code.closest("a") || code.closest('[data-markdown-mode="live"]')) continue
++    const text = (code.textContent ?? "").trim()
++    const match = text.match(mediaPathPattern)
++
++    if (!match || inlineCodeKind(text) !== "path") continue
++    const next = code.nextElementSibling
++
++    if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
++    const video = /^(mp4|webm|mov)$/i.test(match[1] ?? "")
++    const player = document.createElement(video ? "video" : "audio")
++    player.controls = true
++    player.preload = "metadata"
++    player.className = "markdown-media-player"
++    player.dataset.markdownMedia = text
++    player.dataset.localImage = text
++    code.after(player)
++  }
++}
++
+ function markExternalLinkFavicons(root: HTMLDivElement) {
+   root.querySelectorAll<HTMLAnchorElement>("a.external-link[href]").forEach((link) => {
+     if (!link.textContent?.trim() || link.querySelector("img")) return
+@@ -1268,6 +1293,7 @@ export function Markdown(
+       child.remove()
+     }
+ 
++    addMediaPlayers(container)
+     images?.update(container)
+     previewImages(container)
+     container.querySelectorAll<HTMLImageElement>("img[data-markdown-favicon]").forEach((image) => {

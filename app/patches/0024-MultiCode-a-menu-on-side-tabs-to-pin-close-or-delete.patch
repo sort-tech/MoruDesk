@@ -1,0 +1,287 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 01:35:23 +0900
+Subject: [PATCH 24/26] =?UTF-8?q?MultiCode:=20a=20=E2=80=A6=20menu=20on=20?=
+ =?UTF-8?q?side=20tabs=20to=20pin,=20close=20or=20delete,=20with=20pinned?=
+ =?UTF-8?q?=20sessions=20listed=20on=20top?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../app/src/shell/titlebar/pinned-area.tsx    | 44 ++++++++---
+ .../app/src/shell/titlebar/pins-context.ts    | 14 ++++
+ .../app/src/shell/titlebar/tab-groups-ui.tsx  |  5 +-
+ packages/app/src/shell/titlebar/tab-nav.tsx   | 78 +++++++++++++++++--
+ packages/app/src/shell/titlebar/titlebar.tsx  |  4 +-
+ 5 files changed, 123 insertions(+), 22 deletions(-)
+ create mode 100644 packages/app/src/shell/titlebar/pins-context.ts
+
+diff --git a/packages/app/src/shell/titlebar/pinned-area.tsx b/packages/app/src/shell/titlebar/pinned-area.tsx
+index f1bd04f4..0420489c 100644
+--- a/packages/app/src/shell/titlebar/pinned-area.tsx
++++ b/packages/app/src/shell/titlebar/pinned-area.tsx
+@@ -1,4 +1,14 @@
+-import { createEffect, createMemo, For, Match, Show, startTransition, Switch, type JSX } from "solid-js"
++import {
++  createEffect,
++  createMemo,
++  For,
++  Match,
++  Show,
++  startTransition,
++  Switch,
++  type JSX,
++  type ParentProps,
++} from "solid-js"
+ import { createOverlayFocus } from "@opencode/ui/context/overlay-focus"
+ import { createStore } from "solid-js/store"
+ import { Key } from "@solid-primitives/keyed"
+@@ -42,6 +52,7 @@ import {
+   type PinsState,
+ } from "@/shell/tabs/pins"
+ import { AUTO_TAB_GROUP_COLORS, nextManualGroupColor, type TabGroupColor } from "./tab-groups"
++import { PinActionsContext } from "./pins-context"
+ import { TabNavItem } from "./tab-nav"
+ import { syncInactiveSession, type TabStripLeading } from "./tab-strip"
+ import "./tab-groups.css"
+@@ -50,7 +61,7 @@ import "./pinned-area.css"
+ type Orientation = "horizontal" | "vertical"
+ 
+ /** Pinned sessions and their groups, shared by every tab position and the List layout. */
+-export const { use: usePins, provider: PinsProvider } = createSimpleContext({
++export const { use: usePins, provider: PinsStateProvider } = createSimpleContext({
+   name: "Pins",
+   gate: false,
+   init: (props: { currentTab: () => Tab | undefined }) => {
+@@ -96,7 +107,8 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
+ 
+     // Pins outside the loaded sessions load one at a time; a pin whose session is gone is dropped.
+     createEffect(() => {
+-      if (!ready() || !(settings.appearance.navigationPrototype() || settings.general.newNavigation())) return
++      // MultiCode: pins show in the default side tabs too, so their sessions load there as well.
++      if (!ready()) return
+       const missing = (ref: PinRef) => !!ctxOf(ref)?.data.session.missing(ref.sessionId)
+ 
+       apply((current) => prunePins(current, missing))
+@@ -249,6 +261,21 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
+   },
+ })
+ 
++/** Pins for every tab position, also handed to the side tab rows' … menu (see `PinActionsContext`). */
++export function PinsProvider(props: ParentProps<{ currentTab: () => Tab | undefined }>) {
++  return (
++    <PinsStateProvider currentTab={props.currentTab}>
++      <PinActionsBridge>{props.children}</PinActionsBridge>
++    </PinsStateProvider>
++  )
++}
++
++function PinActionsBridge(props: ParentProps) {
++  const pins = usePins()
++
++  return <PinActionsContext.Provider value={pins}>{props.children}</PinActionsContext.Provider>
++}
++
+ /**
+  * Feeds the tab strip so pinned sessions share the ⌘1–9 numbers with the tabs after them. Side tabs render the pinned
+  * area inside the strip's scroll; top tabs keep it outside, fixed while the tabs scroll (see `PinnedArea`).
+@@ -256,15 +283,8 @@ export const { use: usePins, provider: PinsProvider } = createSimpleContext({
+ export function createPinnedLeading(orientation: Orientation): () => TabStripLeading | undefined {
+   const pins = usePins()
+ 
+-  const settings = useSettings()
+-
+-  // Built once here, so it only renders while the experiment is on.
+-  const content =
+-    orientation === "vertical" ? (
+-      <Show when={settings.appearance.navigationPrototype()}>
+-        <PinnedArea orientation="vertical" divider />
+-      </Show>
+-    ) : undefined
++  // MultiCode: side tabs show pinned sessions on top in every layout, not only with the navigation prototype.
++  const content = orientation === "vertical" ? <PinnedArea orientation="vertical" divider /> : undefined
+ 
+   return () =>
+     pins.visibleItems().length === 0
+diff --git a/packages/app/src/shell/titlebar/pins-context.ts b/packages/app/src/shell/titlebar/pins-context.ts
+new file mode 100644
+index 00000000..31b97976
+--- /dev/null
++++ b/packages/app/src/shell/titlebar/pins-context.ts
+@@ -0,0 +1,14 @@
++import { createContext } from "solid-js"
++import type { PinRef } from "@/shell/tabs/pins"
++
++/**
++ * MultiCode: pin, unpin and check one session, for the side tab rows' … menu. Its own module so the tab row needs no
++ * import of the pinned area, which imports the tab row.
++ */
++export type PinActions = {
++  pinned: (ref: PinRef) => boolean
++  pin: (ref: PinRef) => void
++  unpin: (ref: PinRef) => void
++}
++
++export const PinActionsContext = createContext<PinActions>()
+diff --git a/packages/app/src/shell/titlebar/tab-groups-ui.tsx b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
+index 2e284016..ea17093d 100644
+--- a/packages/app/src/shell/titlebar/tab-groups-ui.tsx
++++ b/packages/app/src/shell/titlebar/tab-groups-ui.tsx
+@@ -917,14 +917,15 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
+   },
+ })
+ 
+-export function createVerticalTabGroupSections() {
++// MultiCode: `hidden` leaves out tabs shown elsewhere, such as pinned sessions listed above the groups.
++export function createVerticalTabGroupSections(hidden?: (tab: Tab) => boolean) {
+   const tabGroups = useTabGroups()
+ 
+   return createMemo(() =>
+     tabGroups.plans()?.map(
+       (plan): TabStripSection => ({
+         key: plan.key,
+-        tabs: plan.tabs,
++        tabs: hidden ? plan.tabs.filter((tab) => !hidden(tab)) : plan.tabs,
+         header: plan.ungrouped ? undefined : <TabGroupHeaderLookup groupKey={plan.key} />,
+         groupMeta: {
+           color: plan.color,
+diff --git a/packages/app/src/shell/titlebar/tab-nav.tsx b/packages/app/src/shell/titlebar/tab-nav.tsx
+index 155bee81..0165c1a9 100644
+--- a/packages/app/src/shell/titlebar/tab-nav.tsx
++++ b/packages/app/src/shell/titlebar/tab-nav.tsx
+@@ -1,4 +1,14 @@
+-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack, type JSX, type Ref } from "solid-js"
++import {
++  createEffect,
++  createMemo,
++  createSignal,
++  onCleanup,
++  Show,
++  untrack,
++  useContext,
++  type JSX,
++  type Ref,
++} from "solid-js"
+ import { createStore } from "solid-js/store"
+ import { Predicate } from "effect"
+ import { makeEventListener } from "@solid-primitives/event-listener"
+@@ -20,6 +30,7 @@ import { SessionCopyMenu } from "@/session/session-copy-menu"
+ import { SessionReadMenuItem } from "@/session/session-read-menu-item"
+ import { sessionTabTitle } from "./tab-title"
+ import { TabPreviewPopover } from "./tab-popover"
++import { PinActionsContext } from "./pins-context"
+ import {
+   INITIAL_TAB_RENAME_STATE,
+   isTabRenaming,
+@@ -118,6 +129,27 @@ export function TabNavItem(
+     actions?.onClose()
+   }
+ 
++  // MultiCode: the row's … menu pins the session (pinned sessions sit at the top), closes the tab or deletes the
++  // session. Pins live in the titlebar's context; rows outside it offer no pin item.
++  const pins = useContext(PinActionsContext)
++  const pinRef = () => (props.session ? { server: props.server, sessionId: props.session.id } : undefined)
++  const pinned = () => {
++    const ref = pinRef()
++
++    return !!pins && !!ref && pins.pinned(ref)
++  }
++  const togglePin = () => {
++    const ref = pinRef()
++
++    if (!pins || !ref) return
++    if (pins.pinned(ref)) pins.unpin(ref)
++    else pins.pin(ref)
++  }
++  const stopRow = (event: Event) => {
++    event.preventDefault()
++    event.stopPropagation()
++  }
++
+   const servers = useServers()
+   const serverCtx = useServerCtx(() => servers.list.find((item) => ServerConnection.key(item) === props.server))
+ 
+@@ -593,7 +625,7 @@ export function TabNavItem(
+         )}
+       </Show>
+ 
+-      <div data-slot="tab-close" classList={{ "pointer-events-none": !actions }}>
++      <div data-slot="tab-close" classList={{ "pointer-events-none": !actions && !pinned() }}>
+         <span data-slot="tab-status" aria-hidden="true">
+           <ActivityRing data-mark="busy" />
+           <span data-mark="attention" data-slot="tab-status-dot" />
+@@ -601,15 +633,47 @@ export function TabNavItem(
+           <span data-mark="failed" data-slot="tab-status-dot" />
+           <MutedIcon data-mark="muted" />
+         </span>
+-        <Show when={actions}>
++        <Show when={(actions || (pins && pinned())) && props.orientation === "vertical"}>
++          <Menu modal={false} gutter={4} placement="bottom-start">
++            <Menu.Trigger
++              as={IconButton}
++              size="small"
++              variant="ghost-muted"
++              class="hover-reveal relative z-10 data-[expanded]:opacity-100"
++              onClick={(event: MouseEvent) => event.stopPropagation()}
++              icon={<Icon name="outline-dots" />}
++              aria-label={language.t("common.moreOptions")}
++            />
++            <Menu.Portal>
++              <Menu.Content class="min-w-[140px]" onClick={(event: MouseEvent) => event.stopPropagation()}>
++                <Show when={pins && pinRef()}>
++                  <Menu.Item onSelect={togglePin}>
++                    {language.t(pinned() ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
++                  </Menu.Item>
++                </Show>
++                <Menu.Item onSelect={() => (actions ? actions.onClose() : props.onMiddleClick?.())}>
++                  {language.t("common.closeTab")}
++                </Menu.Item>
++                <Show when={actions}>
++                  {(tab) => (
++                    <>
++                      <Menu.Separator />
++                      <Menu.Item disabled={!props.session} onSelect={tab().onDelete}>
++                        {language.t("common.delete")}…
++                      </Menu.Item>
++                    </>
++                  )}
++                </Show>
++              </Menu.Content>
++            </Menu.Portal>
++          </Menu>
++        </Show>
++        <Show when={actions && props.orientation !== "vertical"}>
+           <IconButton
+             size="small"
+             variant="ghost-muted"
+             class="hover-reveal relative z-10"
+-            onPointerDown={(event) => {
+-              event.preventDefault()
+-              event.stopPropagation()
+-            }}
++            onPointerDown={stopRow}
+             onClick={closeTab}
+             icon={<Icon name="close" />}
+             aria-label={language.t("common.closeTab")}
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index 81f51b92..92b4bfe1 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -793,13 +793,15 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                       />
+                     )
+ 
+-                    const verticalSections = createVerticalTabGroupSections()
++                    const verticalSections = createVerticalTabGroupSections(pins.holds)
+ 
+                     const defaultVerticalTabStrip = () => (
+                       <Show when={tabGroupsEnabled()} fallback={verticalTabStrip()}>
+                         <TitlebarTabStrip
+                           orientation="vertical"
+                           sections={verticalSections()}
++                          leading={pinnedSide()}
++                          hidden={pins.holds}
+                           customVerticalDrag={tabGroups.dragBinding}
+                           tabContextMenu={
+                             tabGroups.effectiveMode() === "none"

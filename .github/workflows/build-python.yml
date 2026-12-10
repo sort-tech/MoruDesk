@@ -50,11 +50,19 @@ jobs:
           print(duckdb.sql(f"SELECT \"{region}\", SUM(\"{sales}\") AS s FROM read_csv('{d}/b.csv') GROUP BY 1 ORDER BY 2").fetchall())
           df.to_excel(d + r'\a.xlsx', index=False)
           plt.bar(df[region], df[sales]); plt.savefig(d + r'\a.png')
+          from hwpx import HwpxDocument
+          import win32com.client, pythoncom
+          doc = HwpxDocument.new(); doc.add_paragraph(seoul)
+          t = doc.add_table(1, 2); t.cell(0, 1).text = busan
+          doc.save(d + r'\a.hwpx'); doc.save(d + r'\a.hwp', format='hwp')
+          for name in ('a.hwpx', 'a.hwp'):
+              back = HwpxDocument.open(d + '\\' + name)
+              assert seoul in back.text.plain() and back.tables[0].cell(0, 1).text == busan, name
           print('ok', sys.version)
           "@, (New-Object Text.UTF8Encoding $false))
           & $mc "$dir\t.py" $dir
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "$dir\a.xlsx") -or -not (Test-Path "$dir\a.png")) { exit 1 }
+          if (-not (Test-Path "$dir\a.xlsx") -or -not (Test-Path "$dir\a.png") -or -not (Test-Path "$dir\a.hwp")) { exit 1 }
           # second run must notice the same version and skip unpacking
           .\install-python.ps1 -Zip "$env:RUNNER_TEMP\out\multicode-python-win64.zip"
 

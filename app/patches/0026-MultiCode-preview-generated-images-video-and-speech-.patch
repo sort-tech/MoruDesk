@@ -1,0 +1,453 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 11:45:06 +0900
+Subject: [PATCH 26/26] MultiCode: preview generated images, video and speech
+ under the media tool's row and under image paths in replies
+
+---
+ .../session-ui/src/components/markdown.css    |  13 ++
+ .../session-ui/src/components/markdown.tsx    |  23 +++-
+ .../src/components/message-part.css           |  33 +++++
+ .../src/message/current-message.tsx           |   1 +
+ .../timeline-next/tools/assistant-content.tsx |   1 +
+ .../src/timeline-next/tools/context-group.tsx |   9 ++
+ .../src/timeline-next/tools/tool-display.tsx  |   9 ++
+ .../src/tools/tool-media-preview.test.ts      |  51 +++++++
+ .../src/tools/tool-media-preview.tsx          | 129 ++++++++++++++++++
+ .../session-ui/src/tools/tool-renderer.tsx    |  17 +++
+ 10 files changed, 282 insertions(+), 4 deletions(-)
+ create mode 100644 packages/session-ui/src/tools/tool-media-preview.test.ts
+ create mode 100644 packages/session-ui/src/tools/tool-media-preview.tsx
+
+diff --git a/packages/session-ui/src/components/markdown.css b/packages/session-ui/src/components/markdown.css
+index d849ca90..5dd175ff 100644
+--- a/packages/session-ui/src/components/markdown.css
++++ b/packages/session-ui/src/components/markdown.css
+@@ -691,3 +691,16 @@
+ [data-component="markdown"] .markdown-media-player:not([src]) {
+   display: none;
+ }
++
++[data-component="markdown"] img.markdown-media-image {
++  display: block;
++  margin-top: 6px;
++  max-width: min(100%, 320px);
++  max-height: 200px;
++  border-radius: 8px;
++  cursor: zoom-in;
++}
++
++[data-component="markdown"] img.markdown-media-image:not([src]) {
++  display: none;
++}
+diff --git a/packages/session-ui/src/components/markdown.tsx b/packages/session-ui/src/components/markdown.tsx
+index 1c3de9bb..78a38b5a 100644
+--- a/packages/session-ui/src/components/markdown.tsx
++++ b/packages/session-ui/src/components/markdown.tsx
+@@ -633,9 +633,10 @@ const publicFaviconHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,6
+ 
+ const privateFaviconSuffix = /\.(?:alt|example|internal|invalid|local|localhost|onion|test|ts\.net)$/
+ 
+-// MultiCode: a reply that names an audio or video file, such as generated speech, gets a player under the path. The
+-// player loads through the same local reader as images and stays hidden until it has the file.
+-const mediaPathPattern = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
++// MultiCode: a reply that names an image, audio or video file, such as a generated picture or speech, gets a
++// preview or player under the path. It loads through the same local reader as images and stays hidden until it has
++// the file. A file the media tool's row already shows is not shown twice.
++const mediaPathPattern = /\.(png|jpe?g|webp|gif|mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
+ 
+ function addMediaPlayers(root: HTMLElement) {
+   for (const code of root.querySelectorAll<HTMLElement>(":not(pre) > code")) {
+@@ -647,7 +648,21 @@ function addMediaPlayers(root: HTMLElement) {
+     const next = code.nextElementSibling
+ 
+     if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
+-    const video = /^(mp4|webm|mov)$/i.test(match[1] ?? "")
++
++    if (document.querySelector(`[data-component="tool-media-preview"] [data-local-image="${CSS.escape(text)}"]`))
++      continue
++    const extension = match[1] ?? ""
++
++    if (/^(png|jpe?g|webp|gif)$/i.test(extension)) {
++      const image = document.createElement("img")
++      image.alt = text.split(/[\\/]/).pop() ?? text
++      image.className = "markdown-media-image"
++      image.dataset.markdownMedia = text
++      image.dataset.localImage = text
++      code.after(image)
++      continue
++    }
++    const video = /^(mp4|webm|mov)$/i.test(extension)
+     const player = document.createElement(video ? "video" : "audio")
+     player.controls = true
+     player.preload = "metadata"
+diff --git a/packages/session-ui/src/components/message-part.css b/packages/session-ui/src/components/message-part.css
+index 32b47a40..60bc1abd 100644
+--- a/packages/session-ui/src/components/message-part.css
++++ b/packages/session-ui/src/components/message-part.css
+@@ -776,6 +776,39 @@
+   }
+ }
+ 
++/* MultiCode: generated images, video and speech under the media tool's row. */
++[data-component="tool-media-preview"] {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: flex-start;
++  gap: 8px;
++  padding-top: 8px;
++}
++
++[data-slot="tool-media-image"] {
++  height: 200px;
++  max-width: 100%;
++  object-fit: contain;
++  border-radius: 8px;
++  background: var(--v2-background-bg-layer-02);
++  cursor: zoom-in;
++}
++
++[data-slot="tool-media-video"] {
++  width: min(100%, 480px);
++  border-radius: 8px;
++  background: #000;
++}
++
++[data-slot="tool-media-audio"] {
++  width: min(100%, 420px);
++  height: 36px;
++}
++
++[data-component="tool-media-preview"] :is(img, video, audio):not([src]) {
++  display: none;
++}
++
+ [data-component="tool-result-images"] {
+   display: flex;
+   flex-wrap: wrap;
+diff --git a/packages/session-ui/src/message/current-message.tsx b/packages/session-ui/src/message/current-message.tsx
+index 49a8d751..dd34e762 100644
+--- a/packages/session-ui/src/message/current-message.tsx
++++ b/packages/session-ui/src/message/current-message.tsx
+@@ -122,6 +122,7 @@ export function SessionAssistantContent(props: {
+             metadata={currentToolMetadata(tool())}
+             output={currentToolOutput(tool())}
+             images={currentToolImages(tool())}
++            media
+             status={tool().state.status}
+             error={currentToolError(tool())}
+             defaultOpen={props.defaultOpen}
+diff --git a/packages/session-ui/src/timeline-next/tools/assistant-content.tsx b/packages/session-ui/src/timeline-next/tools/assistant-content.tsx
+index c02350f5..9ca256fc 100644
+--- a/packages/session-ui/src/timeline-next/tools/assistant-content.tsx
++++ b/packages/session-ui/src/timeline-next/tools/assistant-content.tsx
+@@ -71,6 +71,7 @@ export function AssistantContent(props: {
+             metadata={currentToolMetadata(tool())}
+             output={currentToolOutput(tool())}
+             images={currentToolImages(tool())}
++            media
+             status={tool().state.status}
+             error={currentToolError(tool())}
+             stopped={toolStopped(tool())}
+diff --git a/packages/session-ui/src/timeline-next/tools/context-group.tsx b/packages/session-ui/src/timeline-next/tools/context-group.tsx
+index 948f19a1..a5b07e80 100644
+--- a/packages/session-ui/src/timeline-next/tools/context-group.tsx
++++ b/packages/session-ui/src/timeline-next/tools/context-group.tsx
+@@ -32,6 +32,7 @@ import { activityLabel, activityText, usedLabel } from "./activity-label"
+ import { NamespaceChip } from "./codemode-tools"
+ import { FileGroup } from "./file-group"
+ import { ToolResultImages } from "../../tools/tool-result-images"
++import { ToolMediaPreview } from "../../tools/tool-media-preview"
+ import { canViewExecuteCode, ExecuteCodeAction } from "./script"
+ import { ThoughtRow } from "./thought"
+ import { ToolDisplay } from "./tool-display"
+@@ -376,6 +377,14 @@ export function ContextGroup(props: {
+             images={props.parts.flatMap((part) => (part.type === "tool" ? currentToolImages(part) : []))}
+             onContentRendered={props.onSizeChange}
+           />
++          <ToolMediaPreview
++            calls={props.parts.flatMap((part) =>
++              part.type === "tool"
++                ? [{ tool: part.name, output: currentToolOutput(part), input: currentToolInput(part) }]
++                : [],
++            )}
++            onContentRendered={props.onSizeChange}
++          />
+         </div>
+       </Show>
+     </Show>
+diff --git a/packages/session-ui/src/timeline-next/tools/tool-display.tsx b/packages/session-ui/src/timeline-next/tools/tool-display.tsx
+index 87ddd69b..ec5461ea 100644
+--- a/packages/session-ui/src/timeline-next/tools/tool-display.tsx
++++ b/packages/session-ui/src/timeline-next/tools/tool-display.tsx
+@@ -15,6 +15,7 @@ import {
+   type ToolProps,
+ } from "../../tools/tool-renderer"
+ import { ToolResultImages, type ToolImage } from "../../tools/tool-result-images"
++import { ToolMediaPreview } from "../../tools/tool-media-preview"
+ import { CODEMODE_LLM_TOOL, CODEMODE_SEARCH_TOOL, repeatCountOf, splitToolNamespace } from "../codemode"
+ import { CodeModeLlmTool, CodeModeSearchTool, McpTool, RepeatBadge, RepeatedReadTool } from "./codemode-tools"
+ import { ErrorCard } from "./error-card"
+@@ -48,6 +49,8 @@ export function ToolDisplay(
+     stopped?: boolean
+     /** Images the call returned. A group of calls shows its calls' images itself. */
+     images?: readonly ToolImage[]
++    /** MultiCode: show the images, video or speech a media tool saved. A group shows its calls' media itself. */
++    media?: boolean
+     /** Flatten Code Mode scripts into native rows even when `full_codemode` is on. */
+     flattenCodeMode?: boolean
+     /** Parent `execute` tool that emitted this flattened row, used for the hover-only `</>` button. */
+@@ -178,6 +181,12 @@ export function ToolDisplay(
+           </Match>
+         </Switch>
+         <ToolResultImages images={toolProps.images ?? []} onContentRendered={toolProps.onContentRendered} />
++        <Show when={toolProps.media}>
++          <ToolMediaPreview
++            calls={[{ tool: toolProps.tool, output: toolProps.output, input: toolProps.input }]}
++            onContentRendered={toolProps.onContentRendered}
++          />
++        </Show>
+       </div>
+     </Show>
+   )
+diff --git a/packages/session-ui/src/tools/tool-media-preview.test.ts b/packages/session-ui/src/tools/tool-media-preview.test.ts
+new file mode 100644
+index 00000000..945a4f82
+--- /dev/null
++++ b/packages/session-ui/src/tools/tool-media-preview.test.ts
+@@ -0,0 +1,51 @@
++import { describe, expect, test } from "bun:test"
++import { mediaToolFiles } from "./tool-media-preview"
++
++describe("mediaToolFiles", () => {
++  test("finds the files the media tools saved", () => {
++    expect(mediaToolFiles("media_generate_image", "이미지를 저장했습니다: C:\\work\\generated\\image-1.png")).toEqual([
++      { path: "C:\\work\\generated\\image-1.png", kind: "image" },
++    ])
++    expect(mediaToolFiles("media_video_status", "영상을 저장했습니다: /Users/me/work/generated/video-1.mp4")).toEqual([
++      { path: "/Users/me/work/generated/video-1.mp4", kind: "video" },
++    ])
++    expect(mediaToolFiles("generate_speech", "Saved /tmp/a/speech-1.mp3 and /tmp/a/speech-1.mp3.")).toEqual([
++      { path: "/tmp/a/speech-1.mp3", kind: "audio" },
++    ])
++  })
++
++  test("a path with spaces", () => {
++    expect(
++      mediaToolFiles(
++        "media_generate_image",
++        "이미지를 저장했습니다: /Users/yan/Documents/Default Project/generated/image-20261209-175400.png",
++      ),
++    ).toEqual([{ path: "/Users/yan/Documents/Default Project/generated/image-20261209-175400.png", kind: "image" }])
++    expect(mediaToolFiles("media_generate_image", "Saved: C:\\Users\\me\\My Work\\a.png")).toEqual([
++      { path: "C:\\Users\\me\\My Work\\a.png", kind: "image" },
++    ])
++  })
++
++  test("a Code Mode script that calls a media tool", () => {
++    expect(
++      mediaToolFiles("execute", "이미지를 저장했습니다: /w/generated/a-1.png", {
++        code: "await tools.media_generate_image({ prompt })",
++      }),
++    ).toEqual([{ path: "/w/generated/a-1.png", kind: "image" }])
++  })
++
++  test("several images from one call, in order", () => {
++    const output = "저장했습니다:\n/w/generated/a-1.png\n/w/generated/a-2.webp"
++    expect(mediaToolFiles("media_generate_image", output).map((file) => file.path)).toEqual([
++      "/w/generated/a-1.png",
++      "/w/generated/a-2.webp",
++    ])
++  })
++
++  test("other tools and answers without files show nothing", () => {
++    expect(mediaToolFiles("read", "/w/generated/a-1.png")).toEqual([])
++    expect(mediaToolFiles("execute", "/w/generated/a-1.png", { code: "await tools.read()" })).toEqual([])
++    expect(mediaToolFiles("media_generate_video", "작업 ID: video_abc 상태: queued")).toEqual([])
++    expect(mediaToolFiles("media_generate_image", undefined)).toEqual([])
++  })
++})
+diff --git a/packages/session-ui/src/tools/tool-media-preview.tsx b/packages/session-ui/src/tools/tool-media-preview.tsx
+new file mode 100644
+index 00000000..c4095b34
+--- /dev/null
++++ b/packages/session-ui/src/tools/tool-media-preview.tsx
+@@ -0,0 +1,129 @@
++// MultiCode: the image, video and speech tools (the `media` MCP server) answer with the path they saved to. Show
++// that file under the call's row, open or not, so the result is on screen without asking the model to repeat the
++// path. Only the screen sees it: nothing more goes to the model.
++import { getFilename } from "@opencode/util/path"
++import { createEffect, createMemo, For, Match, onCleanup, Show, Switch } from "solid-js"
++import { createImagePreview } from "../components/image-preview"
++import { createMarkdownImages } from "../components/markdown-image"
++import { useMarkdown } from "../context/markdown"
++
++const MEDIA_TOOL = /(?:^|_)(?:generate_(?:image|video|speech)|video_status)$/
++// A Code Mode script (`execute`) that calls a media tool answers with what the media tool did.
++const MEDIA_CALL = /generate_(?:image|video|speech)|video_status/
++
++export type MediaCall = { tool: string; output?: string; input?: unknown }
++
++// An absolute path on one line, spaces allowed ("Default Project"), up to the first media extension.
++const MEDIA_PATH =
++  /(?:[A-Za-z]:[\\/]|\/)[^\n"'`<>|*?]*?\.(png|jpe?g|webp|gif|mp4|webm|mov|mp3|wav|m4a|aac|ogg|oga|opus|flac)(?![\w.])/gi
++
++export type MediaKind = "image" | "video" | "audio"
++
++export type MediaFile = { path: string; kind: MediaKind }
++
++export function mediaKind(extension: string): MediaKind {
++  if (/^(png|jpe?g|webp|gif)$/i.test(extension)) return "image"
++  if (/^(mp4|webm|mov)$/i.test(extension)) return "video"
++  return "audio"
++}
++
++function callsMedia(tool: string, input: unknown) {
++  if (MEDIA_TOOL.test(tool)) return true
++  if (tool !== "execute" || !input) return false
++
++  return MEDIA_CALL.test(typeof input === "string" ? input : JSON.stringify(input))
++}
++
++/** The media files a media tool's answer names, in order and once each. Other tools name none. */
++export function mediaToolFiles(tool: string, output: string | undefined, input?: unknown): MediaFile[] {
++  if (!output || !callsMedia(tool, input)) return []
++  const files = new Map<string, MediaFile>()
++
++  for (const match of output.matchAll(MEDIA_PATH)) {
++    const path = match[0]
++    if (!files.has(path)) files.set(path, { path, kind: mediaKind(match[1] ?? "") })
++  }
++
++  return [...files.values()]
++}
++
++/** The files a group of calls saved, once each, as one strip. */
++export function toolCallsMediaFiles(calls: readonly MediaCall[]): MediaFile[] {
++  const files = new Map<string, MediaFile>()
++
++  for (const call of calls)
++    for (const file of mediaToolFiles(call.tool, call.output, call.input)) files.set(file.path, file)
++
++  return [...files.values()]
++}
++
++export function ToolMediaPreview(props: { calls: readonly MediaCall[]; onContentRendered?: () => void }) {
++  // Same files, same strip: a streaming call or a re-rendered group does not reload what is already shown.
++  const files = createMemo(() => toolCallsMediaFiles(props.calls), [], {
++    equals: (a, b) => a.length === b.length && a.every((file, index) => file.path === b[index]?.path),
++  })
++
++  return (
++    <Show when={files().length > 0}>
++      <Strip files={files()} onContentRendered={props.onContentRendered} />
++    </Show>
++  )
++}
++
++function Strip(props: { files: MediaFile[]; onContentRendered?: () => void }) {
++  const markdown = useMarkdown()
++  const previewImages = createImagePreview()
++  let root!: HTMLDivElement
++
++  createEffect(() => {
++    props.files
++    if (!markdown?.readImage) return
++    const media = createMarkdownImages(markdown.readImage)
++    media.update(root)
++    previewImages(root)
++    onCleanup(() => media.dispose())
++  })
++
++  const done = () => props.onContentRendered?.()
++
++  return (
++    <div ref={root} data-component="tool-media-preview">
++      <For each={props.files}>
++        {(file) => (
++          <Switch>
++            <Match when={file.kind === "image"}>
++              <img
++                data-slot="tool-media-image"
++                data-local-image={file.path}
++                alt={getFilename(file.path)}
++                title={file.path}
++                onLoad={done}
++                onError={done}
++              />
++            </Match>
++            <Match when={file.kind === "video"}>
++              <video
++                data-slot="tool-media-video"
++                data-local-image={file.path}
++                title={file.path}
++                controls
++                preload="metadata"
++                onLoadedMetadata={done}
++              />
++            </Match>
++            <Match when={true}>
++              <audio
++                data-slot="tool-media-audio"
++                data-local-image={file.path}
++                title={file.path}
++                controls
++                preload="metadata"
++                onLoadedMetadata={done}
++              />
++            </Match>
++          </Switch>
++        )}
++      </For>
++    </div>
++  )
++}
+diff --git a/packages/session-ui/src/tools/tool-renderer.tsx b/packages/session-ui/src/tools/tool-renderer.tsx
+index 6bd68527..20a4c5d2 100644
+--- a/packages/session-ui/src/tools/tool-renderer.tsx
++++ b/packages/session-ui/src/tools/tool-renderer.tsx
+@@ -93,6 +93,7 @@ import {
+ } from "./run-machine"
+ import { LinkedText } from "../components/linked-text"
+ import { ToolResultImages, type ToolImage } from "./tool-result-images"
++import { ToolMediaPreview } from "./tool-media-preview"
+ 
+ export function ShellSubmessage(props: { text: string; animate?: boolean }) {
+   let widthRef: HTMLSpanElement | undefined
+@@ -807,6 +808,14 @@ export function CurrentContextToolGroup(props: {
+         </div>
+       </BasicTool>
+       <ToolResultImages images={tools().flatMap(currentToolImages)} onContentRendered={props.onSizeChange} />
++      <ToolMediaPreview
++        calls={tools().map((tool) => ({
++          tool: tool.name,
++          output: currentToolOutput(tool),
++          input: currentToolInput(tool),
++        }))}
++        onContentRendered={props.onSizeChange}
++      />
+     </div>
+   )
+ }
+@@ -1605,6 +1614,8 @@ export function ToolDisplay(
+     error?: string
+     /** Images the call returned. A group of calls shows its calls' images itself. */
+     images?: readonly ToolImage[]
++    /** MultiCode: show the images, video or speech a media tool saved. A group shows its calls' media itself. */
++    media?: boolean
+   },
+ ) {
+   const data = useData()
+@@ -1691,6 +1702,12 @@ export function ToolDisplay(
+           </Match>
+         </Switch>
+         <ToolResultImages images={props.images ?? []} onContentRendered={props.onContentRendered} />
++        <Show when={props.media}>
++          <ToolMediaPreview
++            calls={[{ tool: props.tool, output: props.output, input: props.input }]}
++            onContentRendered={props.onContentRendered}
++          />
++        </Show>
+       </div>
+     </Show>
+   )
