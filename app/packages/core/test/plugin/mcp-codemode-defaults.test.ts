@@ -20,6 +20,24 @@ it.effect("applies Code Mode defaults for known MCP servers unless codemode is c
       },
       { name: "executor local", server: { type: "local", command: ["executor", "mcp"] }, codemode: false },
       {
+        name: "MultiCode media",
+        server: {
+          type: "local",
+          command: ["C:\\MultiCode\\python.exe", "C:\\Users\\u\\.config\\opencode\\mcp\\media-mcp.py"],
+        },
+        codemode: false,
+      },
+      {
+        name: "MultiCode media (posix)",
+        server: { type: "local", command: ["/usr/bin/python3", "/home/u/.config/opencode/mcp/media-mcp.py"] },
+        codemode: false,
+      },
+      {
+        name: "other local",
+        server: { type: "local", command: ["python", "my-media-mcp.py.bak"] },
+        codemode: undefined,
+      },
+      {
         name: "cloudflare code mode",
         server: { type: "remote", url: "https://mcp.cloudflare.com/mcp/" },
         codemode: undefined,

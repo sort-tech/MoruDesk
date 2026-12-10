@@ -9,6 +9,11 @@ import { Effect } from "effect"
 // These servers are Code Mode themselves, so OpenCode Code Mode is turned off for them (`codemode: false`).
 const urls = [/^https:\/\/executor\.sh\/[^/]+\/mcp$/]
 
+// MultiCode's media server (config/mcp/media-mcp.py, run with Python) has a handful of tools a local model must find
+// on its own, such as read_image for scanned pages. Inside Code Mode a small model searches for them and gives up, so
+// they are offered as plain tools (`codemode: false`).
+const media = /(^|[\\/])media-mcp\.(py|ps1)$/
+
 // PostHog wraps all of its tools in one server-side Code Mode tool unless the client asks for "tools" mode, so OpenCode
 // Code Mode stays on and PostHog's is turned off. PostHog also reads `?mode=`, but the header wins over it and leaves
 // the URL, which stored credentials are keyed by, unchanged.
@@ -23,6 +28,7 @@ export const Plugin = define({
         if (server.codemode !== undefined) continue
         if (server.type === "local") {
           if (server.command[0] === "executor" && server.command[1] === "mcp") server.codemode = false
+          if (server.command.some((part) => media.test(part))) server.codemode = false
           continue
         }
         if (!URL.canParse(server.url)) continue
