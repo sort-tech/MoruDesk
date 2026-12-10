@@ -194,6 +194,7 @@ describe("LiteLLM media models", () => {
         LITELLM_IMAGE_MODEL: "sy-image",
         LITELLM_VIDEO_MODEL: "gb-video",
         LITELLM_TTS_MODEL: undefined,
+        LITELLM_VISION_MODEL: "gb-qwen3-vl",
       }),
     ).toEqual({ LITELLM_IMAGE_MODEL: "gb-image", LITELLM_TTS_MODEL: "gb-tts" })
     expect(
@@ -201,6 +202,7 @@ describe("LiteLLM media models", () => {
         LITELLM_IMAGE_MODEL: "gb-image",
         LITELLM_VIDEO_MODEL: "gb-video",
         LITELLM_TTS_MODEL: "gb-tts",
+        LITELLM_VISION_MODEL: "gb-qwen3-vl",
       }),
     ).toEqual({})
     // No mode: names decide. A kind the gateway lacks is left alone.
@@ -212,6 +214,28 @@ describe("LiteLLM media models", () => {
     ).toEqual({
       LITELLM_IMAGE_MODEL: "new-image",
     })
+  })
+
+  test("picks a chat model that sees pictures for read_image", () => {
+    // The gateway says which models see; text-only chat, image generation and speech never qualify.
+    expect(pickMedia(gateway("gb"), {})["LITELLM_VISION_MODEL"]).toBe("gb-qwen3-vl")
+    expect(
+      pickMedia(
+        [
+          info("gpt-oss-120b", { mode: "chat", supports_vision: false }),
+          info("gemma4-31b", { mode: "chat", supports_vision: true }),
+        ],
+        {},
+      )["LITELLM_VISION_MODEL"],
+    ).toBe("gemma4-31b")
+    // Without that, known vision names; an explicit false wins over the name.
+    expect(pickMedia([{ model_name: "gpt-oss" }, { model_name: "gemma4-31b" }], {})["LITELLM_VISION_MODEL"]).toBe(
+      "gemma4-31b",
+    )
+    expect(
+      pickMedia([info("gemma4-31b", { mode: "chat", supports_vision: false })], {})["LITELLM_VISION_MODEL"],
+    ).toBeUndefined()
+    expect(pickMedia([info("flux-image", { mode: "image_generation" })], {})["LITELLM_VISION_MODEL"]).toBeUndefined()
   })
 
   it.live(
@@ -281,6 +305,7 @@ describe("LiteLLM media models", () => {
                     LITELLM_IMAGE_MODEL: "gb-image",
                     LITELLM_VIDEO_MODEL: "gb-video",
                     LITELLM_TTS_MODEL: "gb-tts",
+                    LITELLM_VISION_MODEL: "gb-qwen3-vl",
                   },
                 },
               },

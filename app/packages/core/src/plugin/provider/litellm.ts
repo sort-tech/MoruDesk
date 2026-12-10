@@ -91,10 +91,30 @@ export const LiteLLMPlugin = make()
 
 export const MEDIA_SERVER = "media"
 
+type InfoItem = Schema.Schema.Type<typeof InfoResponse>["data"][number]
+
+const isChat = (item: InfoItem) => {
+  const mode = item.model_info?.mode ?? undefined
+  return mode ? CHAT_MODES.has(mode) : !NON_CHAT_NAME.test(item.model_name)
+}
+
+const ofKind =
+  (mode: string, name: RegExp) =>
+  (item: InfoItem): boolean => {
+    const actual = item.model_info?.mode ?? undefined
+    return actual ? actual === mode : name.test(item.model_name)
+  }
+
+// A chat model that reads pictures, when the gateway does not say: names of known vision families.
+const VISION_NAME = /[-_.]vl\b|vision|llava|gemma-?[34]/i
+
 export const MEDIA_FIELDS = {
-  LITELLM_IMAGE_MODEL: { mode: "image_generation", name: /image/i },
-  LITELLM_VIDEO_MODEL: { mode: "video_generation", name: /video/i },
-  LITELLM_TTS_MODEL: { mode: "audio_speech", name: /tts|speech/i },
+  LITELLM_IMAGE_MODEL: ofKind("image_generation", /image/i),
+  LITELLM_VIDEO_MODEL: ofKind("video_generation", /video/i),
+  LITELLM_TTS_MODEL: ofKind("audio_speech", /tts|speech/i),
+  // MultiCode: the media tools' read_image (scanned PDF pages, complex tables, photos) asks a chat model that sees.
+  LITELLM_VISION_MODEL: (item: InfoItem): boolean =>
+    isChat(item) && (item.model_info?.supports_vision ?? VISION_NAME.test(item.model_name)),
 } as const
 
 export type MediaVariable = keyof typeof MEDIA_FIELDS
@@ -109,16 +129,11 @@ export function pickMedia(
 ): Partial<Record<MediaVariable, string>> {
   const changes: Partial<Record<MediaVariable, string>> = {}
 
-  for (const [variable, kind] of Object.entries(MEDIA_FIELDS) as [
+  for (const [variable, matches] of Object.entries(MEDIA_FIELDS) as [
     MediaVariable,
     (typeof MEDIA_FIELDS)[MediaVariable],
   ][]) {
-    const served = data
-      .filter((item) => {
-        const mode = item.model_info?.mode ?? undefined
-        return item.model_name.length > 0 && (mode ? mode === kind.mode : kind.name.test(item.model_name))
-      })
-      .map((item) => item.model_name)
+    const served = data.filter((item) => item.model_name.length > 0 && matches(item)).map((item) => item.model_name)
     const first = served[0]
 
     if (first === undefined || served.includes(current[variable] ?? "")) continue
