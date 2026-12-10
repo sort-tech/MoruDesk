@@ -8,10 +8,12 @@
 #   LITELLM_TTS_MODEL    음성 모델 이름 (같음)
 #   LITELLM_TTS_VOICE    기본 목소리 (없으면 서버 기본값)
 #   LITELLM_VISION_MODEL 그림을 읽는 채팅 모델 이름 (read_image, 게이트웨이에서 자동으로 채움)
+#   (모델 이름이 비어 있으면 도구가 게이트웨이 모델 목록에서 직접 고릅니다. gb- 로 시작하는 일반 모델 먼저)
 #   LITELLM_VISION_MAX_SIDE read_image 가 보내기 전에 줄이는 그림의 긴 변 (기본 2400 화소)
 import base64
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -46,7 +48,57 @@ def base():
     return BASE
 
 
+# 앱이 모델 이름을 못 채웠을 때(예: 키가 환경변수에만 있어 앱이 게이트웨이를 못 물어봄) 도구가 직접 고른다.
+# 고르는 규칙은 앱(litellm.ts 의 MEDIA_FIELDS)과 같다: 게이트웨이가 알려 준 종류(mode) 먼저, 없으면 이름으로.
+# 이름은 공개 이름(ygpa-gemma)과 실제 모델(ollama_chat/gemma4:31b)을 함께 본다.
+GENERAL = re.compile(r"^gb[-_.]", re.I)
+CHAT_MODES = {"chat", "responses", "completion"}
+NON_CHAT_NAME = re.compile(r"image|video|tts|speech|audio|whisper|embed|rerank|moderation", re.I)
+VISION_NAME = re.compile(r"[-_.]vl\b|vision|llava|gemma-?[34]", re.I)
+
+
+def _of_kind(mode, name):
+    return lambda item, info: info.get("mode") == mode if info.get("mode") else bool(name.search(item))
+
+
+def _vision(item, info):
+    chat = info.get("mode") in CHAT_MODES if info.get("mode") else not NON_CHAT_NAME.search(item)
+    sees = info.get("supports_vision")
+    return chat and (sees if sees is not None else bool(VISION_NAME.search(item)))
+
+
+KINDS = {
+    "이미지": _of_kind("image_generation", re.compile("image", re.I)),
+    "영상": _of_kind("video_generation", re.compile("video", re.I)),
+    "음성": _of_kind("audio_speech", re.compile("tts|speech", re.I)),
+    "그림 읽기": _vision,
+}
+_served = None
+
+
+def served():
+    global _served
+    if _served is None:
+        try:
+            data = gateway("GET", "/model/info", timeout=20).get("data") or []
+        except Exception:
+            data = []
+        _served = [
+            (d["model_name"], f'{d["model_name"]} {(d.get("litellm_params") or {}).get("model") or ""}', d.get("model_info") or {})
+            for d in data
+            if d.get("model_name")
+        ]
+    return _served
+
+
+def discover(kind):
+    names = [name for name, names_seen, info in served() if KINDS[kind](names_seen, info)]
+    names = [n for n in names if GENERAL.search(n)] + [n for n in names if not GENERAL.search(n)]
+    return names[0] if names else None
+
+
 def model(name, kind):
+    name = name or discover(kind)
     if not name and kind == "그림 읽기":
         raise RuntimeError(
             "게이트웨이에 그림을 읽을 수 있는 채팅 모델(예: gemma, 이름에 -vl 이 있는 모델)이 없어 이미지를 읽지 못합니다. "
@@ -241,8 +293,9 @@ def call(name, a):
         if len(data) > 20 * 1024 * 1024:
             raise RuntimeError("이미지가 20MB 보다 큽니다. 해상도를 줄여 다시 저장한 뒤 넣으세요.")
         image = base64.b64encode(data).decode("ascii")
+        vision = model(VISION_MODEL, "그림 읽기")
         body = {
-            "model": model(VISION_MODEL, "그림 읽기"),
+            "model": vision,
             "temperature": 0,
             "max_tokens": 8192,
             "messages": [{"role": "user", "content": [
@@ -261,10 +314,22 @@ def call(name, a):
         try:
             folder.mkdir(parents=True, exist_ok=True)
             saved.write_text(text, encoding="utf-8")
-            note = f"\n\n(저장: {saved} — 표는 data-analysis 의 mc.from_markdown(r\"{saved}\") 로 읽으세요. 숫자를 손으로 옮겨 적지 마세요.)"
+            note = (
+                f"\n\n(저장: {saved})\n표를 엑셀로 옮길 때는 직접 표를 해석하는 코드를 쓰지 말고 아래 코드를 generated/표.py 로 저장해 "
+                "`mc-python generated/표.py` 로 실행하세요. 구분선(---)·합계 행·괄호/△ 음수를 알아서 처리합니다.\n"
+                "```python\n"
+                "import sys, os\n"
+                "sys.path.insert(0, os.path.join(os.environ.get(\"XDG_CONFIG_HOME\") or os.path.expanduser(\"~/.config\"), "
+                "\"opencode\", \"skills\", \"data-analysis\"))\n"
+                "import mc_data as mc\n"
+                f"표 = mc.from_markdown(r\"{saved}\")\n"
+                "print(표.to_string())\n"
+                "mc.save(mc.drop_total_rows(표), \"generated/표.xlsx\")   # 합계 행은 빼고 저장 (필요하면 표 그대로 저장)\n"
+                "```"
+            )
         except OSError:
             note = ""
-        return f"[{f.name} 을(를) {VISION_MODEL} 로 읽은 결과]\n{text}{note}"
+        return f"[{f.name} 을(를) {vision} 로 읽은 결과]\n{text}{note}"
     raise RuntimeError(f"알 수 없는 도구: {name}")
 
 
