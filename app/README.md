@@ -44,7 +44,7 @@
 | 0036 | 설정 → 프로바이더 와 프로바이더 연결 창에서 OpenCode(Zen·Go)를 뺌. 모델은 회사 LiteLLM 게이트웨이에서 받으므로. |
 | 0037 | 작업 폴더 밖에서 끌어다 놓거나 붙여 넣은 파일(CSV 등)을 작업 폴더의 `첨부` 폴더로 복사해 그 경로를 넘김. 원본은 그대로 두고, 같은 이름이 있으면 `매출 (2).csv` 처럼 번호를 붙임. 외부 폴더 접근 허용 질문 없이 읽고, 결과도 같은 프로젝트 폴더에 모임. 작업 폴더 안의 파일과 모델이 직접 읽는 이미지·PDF 는 그대로. |
 | 0038 | 왼쪽 사이드바 정리: 프로젝트 그룹 머리 맨 오른쪽 **+** 로 그 프로젝트에 새 세션(아직 시작 안 한 새 세션이 있으면 그리로 이동). 위쪽 **새로 만들기**(새 세션)·**검색**(세션 검색) 이름 변경, 시작 안 한 새 세션이 있으면 새로 만들기·Cmd+T 는 그리로 이동. 프로젝트 추가 위 설정 버튼 삭제, 프로젝트 그룹 아래 행의 빈 아이콘 자리 없앰. 새 세션 화면의 **게임 만들기** 카드 삭제. Automations 를 **예약 작업** 으로 번역. |
-| 0039 | 이름을 **MoruDesk** 로: 화면 글자(영어·한국어), 창 제목, 메뉴, 새 세션 화면의 글자 로고(`morudesk`), 사이드바 버전(`MoruDesk v…`). 앱 아이콘을 저장소 `icon/moduaidesk.png` 로 바꿈(`icons/prod`, `icons/dev`; Windows `.ico`, macOS `.icns`·Icon Composer). 앱 ID `ai.morudesk.desktop`, 설치 파일 `MoruDesk-Setup-<버전>.exe`, 설치 폴더 `%LOCALAPPDATA%\Programs\MoruDesk`. Windows 설치 파일이 예전 MultiCode 1.0.x(`Programs\ai.opencode.desktop` 의 `MultiCode.exe`)를 끄고 앱 데이터를 옮긴 뒤 지움 (`resources/windows/installer.nsh`). |
+| 0039 | 이름을 **MoruDesk** 로: 화면 글자(영어·한국어), 창 제목, 메뉴, 새 세션 화면의 글자 로고(`morudesk`), 사이드바 버전(`MoruDesk v…`). 앱 아이콘을 저장소 `icon/moduaidesk.png` 로 바꿈(`icons/prod`, `icons/dev`; Windows `.ico`, macOS `.icns`·Icon Composer). 앱을 켤 때 나오는 로딩 화면도 픽셀 로고 대신 새 앱 아이콘. 앱 ID `ai.morudesk.desktop`, 설치 파일 `MoruDesk-Setup-<버전>.exe`, 설치 폴더 `%LOCALAPPDATA%\Programs\MoruDesk`. Windows 설치 파일이 예전 MultiCode 1.0.x(`Programs\ai.opencode.desktop` 의 `MultiCode.exe`)를 끄고 앱 데이터를 옮긴 뒤 지움 (`resources/windows/installer.nsh`). |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
