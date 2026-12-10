@@ -138,7 +138,13 @@ if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([ps
 if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
 $cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
 
-$pick = { param($want) if ($chatModels -contains $want) { $want } else { $chatModels[0] } }
+# The named model if the gateway has it, else the first one matching the pattern (gpt-oss for the default,
+# gemma for the small model), else the gateway's first chat model.
+$pick = { param($want, $like)
+  if ($chatModels -contains $want) { return $want }
+  $match = @($chatModels | Where-Object { $_ -like $like })
+  if ($match.Count -gt 0) { $match[0] } else { $chatModels[0] }
+}
 # 이미지/영상 생성 MCP 서버 (config\mcp\media-mcp.ps1 → 전역 설정 폴더로 복사됨)
 $mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.ps1'
 if (-not $cfg.PSObject.Properties['mcp']) { $cfg | Add-Member mcp ([pscustomobject]@{}) }
@@ -150,8 +156,8 @@ $cfg.mcp | Add-Member media ([pscustomobject][ordered]@{
 
 # OpenCode 기본 제공(Free/Zen 등) 모델은 숨기고 게이트웨이 모델만 표시
 $cfg | Add-Member enabled_providers @($ProviderId) -Force
-$cfg | Add-Member model       ("$ProviderId/" + (& $pick $DefaultModel)) -Force
-$cfg | Add-Member small_model ("$ProviderId/" + (& $pick $SmallModel))   -Force
+$cfg | Add-Member model       ("$ProviderId/" + (& $pick $DefaultModel '*gpt-oss*')) -Force
+$cfg | Add-Member small_model ("$ProviderId/" + (& $pick $SmallModel '*gemma*'))   -Force
 
 $json = $cfg | ConvertTo-Json -Depth 20
 [IO.File]::WriteAllText($ConfigFile, $json, (New-Object Text.UTF8Encoding $false))

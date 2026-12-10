@@ -22,6 +22,7 @@
 2. API 키를 묻고(화면에 표시 안 됨) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
 3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
 4. 키로 쓸 수 있는 채팅 모델을 읽어 `%USERPROFILE%\.config\opencode\opencode.json` 에 등록
+   - 기본 모델: `-DefaultModel` 로 준 모델 → 없으면 이름에 `gpt-oss` 가 든 모델 → 없으면 첫 채팅 모델
    - OpenCode 기본 Free 모델은 숨기고 게이트웨이 모델만 표시
    - 이미지/영상 생성 MCP 서버(`media`) 등록
    - 기존 파일은 `opencode.json.bak-날짜` 로 백업
