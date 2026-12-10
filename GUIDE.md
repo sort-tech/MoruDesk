@@ -293,7 +293,8 @@ PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCod
 1~7장을 한 번에 하는 것이 이 저장소의 설치 패키지입니다.
 
 ```
-install.cmd               더블클릭 실행 (install-opencode.ps1 호출)
+install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp -Launch: 옆에 setup 이 있으면 앱 설치, 끝나면 앱 실행)
+config.example.json       config.json 예시 (gateway, apiKey, tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
 install-opencode.ps1      설치 본체
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
 update-config.ps1         config\ 자동 업데이트
@@ -304,7 +305,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 `install-opencode.ps1` 순서:
 
 1. 게이트웨이 `/health/liveliness` 확인
-2. 키 입력(화면에 안 보임. 저장된 `LITELLM_BASE_URL` 이 이번 `-GatewayUrl` 과 같을 때만 저장된 키를 재사용, 다르면 새로 물음) → `/v1/models` 로 검증 → `/v1/model/info` 의 `mode` 로 이미지/영상 모델 제외 → 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 등록
+2. 키: `-ApiKey` → 같은 폴더 `config.json` 의 `apiKey`(주소는 `gateway`) → 입력(화면에 안 보임. 저장된 `LITELLM_BASE_URL` 이 이번 `-GatewayUrl` 과 같을 때만 저장된 키를 재사용, 다르면 새로 물음) → `/v1/models` 로 검증 → `/v1/model/info` 의 `mode` 로 이미지/영상 모델 제외 → 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 등록
 3. OpenCode 찾기(PATH, 데스크톱 앱 CLI, npm). 없으면 `npm install -g opencode-ai`, npm 도 없으면 데스크톱 앱 설치 안내
 4. `opencode.json` 백업(`.bak-날짜`) 후 `provider.litellm`, `mcp.media`, `enabled_providers`, `model`, `small_model` 만 갱신 (다른 설정은 유지)
 5. `config\` 내용을 설정 폴더로 복사
@@ -337,12 +338,12 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 
 테스트 유저 쪽: `connect.cmd` 더블클릭. 순서는 다음과 같습니다.
 
-1. `site.txt` 에서 `hostname`, `localport` 읽기 (`-Hostname`, `-LocalPort` 인자로 덮어쓰기 가능)
+1. `config.json` 의 `tunnel.hostname`, `tunnel.localport` 읽기 (없으면 예전 `site.txt`, `-Hostname`, `-LocalPort` 인자로 덮어쓰기 가능)
 2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
 3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
 4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MultiCode tunnel`)으로 실행
 5. `/health/liveliness` 응답 확인
-6. 저장된 `LITELLM_BASE_URL` 이 이 주소가 아니면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (키 입력)
+6. 저장된 `LITELLM_BASE_URL` 이 이 주소가 아니면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (`config.json` 의 `apiKey`, 없으면 키 입력)
 7. OpenCode 데스크톱 앱 실행
 
 옵션: `-NoInstall`, `-NoLaunch`

@@ -10,6 +10,8 @@
   4) config 폴더(지침/명령/스킬/MCP)를 전역 설정 폴더로 복사, 휴대용 파이썬(install-python.ps1) 설치
   5) OpenCode 백그라운드 서버 재시작 후 테스트 호출
 
+  게이트웨이 주소와 키는 인자 → 같은 폴더의 config.json(gateway, apiKey) → 저장된 키 → 입력 순서로 정합니다.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1 -ApiKey sk-xxxx -SkipTest
@@ -27,7 +29,9 @@ param(
   [switch]$SkipTest,
   [switch]$SkipPython,
   [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
-  [switch]$NoAutoUpdate
+  [switch]$NoAutoUpdate,
+  [switch]$InstallApp,   # 앱이 없고 같은 폴더에 MultiCode-Setup*.exe 가 있으면 조용히 설치 (install.cmd)
+  [switch]$Launch        # 끝나면 MultiCode 앱 실행 (install.cmd)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,11 +39,39 @@ function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
 
-$GatewayUrl = $GatewayUrl.TrimEnd('/')
-$BaseUrl    = "$GatewayUrl/v1"
 $ConfigDir  = Join-Path $env:USERPROFILE '.config\opencode'
 $ConfigFile = Join-Path $ConfigDir 'opencode.json'
 $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# 같은 폴더의 config.json: { "gateway": "http://...:4100", "apiKey": "sk-..." }. 인자로 준 값이 먼저다.
+$siteConfig = Join-Path $ScriptDir 'config.json'
+if (Test-Path $siteConfig) {
+  try { $site = Get-Content $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
+  catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
+  if (-not $PSBoundParameters.ContainsKey('GatewayUrl') -and $site.gateway) { $GatewayUrl = "$($site.gateway)" }
+  if (-not $ApiKey -and $site.apiKey -and "$($site.apiKey)" -notmatch '^sk-\.\.\.$') { $ApiKey = "$($site.apiKey)"; $keyFromFile = $true }
+}
+
+$GatewayUrl = $GatewayUrl.TrimEnd('/')
+$BaseUrl    = "$GatewayUrl/v1"
+
+function Find-App {
+  foreach ($d in @("$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
+    if (-not (Test-Path $d)) { continue }
+    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -notmatch '^(unins|uninstall)' } | Select-Object -First 1
+    if ($exe) { return $exe }
+  }
+  return $null
+}
+
+# ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
+$setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+if ($InstallApp -and $setup -and -not (Find-App)) {
+  Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
+  Start-Process $setup.FullName -ArgumentList '/S' -Wait
+  if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MultiCode-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
+  Ok '앱 설치 완료'
+}
 
 # ---------------------------------------------------------------- 1. 게이트웨이 확인
 Step "게이트웨이 확인: $GatewayUrl"
@@ -53,7 +85,7 @@ try {
 # ---------------------------------------------------------------- 2. API 키
 Step 'API 키'
 if ($ApiKey) {
-  Ok '인자로 받은 키 사용'
+  Ok $(if ($keyFromFile) { 'config.json 의 키 사용' } else { '인자로 받은 키 사용' })
 } else {
   # 저장된 키는 같은 게이트웨이에 다시 설치할 때만 재사용 (주소가 바뀌면 새 키를 받음)
   $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
@@ -297,6 +329,15 @@ if ($cli) {
       if ($ok) { Ok (($out | Select-Object -Last 1)) }
       else { Warn ("테스트 호출이 실패했습니다. 설치는 끝났으니 MultiCode 를 열어 직접 질문해 보세요.`n" + ($out -join "`n")) }
     } finally { Pop-Location }
+  }
+}
+
+if ($Launch) {
+  $app = Find-App
+  if ($app) {
+    Get-Process -Name $app.BaseName -ErrorAction SilentlyContinue | Stop-Process -Force   # 새 키·모델로 다시 켠다
+    Start-Process $app.FullName | Out-Null
+    Ok "실행: $($app.Name)"
   }
 }
 

@@ -5,3 +5,4 @@ deploy/
 __pycache__/
 *.pyc
 docs/
+/config.json

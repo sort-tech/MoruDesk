@@ -3,13 +3,13 @@
   Cloudflare Access 터널로 외부 LiteLLM 게이트웨이에 연결하고, 처음이면 설치까지 한 뒤 OpenCode 를 실행합니다.
 
 .DESCRIPTION
-  1) site.txt 에서 hostname, localport 를 읽음 (인자로 덮어쓰기 가능)
+  1) config.json 의 tunnel.hostname, tunnel.localport 를 읽음 (예전 패키지는 site.txt, 인자로 덮어쓰기 가능)
   2) 앱이 없으면 같은 폴더의 MultiCode-Setup*.exe 를 실행해 설치
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
   6) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
-  7) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (API 키 입력)
+  7) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (config.json 에 apiKey 가 없으면 키 입력)
   8) OpenCode 데스크톱 앱 실행
 
 .EXAMPLE
@@ -35,8 +35,13 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 # ---------------------------------------------------------------- 1. 접속 설정
 Step '접속 설정'
 $site = @{}
+$configFile = Join-Path $ScriptDir 'config.json'
 $siteFile = Join-Path $ScriptDir 'site.txt'
-if (Test-Path $siteFile) {
+if (Test-Path $configFile) {
+  try { $json = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json }
+  catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
+  if ($json.tunnel) { $site['hostname'] = "$($json.tunnel.hostname)"; $site['localport'] = "$($json.tunnel.localport)" }
+} elseif (Test-Path $siteFile) {
   foreach ($line in Get-Content -Encoding UTF8 $siteFile) {
     $t = $line.Trim()
     if (-not $t -or $t.StartsWith('#')) { continue }
@@ -46,7 +51,7 @@ if (Test-Path $siteFile) {
 }
 if (-not $Hostname)  { $Hostname  = $site['hostname'] }
 if (-not $LocalPort) { $LocalPort = [int]($(if ($site['localport']) { $site['localport'] } else { 4100 })) }
-if (-not $Hostname)  { throw 'site.txt 에 hostname 이 없습니다.' }
+if (-not $Hostname)  { throw 'config.json 에 tunnel.hostname 이 없습니다.' }
 $Hostname   = ($Hostname -replace '^https?://', '').TrimEnd('/')
 $GatewayUrl = "http://127.0.0.1:$LocalPort"
 Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
@@ -91,7 +96,7 @@ if (Test-Gateway) {
   Ok '이미 연결되어 있습니다.'
 } else {
   if (Test-PortInUse) {
-    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, site.txt 의 localport 를 바꾸세요."
+    throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MultiCode tunnel' 창을 닫거나, config.json 의 tunnel.localport 를 바꾸세요."
   }
 
   Step 'cloudflared 확인'
@@ -142,7 +147,7 @@ $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
 $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
 $installed = $savedKey -and $savedUrl -and ($savedUrl.TrimEnd('/') -eq $GatewayUrl)
 if (-not $installed -and -not $NoInstall) {
-  Step '처음 연결: 설치를 시작합니다 (API 키를 입력하세요)'
+  Step '처음 연결: 설치를 시작합니다'
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'install-opencode.ps1') -GatewayUrl $GatewayUrl
   if ($LASTEXITCODE -ne 0) { throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
 }

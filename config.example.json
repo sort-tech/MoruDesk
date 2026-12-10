@@ -1,0 +1,8 @@
+{
+  "gateway": "http://192.168.123.104:4100",
+  "apiKey": "sk-...",
+  "tunnel": {
+    "hostname": "llm-test.opsora.dev",
+    "localport": 4100
+  }
+}
