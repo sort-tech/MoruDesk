@@ -312,9 +312,9 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장)
 8. `opencode service restart` 후 테스트 질문
 
-기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식.
+기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식.
 
-옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
+옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ModelPrefix`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
 자동 업데이트(`update-config.ps1`):
 - GitHub `sort-tech/MultiCode` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.

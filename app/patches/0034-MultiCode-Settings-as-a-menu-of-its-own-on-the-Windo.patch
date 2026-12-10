@@ -1,0 +1,104 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 20:40:52 +0900
+Subject: [PATCH] MultiCode: Settings as a menu of its own on the Windows menu
+ bar, with Open Settings and Open Settings in New Window
+
+---
+ .../app/src/runtime/i18n/desktop-native.ts    |  2 ++
+ packages/app/src/runtime/i18n/ko.ts           |  2 ++
+ .../src/shell/commands/desktop-menu.test.ts   |  3 ++-
+ .../app/src/shell/commands/desktop-menu.ts    | 27 ++++++++++++++-----
+ 4 files changed, 26 insertions(+), 8 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/desktop-native.ts b/packages/app/src/runtime/i18n/desktop-native.ts
+index 595a7c41..905dfa2d 100644
+--- a/packages/app/src/runtime/i18n/desktop-native.ts
++++ b/packages/app/src/runtime/i18n/desktop-native.ts
+@@ -260,6 +260,8 @@ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.menu.help": "Help",
+   "desktop.menu.installCli": "Install CLI…",
+   "desktop.menu.settings": "Settings",
++  "desktop.menu.settingsOpen": "Open Settings",
++  "desktop.menu.settingsOpenWindow": "Open Settings in New Window",
+   "desktop.menu.reloadWebview": "Reload Webview",
+   "desktop.menu.restart": "Restart",
+   "desktop.menu.exportLogs": "Export Logs…",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 2ba656f2..8a542fef 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -565,6 +565,8 @@ export const dict = {
+   "desktop.menu.window": "윈도우",
+   "desktop.menu.help": "도움말",
+   "desktop.menu.settings": "설정",
++  "desktop.menu.settingsOpen": "설정 열기",
++  "desktop.menu.settingsOpenWindow": "새 창에서 설정 열기",
+   "desktop.menu.reloadWebview": "새로 고침",
+   "desktop.menu.restart": "다시 시작",
+   "desktop.menu.exportLogs": "로그 내보내기…",
+diff --git a/packages/app/src/shell/commands/desktop-menu.test.ts b/packages/app/src/shell/commands/desktop-menu.test.ts
+index 772395a2..515a1a95 100644
+--- a/packages/app/src/shell/commands/desktop-menu.test.ts
++++ b/packages/app/src/shell/commands/desktop-menu.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, test } from "bun:test"
+ import { terminalToggleCommand } from "@opencode/gui-plugins/terminal"
+-import { settingsOpenCommand } from "@/settings/command"
++import { settingsOpenCommand, settingsOpenWindowCommand } from "@/settings/command"
+ import { sidebarToggleCommand } from "@/shell/shell"
+ import { previousSessionCommand, nextSessionCommand } from "@/shell/titlebar/tab-strip"
+ import { goBackCommand, goForwardCommand, newTabCommand } from "@/shell/titlebar/titlebar"
+@@ -10,6 +10,7 @@ import { DESKTOP_MENU, nextDesktopZoomLevel } from "./desktop-menu"
+ test("every desktop menu command is one its owner registers", () => {
+   const registered = new Set([
+     settingsOpenCommand.id,
++    settingsOpenWindowCommand.id,
+     exportLogsCommand.id,
+     newTabCommand.id,
+     sidebarToggleCommand.id,
+diff --git a/packages/app/src/shell/commands/desktop-menu.ts b/packages/app/src/shell/commands/desktop-menu.ts
+index 2b507209..109d76e9 100644
+--- a/packages/app/src/shell/commands/desktop-menu.ts
++++ b/packages/app/src/shell/commands/desktop-menu.ts
+@@ -110,13 +110,6 @@ export const DESKTOP_MENU: DesktopMenu[] = [
+         command: "tab.new",
+         accelerator: { macos: "Cmd+N" },
+       },
+-      {
+-        type: "item",
+-        labelKey: "desktop.menu.settings",
+-        command: "settings.open",
+-        accelerator: { windows: "Ctrl+," },
+-        platforms: ["windows"],
+-      },
+       {
+         type: "item",
+         labelKey: "desktop.menu.newWindow",
+@@ -256,6 +249,26 @@ export const DESKTOP_MENU: DesktopMenu[] = [
+       },
+     ],
+   },
++  // MultiCode: on Windows, Settings is a menu of its own on the menu bar, not an item hidden under File.
++  {
++    id: "settings",
++    labelKey: "desktop.menu.settings",
++    platforms: ["windows"],
++    items: [
++      {
++        type: "item",
++        labelKey: "desktop.menu.settingsOpen",
++        command: "settings.open",
++        accelerator: { windows: "Ctrl+," },
++      },
++      {
++        type: "item",
++        labelKey: "desktop.menu.settingsOpenWindow",
++        command: "settings.openWindow",
++        accelerator: { windows: "Ctrl+Shift+," },
++      },
++    ],
++  },
+   {
+     id: "window",
+     labelKey: "desktop.menu.window",

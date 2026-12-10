@@ -20,8 +20,9 @@ param(
   [string]$ApiKey       = '',
   [string]$ProviderId   = 'litellm',
   [string]$ProviderName = '',   # 비우면 화면에 모델명만 표시
-  [string]$DefaultModel = 'gpt-oss',  # 이름이 정확히 같거나, 이 글자가 들어간 첫 채팅 모델 (sy-gpt-oss, gb-gpt-oss-120b 등)
+  [string]$DefaultModel = 'gpt-oss',  # 이름이 정확히 같거나, 이 글자가 들어간 첫 채팅 모델 (gb-gpt-oss, sy-gpt-oss-120b 등)
   [string]$SmallModel   = 'gemma',    # 위와 같은 방식. 없으면 목록의 첫 모델
+  [string]$ModelPrefix  = 'gb',       # 같은 이름이 여러 개면(gb-gpt-oss, sy-gpt-oss) 이 앞글자의 모델을 먼저 고른다 (gb = 일반)
   [switch]$SkipInstall,
   [switch]$SkipTest,
   [switch]$SkipPython,
@@ -150,14 +151,16 @@ if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([ps
 if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
 $cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
 
-# 기본/보조 모델: 이름이 정확히 같으면 그것, 아니면 이름에 그 글자가 들어간 첫 모델(대소문자 무시), 없으면 첫 모델.
-# 게이트웨이 모델 이름의 앞뒤(sy-, gb-, -120b 등)가 바뀌어도 gpt-oss 가 기본으로 잡힌다.
+# 기본/보조 모델: 이름이 정확히 같으면 그것, 아니면 이름에 그 글자가 들어간 모델(대소문자 무시), 없으면 첫 모델.
+# 게이트웨이 모델 이름의 앞뒤(gb-, sy-, -120b 등)가 바뀌어도 gpt-oss 가 기본으로 잡힌다.
+# 같은 모델이 여러 앞글자로 있으면(gb-gpt-oss, sy-gpt-oss) -ModelPrefix(기본 gb, 일반)의 것을 고른다.
+$general = { param($list) @(@($list | Where-Object { $_ -like "$ModelPrefix-*" }) + @($list | Where-Object { $_ -notlike "$ModelPrefix-*" })) }
 $pick = {
   param($want)
   if ($chatModels -contains $want) { return $want }
-  $hit = @($chatModels | Where-Object { $_ -like "*$want*" } | Sort-Object)
+  $hit = @(& $general @($chatModels | Where-Object { $_ -like "*$want*" } | Sort-Object))
   if ($hit.Count -gt 0) { return $hit[0] }
-  return $chatModels[0]
+  return @(& $general $chatModels)[0]
 }
 # 이미지·영상·음성 생성 MCP 서버(media)는 파이썬이 준비된 뒤 5-2 에서 등록한다.
 
@@ -263,17 +266,31 @@ if ($appManaged) {
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
 if ($cli) {
   Step 'OpenCode 백그라운드 서버 재시작 (새 키 반영)'
-  try { & $cli service restart 2>&1 | Out-Null; Ok '재시작 완료' }
-  catch { Warn '재시작하지 못했습니다. OpenCode 앱을 완전히 종료 후 다시 실행하세요.' }
+  # Windows PowerShell 5.1 은 ErrorActionPreference=Stop 에서 프로그램이 stderr 에 한 줄만 써도(로그·경고 포함)
+  # 2>&1 로 받는 순간 설치 전체를 멈춘다. 여기서는 Continue 로 받아 글자로만 본다.
+  $native = { param($argv) $ErrorActionPreference = 'Continue'; & $cli @argv 2>&1 | ForEach-Object { "$_" } }
+  $out = & $native @('service', 'restart')
+  if ($LASTEXITCODE -eq 0) { Ok '재시작 완료' } else { Warn '재시작하지 못했습니다. OpenCode 앱을 완전히 종료 후 다시 실행하세요.' }
 
   if (-not $SkipTest) {
     Step '테스트 호출'
+    # 막 다시 켠 서버는 게이트웨이 모델 목록을 받기 전이라 "Model unavailable" 을 낼 수 있어 한 번 더 기다렸다 시도한다.
+    # 테스트가 실패해도 설치는 이미 끝났으므로 경고만 하고 넘어간다.
     Push-Location $env:TEMP
     try {
-      $out = & $cli run -m $cfg.model '숫자만 답해: 1+1' 2>&1 | ForEach-Object { "$_" }
-      if ($out -match 'Error') { Warn ($out -join "`n") } else { Ok (($out | Select-Object -Last 1)) }
+      foreach ($try in 1..2) {
+        $out = @(& $native @('run', '-m', $cfg.model, '숫자만 답해: 1+1'))
+        $ok = $LASTEXITCODE -eq 0 -and -not ($out -match 'Error')
+        if ($ok -or $try -eq 2) { break }
+        Start-Sleep -Seconds 15
+      }
+      if ($ok) { Ok (($out | Select-Object -Last 1)) }
+      else { Warn ("테스트 호출이 실패했습니다. 설치는 끝났으니 MultiCode 를 열어 직접 질문해 보세요.`n" + ($out -join "`n")) }
     } finally { Pop-Location }
   }
 }
 
 Write-Host "`n설치 완료. (OpenCode 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
+
+# 테스트 호출의 종료 코드가 설치 결과로 넘어가지 않게 한다 (connect.cmd 는 이 값으로 성공/실패를 판단).
+exit 0
