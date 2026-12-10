@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 15:39:50 +0900
+Subject: [PATCH] =?UTF-8?q?MultiCode:=20Korean=20labels=20for=20the=20macO?=
+ =?UTF-8?q?S=20app=20and=20Window=20menus'=20own=20items,=20"=EC=83=88?=
+ =?UTF-8?q?=EB=A1=9C=20=EA=B3=A0=EC=B9=A8"=20for=20the=20webview=20reload,?=
+ =?UTF-8?q?=20and=20Export=20Logs=20only=20under=20Help?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ packages/app/src/runtime/i18n/desktop-native.ts |  7 +++++++
+ packages/app/src/runtime/i18n/ko.ts             |  9 ++++++++-
+ packages/app/src/shell/commands/desktop-menu.ts | 11 +++++------
+ packages/desktop/src/main/native/menu.ts        | 17 +++++++++++++++--
+ 4 files changed, 35 insertions(+), 9 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/desktop-native.ts b/packages/app/src/runtime/i18n/desktop-native.ts
+index 4fb9ae4b..595a7c41 100644
+--- a/packages/app/src/runtime/i18n/desktop-native.ts
++++ b/packages/app/src/runtime/i18n/desktop-native.ts
+@@ -245,6 +245,13 @@ export const DESKTOP_NATIVE_ENGLISH = {
+   "desktop.removableVolumesUsage":
+     "MultiCode uses files on removable volumes for projects you open and commands you run there.",
+   "desktop.menu.app": "MultiCode",
++  "desktop.menu.about": "About {{name}}",
++  "desktop.menu.hide": "Hide {{name}}",
++  "desktop.menu.hideOthers": "Hide Others",
++  "desktop.menu.showAll": "Show All",
++  "desktop.menu.quit": "Quit {{name}}",
++  "desktop.menu.zoom": "Zoom",
++  "desktop.menu.bringAllToFront": "Bring All to Front",
+   "desktop.menu.file": "File",
+   "desktop.menu.edit": "Edit",
+   "desktop.menu.view": "View",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 326b0fb8..2ba656f2 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -551,6 +551,13 @@ export const dict = {
+   "command.logs.export": "로그 내보내기",
+ 
+   "desktop.menu.app": "MultiCode",
++  "desktop.menu.about": "{{name}} 정보",
++  "desktop.menu.hide": "{{name}} 가리기",
++  "desktop.menu.hideOthers": "기타 가리기",
++  "desktop.menu.showAll": "모두 보기",
++  "desktop.menu.quit": "{{name}} 종료",
++  "desktop.menu.zoom": "확대/축소",
++  "desktop.menu.bringAllToFront": "모두 앞으로 가져오기",
+   "desktop.menu.file": "파일",
+   "desktop.menu.edit": "편집",
+   "desktop.menu.view": "보기",
+@@ -558,7 +565,7 @@ export const dict = {
+   "desktop.menu.window": "윈도우",
+   "desktop.menu.help": "도움말",
+   "desktop.menu.settings": "설정",
+-  "desktop.menu.reloadWebview": "WebView 새로고침",
++  "desktop.menu.reloadWebview": "새로 고침",
+   "desktop.menu.restart": "다시 시작",
+   "desktop.menu.exportLogs": "로그 내보내기…",
+   "desktop.menu.newSession": "새 세션",
+diff --git a/packages/app/src/shell/commands/desktop-menu.ts b/packages/app/src/shell/commands/desktop-menu.ts
+index 831fc875..2b507209 100644
+--- a/packages/app/src/shell/commands/desktop-menu.ts
++++ b/packages/app/src/shell/commands/desktop-menu.ts
+@@ -87,18 +87,17 @@ export const DESKTOP_MENU: DesktopMenu[] = [
+     labelKey: "desktop.menu.app",
+     platforms: ["macos"],
+     items: [
+-      { type: "item", role: "about" },
++      { type: "item", labelKey: "desktop.menu.about", role: "about" },
+       { type: "item", labelKey: "desktop.menu.installCli", action: "app.installCli" },
+       { type: "item", labelKey: "desktop.menu.settings", command: "settings.open", accelerator: { macos: "Cmd+," } },
+       { type: "item", labelKey: "desktop.menu.reloadWebview", action: "view.reload" },
+       { type: "item", labelKey: "desktop.menu.restart", action: "app.relaunch" },
+-      { type: "item", labelKey: "desktop.menu.exportLogs", command: "logs.export" },
+       { type: "separator" },
+-      { type: "item", role: "hide" },
+-      { type: "item", role: "hideOthers" },
+-      { type: "item", role: "unhide" },
++      { type: "item", labelKey: "desktop.menu.hide", role: "hide" },
++      { type: "item", labelKey: "desktop.menu.hideOthers", role: "hideOthers" },
++      { type: "item", labelKey: "desktop.menu.showAll", role: "unhide" },
+       { type: "separator" },
+-      { type: "item", role: "quit" },
++      { type: "item", labelKey: "desktop.menu.quit", role: "quit" },
+     ],
+   },
+   {
+diff --git a/packages/desktop/src/main/native/menu.ts b/packages/desktop/src/main/native/menu.ts
+index dbd41f79..89ac1315 100644
+--- a/packages/desktop/src/main/native/menu.ts
++++ b/packages/desktop/src/main/native/menu.ts
+@@ -1,4 +1,4 @@
+-import { BrowserWindow, Menu } from "electron"
++import { app, BrowserWindow, Menu } from "electron"
+ import type { MenuItemConstructorOptions } from "electron"
+ import {
+   DESKTOP_MENU,
+@@ -101,6 +101,18 @@ export function sendMenuCommand(win: BrowserWindow, id: string, accelerator: boo
+ }
+ 
+ function nativeMenu(menu: DesktopMenu, extra: readonly MenubarEntry[], deps: Deps): MenuItemConstructorOptions {
++  // macOS fills the Window menu itself; give its own items translated labels instead of Electron's English ones.
++  if (menu.role === "windowMenu" && !extra.length)
++    return {
++      role: "windowMenu",
++      label: nativeT(menu.labelKey),
++      submenu: [
++        { role: "minimize", label: nativeT("desktop.menu.minimize") },
++        { role: "zoom", label: nativeT("desktop.menu.zoom") },
++        { type: "separator" },
++        { role: "front", label: nativeT("desktop.menu.bringAllToFront") },
++      ],
++    }
+   if (menu.role && !extra.length) return { role: nativeRole(menu.role), label: nativeT(menu.labelKey) }
+ 
+   const items = desktopMenuWithPlugins(
+@@ -133,7 +145,8 @@ function nativeItem(entry: DesktopMenuEntry, deps: Deps): MenuItemConstructorOpt
+   if (entry.role)
+     return {
+       role: nativeRole(entry.role),
+-      label: entry.labelKey ? nativeT(entry.labelKey) : undefined,
++      // The app menu's About, Hide and Quit name the app, as macOS does ("MultiCode 종료").
++      label: entry.labelKey ? nativeT(entry.labelKey, { name: app.getName() }) : undefined,
+       accelerator: entry.accelerator?.macos,
+     }
+ 

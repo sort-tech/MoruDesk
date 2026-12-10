@@ -37,6 +37,7 @@
 | 0029 | 게이트웨이의 그림을 볼 수 있는 채팅 모델(`supports_vision`, 없으면 이름: `-vl`·vision·gemma 3/4 등)을 media 도구의 `LITELLM_VISION_MODEL` 로 채움. media 의 `read_image`(스캔 PDF·복잡한 표 읽기)가 사용. |
 | 0030 | 왼쪽 세션 목록이 프로젝트별 탭 그룹으로 묶여 있으면 그 아래 세션 행마다 붙던 프로젝트 아이콘(`D`, `O`, `T` 등)을 숨김. 그룹 머리가 이미 프로젝트를 알려 주므로 반복하지 않음. 수동 그룹·묶이지 않은 행은 그대로. |
 | 0031 | media 도구(`media-mcp.py`)를 Code Mode 밖의 일반 도구로 제공(`codemode: false` 기본값). 로컬 모델(gpt-oss)이 Code Mode 안에서 `read_image` 를 찾지 못해 "OCR 도구가 없다"며 포기하던 문제. 직접 `codemode` 를 적은 설정은 그대로. |
+| 0032 | macOS 앱 메뉴 한글화: `MultiCode 정보`·`MultiCode 가리기`·`기타 가리기`·`모두 보기`·`MultiCode 종료`, 윈도우 메뉴의 `최소화`·`확대/축소`·`모두 앞으로 가져오기` (Electron 기본 영어 대신 언어별 문구, 번역 없는 언어는 영어). `WebView 새로고침` → `새로 고침`. `로그 내보내기` 는 도움말 메뉴에만 (앱 메뉴와 중복 제거). |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
