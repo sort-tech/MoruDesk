@@ -1,14 +1,29 @@
 # 휴대용 파이썬(runtime/build-python.sh)에 미리 넣는 라이브러리. 버전을 바꾸면 런타임 버전도 바뀌어 각 PC 가 새로 받습니다.
 pandas==3.1.2
+# pandas 3 의 글자 열·CSV 읽기·parquet 를 빠르게 (data-analysis 스킬의 mc_data.read)
+pyarrow==26.0.1
 duckdb==2.0.1
+# 엑셀 빠르게 읽기 (pd.read_excel(engine="calamine")), 인코딩 판별
+python-calamine==0.10.0
+charset-normalizer==3.5.3
 openpyxl==3.1.5
 xlsxwriter==3.3.5
 xlrd==2.0.2
 python-docx==1.2.0
 python-pptx==1.0.2
 pypdf==7.3.1
+# PDF 글자·쪽 그림(pypdfium2), 표(pdfplumber). PyMuPDF 는 AGPL 이라 넣지 않음
+pypdfium2==5.15.2
+pdfplumber==0.11.11
 python-hwpx==7.3.1
 # 한글이 설치된 윈도우 PC 에서 한글을 직접 조종(office-hwp 스킬 2번)
 pywin32==312
 matplotlib==3.11.2
+# 보고서 그래프 모양, 대화형 HTML 차트(인터넷 없이 열림)
+seaborn==0.13.2
+plotly==7.2.0
+# 통계 검정, 회귀·시계열 예측, 군집·이상치
+scipy==1.18.1
+statsmodels==0.15.0
+scikit-learn==1.10.0
 pip==26.3

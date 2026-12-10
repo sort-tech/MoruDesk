@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Thu, 10 Dec 2026 14:45:57 +0900
+Subject: [PATCH] MultiCode: give the media tools the gateway's vision chat
+ model, for read_image
+
+---
+ packages/core/src/plugin/provider/litellm.ts  | 35 +++++++++++++------
+ .../core/test/plugin/provider-litellm.test.ts | 25 +++++++++++++
+ 2 files changed, 50 insertions(+), 10 deletions(-)
+
+diff --git a/packages/core/src/plugin/provider/litellm.ts b/packages/core/src/plugin/provider/litellm.ts
+index a38bcf7d..989b561c 100644
+--- a/packages/core/src/plugin/provider/litellm.ts
++++ b/packages/core/src/plugin/provider/litellm.ts
+@@ -91,10 +91,30 @@ export const LiteLLMPlugin = make()
+ 
+ export const MEDIA_SERVER = "media"
+ 
++type InfoItem = Schema.Schema.Type<typeof InfoResponse>["data"][number]
++
++const isChat = (item: InfoItem) => {
++  const mode = item.model_info?.mode ?? undefined
++  return mode ? CHAT_MODES.has(mode) : !NON_CHAT_NAME.test(item.model_name)
++}
++
++const ofKind =
++  (mode: string, name: RegExp) =>
++  (item: InfoItem): boolean => {
++    const actual = item.model_info?.mode ?? undefined
++    return actual ? actual === mode : name.test(item.model_name)
++  }
++
++// A chat model that reads pictures, when the gateway does not say: names of known vision families.
++const VISION_NAME = /[-_.]vl\b|vision|llava|gemma-?[34]/i
++
+ export const MEDIA_FIELDS = {
+-  LITELLM_IMAGE_MODEL: { mode: "image_generation", name: /image/i },
+-  LITELLM_VIDEO_MODEL: { mode: "video_generation", name: /video/i },
+-  LITELLM_TTS_MODEL: { mode: "audio_speech", name: /tts|speech/i },
++  LITELLM_IMAGE_MODEL: ofKind("image_generation", /image/i),
++  LITELLM_VIDEO_MODEL: ofKind("video_generation", /video/i),
++  LITELLM_TTS_MODEL: ofKind("audio_speech", /tts|speech/i),
++  // MultiCode: the media tools' read_image (scanned PDF pages, complex tables, photos) asks a chat model that sees.
++  LITELLM_VISION_MODEL: (item: InfoItem): boolean =>
++    isChat(item) && (item.model_info?.supports_vision ?? VISION_NAME.test(item.model_name)),
+ } as const
+ 
+ export type MediaVariable = keyof typeof MEDIA_FIELDS
+@@ -109,16 +129,11 @@ export function pickMedia(
+ ): Partial<Record<MediaVariable, string>> {
+   const changes: Partial<Record<MediaVariable, string>> = {}
+ 
+-  for (const [variable, kind] of Object.entries(MEDIA_FIELDS) as [
++  for (const [variable, matches] of Object.entries(MEDIA_FIELDS) as [
+     MediaVariable,
+     (typeof MEDIA_FIELDS)[MediaVariable],
+   ][]) {
+-    const served = data
+-      .filter((item) => {
+-        const mode = item.model_info?.mode ?? undefined
+-        return item.model_name.length > 0 && (mode ? mode === kind.mode : kind.name.test(item.model_name))
+-      })
+-      .map((item) => item.model_name)
++    const served = data.filter((item) => item.model_name.length > 0 && matches(item)).map((item) => item.model_name)
+     const first = served[0]
+ 
+     if (first === undefined || served.includes(current[variable] ?? "")) continue
+diff --git a/packages/core/test/plugin/provider-litellm.test.ts b/packages/core/test/plugin/provider-litellm.test.ts
+index f6fb3e81..83b599d8 100644
+--- a/packages/core/test/plugin/provider-litellm.test.ts
++++ b/packages/core/test/plugin/provider-litellm.test.ts
+@@ -194,6 +194,7 @@ describe("LiteLLM media models", () => {
+         LITELLM_IMAGE_MODEL: "sy-image",
+         LITELLM_VIDEO_MODEL: "gb-video",
+         LITELLM_TTS_MODEL: undefined,
++        LITELLM_VISION_MODEL: "gb-qwen3-vl",
+       }),
+     ).toEqual({ LITELLM_IMAGE_MODEL: "gb-image", LITELLM_TTS_MODEL: "gb-tts" })
+     expect(
+@@ -201,6 +202,7 @@ describe("LiteLLM media models", () => {
+         LITELLM_IMAGE_MODEL: "gb-image",
+         LITELLM_VIDEO_MODEL: "gb-video",
+         LITELLM_TTS_MODEL: "gb-tts",
++        LITELLM_VISION_MODEL: "gb-qwen3-vl",
+       }),
+     ).toEqual({})
+     // No mode: names decide. A kind the gateway lacks is left alone.
+@@ -214,6 +216,28 @@ describe("LiteLLM media models", () => {
+     })
+   })
+ 
++  test("picks a chat model that sees pictures for read_image", () => {
++    // The gateway says which models see; text-only chat, image generation and speech never qualify.
++    expect(pickMedia(gateway("gb"), {})["LITELLM_VISION_MODEL"]).toBe("gb-qwen3-vl")
++    expect(
++      pickMedia(
++        [
++          info("gpt-oss-120b", { mode: "chat", supports_vision: false }),
++          info("gemma4-31b", { mode: "chat", supports_vision: true }),
++        ],
++        {},
++      )["LITELLM_VISION_MODEL"],
++    ).toBe("gemma4-31b")
++    // Without that, known vision names; an explicit false wins over the name.
++    expect(pickMedia([{ model_name: "gpt-oss" }, { model_name: "gemma4-31b" }], {})["LITELLM_VISION_MODEL"]).toBe(
++      "gemma4-31b",
++    )
++    expect(
++      pickMedia([info("gemma4-31b", { mode: "chat", supports_vision: false })], {})["LITELLM_VISION_MODEL"],
++    ).toBeUndefined()
++    expect(pickMedia([info("flux-image", { mode: "image_generation" })], {})["LITELLM_VISION_MODEL"]).toBeUndefined()
++  })
++
+   it.live(
+     "writes the gateway's media models into the media server's environment",
+     () =>
+@@ -281,6 +305,7 @@ describe("LiteLLM media models", () => {
+                     LITELLM_IMAGE_MODEL: "gb-image",
+                     LITELLM_VIDEO_MODEL: "gb-video",
+                     LITELLM_TTS_MODEL: "gb-tts",
++                    LITELLM_VISION_MODEL: "gb-qwen3-vl",
+                   },
+                 },
+               },

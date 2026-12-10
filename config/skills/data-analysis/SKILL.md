@@ -1,110 +1,118 @@
 ---
 name: data-analysis
-description: CSV·TSV·엑셀·JSON 같은 데이터 파일을 읽어 집계·필터·비교·통계·그래프를 만들 때 사용. 특히 파일이 커서(수만 행 이상, 수 MB 이상) 통째로 읽을 수 없을 때. 파이썬(pandas / duckdb)으로 처리한다.
+description: CSV·TSV·엑셀·JSON·parquet 데이터 파일을 읽어 집계·필터·비교·통계(검정·회귀)·예측·군집·그래프·대시보드를 만들 때 사용. 파일이 커서(수만 행 이상, 수 MB 이상) 통째로 읽을 수 없을 때도. 파이썬(pandas / duckdb)과 공용 함수 mc_data 로 처리한다.
 ---
 
-# 데이터 분석 (큰 CSV 포함)
+# 데이터 분석
 
 핵심: **파일을 통째로 읽지 않는다.** 구조만 보고 → 코드로 처리하고 → 결과만 읽는다.
 숫자는 반드시 코드를 실행해서 얻는다. 눈으로 세거나 짐작하지 않는다.
 
 ## 순서
-1. **구조 확인** — 아래 "미리보기" 스크립트를 실행해 열 이름, 행 수, 앞 5줄, 인코딩만 본다. 파일 내용 전체를 읽기 도구로 열지 않는다.
-2. **할 일 정리** — 사용자가 원하는 결과(어떤 기준으로 묶어 무엇을 합/평균/개수 낼지)를 한 줄로 정리한다. 애매하면 가장 그럴듯하게 정하고 그렇게 했다고 말한다.
-3. **코드 작성·실행** — `generated/분석.py` 에 저장하고 `mc-python generated/분석.py` 로 실행한다. 출력은 요약 표(수십 줄 이하)만 `print` 한다. 행 전체를 출력하지 않는다.
-4. **결과 저장** — 표는 `generated/` 에 엑셀(.xlsx) 또는 CSV, 그래프는 PNG 로 저장한다.
-5. **보고** — 핵심 숫자 3~5개와 저장한 파일 경로를 쉬운 말로 알려준다. 계산 방법(어떤 열로 묶었는지, 빠진 값을 어떻게 했는지)도 한 줄 적는다.
+1. **구조 확인** — `mc.preview(경로)` 로 크기·인코딩·열·앞 5줄·행 수만 본다. 파일 전체를 읽기 도구로 열지 않는다.
+2. **할 일 정리** — 원하는 결과(무엇으로 묶어 무엇을 합/평균/개수 낼지)를 한 줄로 정리한다. 애매하면 가장 그럴듯하게 정하고 그렇게 했다고 말한다.
+3. **코드 작성·실행** — `generated/분석.py` 에 저장하고 `mc-python generated/분석.py` 로 실행한다. 요약 표(수십 줄 이하)만 `print` 한다.
+4. **검산** — 원본 합계와 결과 합계를 `mc.check_total` 로 비교한다. "불일치" 가 나오면 원인을 찾아 고친 뒤 다시 실행한다.
+5. **저장** — 표는 `mc.save(df, "이름.xlsx")`(또는 .csv), 그래프는 PNG, 대시보드는 HTML 로 `generated/` 에 저장한다.
+6. **보고** — 핵심 숫자 3~5개, 저장한 파일 경로, 계산 방법(무엇으로 묶었는지, 빼거나 비운 값을 어떻게 했는지)을 쉬운 말로 알려준다.
 
-실패하면 오류 메시지를 읽고 고쳐서 다시 실행한다. 원본 파일은 고치지 않는다.
+실패하면 오류를 읽고 고쳐서 다시 실행한다. 원본 파일은 고치지 않는다.
 
-## 크기에 따라 도구 고르기
-| 파일 크기 | 도구 |
-|---|---|
-| 약 200MB 이하 | pandas |
-| 그보다 크거나, 여러 파일을 합치거나, SQL 이 편할 때 | duckdb (파일을 메모리에 다 올리지 않음) |
-
-## 미리보기 (인코딩 자동 판별)
-한국 CSV 는 UTF-8 이 아니라 CP949(EUC-KR)인 경우가 많다. 아래처럼 차례로 시도한다.
+## 공용 함수 mc_data (먼저 이것을 쓴다)
+모든 분석 스크립트 맨 위:
 ```python
-import sys, os, pandas as pd
-path = r"파일.csv"
-print("크기:", round(os.path.getsize(path) / 1024 / 1024, 1), "MB")
-for enc in ("utf-8-sig", "cp949", "utf-16"):
-    try:
-        head = pd.read_csv(path, encoding=enc, nrows=5, sep=None, engine="python")
-        break
-    except (UnicodeDecodeError, UnicodeError):
-        continue
-print("인코딩:", enc)
-print("열:", list(head.columns))
-print(head.to_string())
-with open(path, "rb") as f:
-    print("행 수(머리글 제외):", sum(1 for _ in f) - 1)
-```
-엑셀은 `pd.read_excel(path, sheet_name=None, nrows=5)` 로 시트마다 앞부분만 본다.
-
-## pandas 로 집계
-```python
+import sys, os
+sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
+import mc_data as mc
 import pandas as pd
-from pathlib import Path
-df = pd.read_csv(r"파일.csv", encoding="cp949")          # 미리보기에서 찾은 인코딩
-df["금액"] = pd.to_numeric(df["금액"].astype(str).str.replace(",", ""), errors="coerce")  # "1,200" 같은 글자 숫자
-df["일자"] = pd.to_datetime(df["일자"], errors="coerce")
-
-summary = (df.groupby("부서")["금액"]
-             .agg(건수="count", 합계="sum", 평균="mean")
-             .sort_values("합계", ascending=False)
-             .reset_index())
-print(summary.head(20).to_string())
-print("빈 금액:", df["금액"].isna().sum(), "건")
-
-Path("generated").mkdir(exist_ok=True)
-summary.to_excel("generated/부서별_집계.xlsx", index=False)
 ```
-파일이 메모리에 안 들어갈 만큼 크면 `pd.read_csv(..., usecols=[필요한 열], chunksize=200_000)` 로 나눠 읽어 누적하거나, 아래 duckdb 를 쓴다.
+| 할 일 | 함수 |
+|---|---|
+| 파일 구조 보기 | `mc.preview(path)` |
+| 읽기 (CSV 인코딩·구분자 자동, 빠른 pyarrow / 엑셀은 calamine) | `df = mc.read(path)` · 엑셀 시트: `mc.read(path, sheet="시트명")` · 모든 시트: `sheet=None` · 제목 줄이 있으면 `header=2` |
+| 열 이름 공백 정리 | `df = mc.clean_columns(df)` |
+| 글자 숫자 → 숫자 (`1,200` `￦1,200` `1,200원` `(1,200)`·`△1,200`=음수, `-`=빈 값) | `df["금액"] = mc.to_number(df["금액"])` |
+| 날짜 (`2026.01.05` `20260105` `2026/1/5`) | `df["일자"] = mc.to_date(df["일자"])` |
+| 소계·합계·총계 행 빼기 (안 빼면 두 번 더해짐) | `df = mc.drop_total_rows(df)` |
+| 엑셀 병합 셀 채우기 | `df = mc.fill_merged(df, ["지역", "부서"])` |
+| 검산 | `mc.check_total("매출", 원본합계, 결과합계)` |
+| 저장 (CSV 는 엑셀에서 안 깨지는 utf-8-sig) | `mc.save(df, "결과.xlsx")` |
+| 금액 표시 (`12.3억`, `4,560만`) | `mc.krw(값)` · 그래프 축: `mc.krw_axis(ax)` |
+| 그래프 준비 (한글 글꼴·모양) | `mc.chart_style()` → 그린 뒤 `mc.save_chart(fig, "이름.png")` |
+| 대화형 HTML 차트 | `mc.save_html(plotly그림, "이름.html", title="...")` |
+| 큰 파일 SQL (CP949 도 변환 없이) | `con = mc.duckdb_connect()` · `FROM {mc.csv_sql(path)}` |
 
-## duckdb 로 집계 (큰 파일)
-duckdb 는 UTF-8 만 읽는다. CP949 파일이면 먼저 UTF-8 로 바꿔 `generated/` 에 저장한다.
+## 크기에 따라
+| 파일 | 방법 |
+|---|---|
+| 약 500MB 이하 | `mc.read` + pandas |
+| 그보다 크거나, 여러 파일을 합치거나, SQL 이 편할 때 | duckdb (메모리에 다 올리지 않음) |
+
+## pandas 로 집계 (예)
 ```python
-import duckdb
-from pathlib import Path
-src = r"파일.csv"
+df = mc.clean_columns(mc.read(r"C:\자료\매출.csv"))
+df = mc.drop_total_rows(df)
+df["금액"] = mc.to_number(df["금액"])
+df["일자"] = mc.to_date(df["일자"])
 
-# CP949 라면 한 번만 변환 (조금씩 읽어 쓰므로 큰 파일도 괜찮음)
-# with open(src, encoding="cp949", errors="replace") as fi, open("generated/utf8.csv", "w", encoding="utf-8") as fo:
-#     for line in fi: fo.write(line)
-# src = "generated/utf8.csv"
+summary = (df.groupby("부서", as_index=False)
+             .agg(건수=("금액", "count"), 합계=("금액", "sum"), 평균=("금액", "mean"))
+             .sort_values("합계", ascending=False))
+print(summary.head(20).to_string(index=False))
+mc.check_total("금액", df["금액"].sum(), summary["합계"].sum())
+mc.save(summary, "부서별_집계.xlsx")
+```
 
-con = duckdb.connect()
-print(con.sql(f"DESCRIBE SELECT * FROM read_csv('{src}')"))     # 열 이름과 형식
+## duckdb 로 집계 (큰 파일, CP949 그대로)
+```python
+con = mc.duckdb_connect()
+src = mc.csv_sql(r"C:\자료\거래내역.csv")          # 인코딩을 찾아 read_csv(..., encoding='cp949') 를 만들어 줌
+print(con.sql(f"DESCRIBE SELECT * FROM {src}"))
 result = con.sql(f"""
     SELECT 지역, COUNT(*) AS 건수, SUM(매출) AS 합계
-    FROM read_csv('{src}')
+    FROM {src}
     WHERE 일자 >= DATE '2026-01-01'
-    GROUP BY 지역
-    ORDER BY 합계 DESC
+    GROUP BY 지역 ORDER BY 합계 DESC
 """).df()
-print(result.head(20).to_string())
-Path("generated").mkdir(exist_ok=True)
-result.to_excel("generated/지역별_매출.xlsx", index=False)
+mc.save(result, "지역별_매출.xlsx")
 ```
-- 여러 파일: `read_csv('폴더/*.csv')`
-- 열 이름에 공백·특수문자가 있으면 `"열 이름"` 처럼 큰따옴표로 감싼다.
-- 결과를 CSV 로: `con.sql("COPY (SELECT ...) TO 'generated/결과.csv' (HEADER)")`
+- 여러 파일: `read_csv('폴더/*.csv')`. 열 이름에 공백이 있으면 `"열 이름"` 처럼 큰따옴표.
+- encoding 오류가 나면(확장이 없는 PC) `src = f"read_csv('{mc.utf8_copy(경로).as_posix()}')"` 로 UTF-8 복사본을 만들어 쓴다.
+- 같은 파일을 여러 번 분석하면 한 번 `mc.save(df, "원본.parquet")` 해 두고 그것을 읽는다 (가장 빠름).
+
+## pandas 3 규칙 (어기면 값이 조용히 안 바뀌거나 틀린다)
+- 값 바꾸기는 항상 `df.loc[조건, "열"] = 값`. `df["열"][조건] = 값` 이나 `df[조건]["열"] = 값` 은 **아무것도 바꾸지 않는다.**
+- 걸러 낸 표를 고칠 때는 `.copy()` 를 붙인다: `sub = df.loc[df["부서"] == "영업"].copy()`.
+- `inplace=True` 를 쓰지 않는다. 결과를 다시 담는다: `df = df.dropna(subset=["금액"])`.
+- 글자 열 고르기: `df.select_dtypes(include=["object", "string"])` (pandas 3 의 글자 열은 `str` 형식).
+- 날짜는 `mc.to_date` 로 바꾼 뒤 `df["일자"].dt.to_period("M")` 처럼 쓴다. 엑셀로 저장하기 전에 시간대가 붙어 있으면 `dt.tz_localize(None)`.
+- 합계·평균 전에 그 열이 숫자인지 `df.dtypes` 로 확인한다. 글자 열을 더하면 숫자가 아니라 글자가 이어 붙는다.
 
 ## 그래프
+보고서·PPT·워드·한글에 넣을 그림은 matplotlib(PNG), 화면에서 눌러 보는 대시보드는 plotly(HTML).
 ```python
-import matplotlib.pyplot as plt
-plt.rcParams["font.family"] = "Malgun Gothic"   # 한글 깨짐 방지 (Windows 기본 글꼴)
-plt.rcParams["axes.unicode_minus"] = False
-ax = summary.plot.bar(x="부서", y="합계", legend=False, figsize=(8, 4))
-ax.set_ylabel("금액(원)")
-plt.tight_layout()
-plt.savefig("generated/부서별_합계.png", dpi=150)
+import matplotlib.pyplot as plt, seaborn as sns
+mc.chart_style()
+fig, ax = plt.subplots(figsize=(8, 4))
+sns.barplot(data=summary, x="부서", y="합계", ax=ax, color="#3b6fd8")
+mc.krw_axis(ax)
+ax.set(title="부서별 매출", xlabel="", ylabel="금액")
+mc.save_chart(fig, "부서별_매출.png")
 ```
+```python
+import plotly.express as px
+fig = px.bar(summary, x="부서", y="합계", text_auto=".3s")
+mc.save_html(fig, "부서별_매출.html", title="부서별 매출")   # 인터넷 없이 열림, 앱에서 바로 미리보기
+```
+- 막대·선·원 말고도: 히트맵 `px.imshow`, 트리맵 `px.treemap`, 상자 `px.box`, 폭포(증감) `plotly.graph_objects.Waterfall`.
+- 대시보드의 그림 파일이 필요하면 같은 그래프를 matplotlib 으로 PNG 로 따로 저장한다 (HTML 의 사진기 버튼은 쓰지 않음).
+
+## 통계·예측·군집
+검정·회귀·예측·군집·이상치·영향 요인이 필요하면 같은 폴더의 `stats.md` 를 읽고 그 방법을 따른다.
 
 ## 자주 하는 실수
-- 숫자 열에 쉼표·원·공백이 섞여 있으면 합계가 틀린다 → `to_numeric` 으로 바꾸고, 바꾸지 못한 개수를 알려준다.
-- 날짜가 글자로 읽혀 정렬이 틀린다 → `to_datetime`.
-- 머리글이 첫 줄이 아니다(제목 줄이 있음) → 미리보기에서 확인하고 `skiprows=` 로 건너뛴다.
-- 결과를 사용자에게 보여줄 때 행이 많으면 상위 20개만 보여주고 전체는 파일로 준다.
+- 숫자 열에 쉼표·원·괄호가 섞여 합계가 틀린다 → `mc.to_number`, 바꾸지 못한 개수(알림)를 사용자에게 알린다.
+- 소계·합계 행까지 더해서 2배가 된다 → `mc.drop_total_rows` 후 `mc.check_total`.
+- 머리글이 첫 줄이 아니다(제목 줄) → `mc.preview` 로 보고 `header=` 를 준다.
+- 엑셀 병합 셀이 빈 값으로 읽혀 묶음이 틀린다 → `mc.fill_merged`.
+- 결과가 길면 상위 20개만 보여주고 전체는 파일로 준다.

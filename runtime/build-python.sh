@@ -35,8 +35,34 @@ echo "==> libraries (win_amd64 wheels)"
 # pip 가 만든 실행 파일(.exe 런처)은 경로가 고정돼 있어 쓸 수 없으므로 지운다. 필요하면 python -m 으로 실행한다.
 rm -rf "$root/Lib/site-packages/bin"
 
-# 런타임 버전 = 파이썬 버전 + 라이브러리 목록의 해시. 설치 스크립트가 이 값으로 새로 풀지 결정한다.
-hash="$( (echo "$PY_VERSION"; grep -v '^#' "$here/requirements.txt" | tr -d '\r') | "$py" -c 'import sys,hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:12])')"
+# DuckDB 확장: encodings (CP949·EUC-KR 등 UTF-8 이 아닌 CSV 를 변환 없이 읽음). 확장은 DuckDB 버전과 정확히 같아야
+# 하므로 requirements.txt 의 버전으로 받는다. 폐쇄망 PC 는 내려받지 못하므로 미리 넣어 둔다 (mc_data.duckdb_connect 가 사용).
+DUCKDB_EXTENSIONS="${DUCKDB_EXTENSIONS:-encodings}"
+duckdb_version="$(grep -E '^duckdb==' "$here/requirements.txt" | cut -d= -f3 | tr -d '[:space:]\r')"
+if [ -n "$duckdb_version" ] && [ -n "$DUCKDB_EXTENSIONS" ]; then
+  echo "==> duckdb $duckdb_version extensions: $DUCKDB_EXTENSIONS"
+  ext_dir="$root/duckdb_extensions/v$duckdb_version/windows_amd64"
+  mkdir -p "$ext_dir"
+  for name in $DUCKDB_EXTENSIONS; do
+    curl -fsSL "http://extensions.duckdb.org/v$duckdb_version/windows_amd64/$name.duckdb_extension.gz" -o "$work/$name.gz"
+    "$py" -c 'import gzip,shutil,sys; shutil.copyfileobj(gzip.open(sys.argv[1]), open(sys.argv[2], "wb"))' "$work/$name.gz" "$ext_dir/$name.duckdb_extension"
+  done
+fi
+
+# 한글 글꼴: Pretendard (SIL OFL 1.1). 그래프의 한글을 PC 글꼴과 상관없이 같은 모양으로 (mc_data.korean_font).
+FONT_VERSION="${FONT_VERSION:-1.3.9}"
+if [ -n "$FONT_VERSION" ]; then
+  echo "==> Pretendard $FONT_VERSION"
+  mkdir -p "$root/fonts"
+  font_base="https://raw.githubusercontent.com/orioncactus/pretendard/v$FONT_VERSION"
+  for weight in Regular Medium SemiBold Bold; do
+    curl -fsSL -o "$root/fonts/Pretendard-$weight.ttf" "$font_base/packages/pretendard/dist/public/static/alternative/Pretendard-$weight.ttf"
+  done
+  curl -fsSL -o "$root/fonts/LICENSE-Pretendard.txt" "$font_base/LICENSE"
+fi
+
+# 런타임 버전 = 파이썬 버전 + 라이브러리 목록·DuckDB 확장·글꼴의 해시. 설치 스크립트가 이 값으로 새로 풀지 결정한다.
+hash="$( (echo "$PY_VERSION"; echo "duckdb-ext:$DUCKDB_EXTENSIONS font:$FONT_VERSION"; grep -v '^#' "$here/requirements.txt" | tr -d '\r') | "$py" -c 'import sys,hashlib; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:12])')"
 version="py$PY_VERSION-$hash"
 echo "$version" > "$root/multicode-runtime.txt"
 

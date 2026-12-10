@@ -4,7 +4,7 @@ name: build-python
 
 on:
   pull_request:
-    paths: ["runtime/**", ".github/workflows/build-python.yml"]
+    paths: ["runtime/**", "config/skills/data-analysis/mc_data.py", ".github/workflows/build-python.yml"]
   push:
     branches: [main]
     paths: ["runtime/**", ".github/workflows/build-python.yml"]
@@ -58,9 +58,19 @@ jobs:
           for name in ('a.hwpx', 'a.hwp'):
               back = HwpxDocument.open(d + '\\' + name)
               assert seoul in back.text.plain() and back.tables[0].cell(0, 1).text == busan, name
+          # data-analysis: fast readers, CP949 straight into duckdb (bundled encodings extension), bundled font
+          import pyarrow, python_calamine, charset_normalizer, scipy.stats, statsmodels.api, sklearn.cluster
+          import plotly.express, seaborn, pypdfium2, pdfplumber
+          sys.path.insert(0, sys.argv[2]); import mc_data as mc
+          assert mc.detect_encoding(d + r'\a.csv') == 'cp949'
+          assert mc.read(d + r'\a.csv')[sales].sum() == 180
+          assert mc.read(d + r'\a.xlsx')[sales].sum() == 180
+          con = mc.duckdb_connect()
+          assert con.sql(f"SELECT SUM(\"{sales}\") FROM {mc.csv_sql(d + r'\a.csv')}").fetchone()[0] == 180
+          assert mc.chart_style() == 'Pretendard', 'bundled font'
           print('ok', sys.version)
           "@, (New-Object Text.UTF8Encoding $false))
-          & $mc "$dir\t.py" $dir
+          & $mc "$dir\t.py" $dir "$env:GITHUB_WORKSPACE\config\skills\data-analysis"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not (Test-Path "$dir\a.xlsx") -or -not (Test-Path "$dir\a.png") -or -not (Test-Path "$dir\a.hwp")) { exit 1 }
           # second run must notice the same version and skip unpacking
