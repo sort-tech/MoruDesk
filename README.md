@@ -44,6 +44,10 @@
 - 바로 받으려면: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\.config\opencode\update-config.ps1 -Force`
 - 자동 업데이트를 원하지 않으면 `install.cmd -NoAutoUpdate`
 
+## 오류 신고
+- 앱의 오류 화면 **GitHub 이슈로 신고**, 도움말 > **버그 신고**·**피드백 보내기**, `install.cmd`·`connect.cmd` 가 실패했을 때 창에 나오는 링크는 이 저장소의 [이슈 양식](.github/ISSUE_TEMPLATE)을 엽니다 (GitHub 계정 필요).
+- 오류 내용·단계·버전·OS 가 채워져 열립니다. **이 저장소는 공개**라 API 키·토큰·서버 주소·IP·이메일·사용자 이름은 가려서 채우지만, 올리기 전에 한 번 더 확인하세요. 로그는 자동으로 붙이지 않습니다.
+
 ## 하는 일
 1. 게이트웨이(기본 `http://192.168.0.3:4000`) 접속 확인
 2. API 키를 묻고(화면에 표시 안 됨. 같은 게이트웨이에 다시 설치할 때는 저장된 키를 재사용하고, 주소가 바뀌면 다시 물음) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록

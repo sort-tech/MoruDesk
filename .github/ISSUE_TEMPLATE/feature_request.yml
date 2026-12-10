@@ -1,0 +1,19 @@
+# 앱의 도움말 > 피드백 보내기가 이 양식을 연다 (app/patches/0040).
+name: 기능 제안·피드백
+description: 있었으면 하는 기능, 불편한 점
+title: "[제안] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ **이 저장소는 공개되어 있습니다.** 키·서버 주소·회사 내부 내용은 적지 말아 주세요."
+  - type: textarea
+    id: what
+    attributes:
+      label: 무엇이 있으면 좋을까요
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 어떤 일을 할 때 필요한가요
