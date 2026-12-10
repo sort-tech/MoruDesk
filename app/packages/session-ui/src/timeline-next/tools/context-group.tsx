@@ -32,6 +32,7 @@ import { activityLabel, activityText, usedLabel } from "./activity-label"
 import { NamespaceChip } from "./codemode-tools"
 import { FileGroup } from "./file-group"
 import { ToolResultImages } from "../../tools/tool-result-images"
+import { ToolMediaPreview } from "../../tools/tool-media-preview"
 import { canViewExecuteCode, ExecuteCodeAction } from "./script"
 import { ThoughtRow } from "./thought"
 import { ToolDisplay } from "./tool-display"
@@ -374,6 +375,14 @@ export function ContextGroup(props: {
           </BasicTool>
           <ToolResultImages
             images={props.parts.flatMap((part) => (part.type === "tool" ? currentToolImages(part) : []))}
+            onContentRendered={props.onSizeChange}
+          />
+          <ToolMediaPreview
+            calls={props.parts.flatMap((part) =>
+              part.type === "tool"
+                ? [{ tool: part.name, output: currentToolOutput(part), input: currentToolInput(part) }]
+                : [],
+            )}
             onContentRendered={props.onSizeChange}
           />
         </div>

@@ -15,6 +15,7 @@ import {
   type ToolProps,
 } from "../../tools/tool-renderer"
 import { ToolResultImages, type ToolImage } from "../../tools/tool-result-images"
+import { ToolMediaPreview } from "../../tools/tool-media-preview"
 import { CODEMODE_LLM_TOOL, CODEMODE_SEARCH_TOOL, repeatCountOf, splitToolNamespace } from "../codemode"
 import { CodeModeLlmTool, CodeModeSearchTool, McpTool, RepeatBadge, RepeatedReadTool } from "./codemode-tools"
 import { ErrorCard } from "./error-card"
@@ -48,6 +49,8 @@ export function ToolDisplay(
     stopped?: boolean
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
+    /** MultiCode: show the images, video or speech a media tool saved. A group shows its calls' media itself. */
+    media?: boolean
     /** Flatten Code Mode scripts into native rows even when `full_codemode` is on. */
     flattenCodeMode?: boolean
     /** Parent `execute` tool that emitted this flattened row, used for the hover-only `</>` button. */
@@ -178,6 +181,12 @@ export function ToolDisplay(
           </Match>
         </Switch>
         <ToolResultImages images={toolProps.images ?? []} onContentRendered={toolProps.onContentRendered} />
+        <Show when={toolProps.media}>
+          <ToolMediaPreview
+            calls={[{ tool: toolProps.tool, output: toolProps.output, input: toolProps.input }]}
+            onContentRendered={toolProps.onContentRendered}
+          />
+        </Show>
       </div>
     </Show>
   )

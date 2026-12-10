@@ -633,9 +633,10 @@ const publicFaviconHost = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,6
 
 const privateFaviconSuffix = /\.(?:alt|example|internal|invalid|local|localhost|onion|test|ts\.net)$/
 
-// MultiCode: a reply that names an audio or video file, such as generated speech, gets a player under the path. The
-// player loads through the same local reader as images and stays hidden until it has the file.
-const mediaPathPattern = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
+// MultiCode: a reply that names an image, audio or video file, such as a generated picture or speech, gets a
+// preview or player under the path. It loads through the same local reader as images and stays hidden until it has
+// the file. A file the media tool's row already shows is not shown twice.
+const mediaPathPattern = /\.(png|jpe?g|webp|gif|mp3|wav|m4a|aac|ogg|oga|opus|flac|mp4|webm|mov)$/i
 
 function addMediaPlayers(root: HTMLElement) {
   for (const code of root.querySelectorAll<HTMLElement>(":not(pre) > code")) {
@@ -647,7 +648,21 @@ function addMediaPlayers(root: HTMLElement) {
     const next = code.nextElementSibling
 
     if (next instanceof HTMLElement && next.dataset.markdownMedia === text) continue
-    const video = /^(mp4|webm|mov)$/i.test(match[1] ?? "")
+
+    if (document.querySelector(`[data-component="tool-media-preview"] [data-local-image="${CSS.escape(text)}"]`))
+      continue
+    const extension = match[1] ?? ""
+
+    if (/^(png|jpe?g|webp|gif)$/i.test(extension)) {
+      const image = document.createElement("img")
+      image.alt = text.split(/[\\/]/).pop() ?? text
+      image.className = "markdown-media-image"
+      image.dataset.markdownMedia = text
+      image.dataset.localImage = text
+      code.after(image)
+      continue
+    }
+    const video = /^(mp4|webm|mov)$/i.test(extension)
     const player = document.createElement(video ? "video" : "audio")
     player.controls = true
     player.preload = "metadata"

@@ -122,6 +122,7 @@ export function SessionAssistantContent(props: {
             metadata={currentToolMetadata(tool())}
             output={currentToolOutput(tool())}
             images={currentToolImages(tool())}
+            media
             status={tool().state.status}
             error={currentToolError(tool())}
             defaultOpen={props.defaultOpen}

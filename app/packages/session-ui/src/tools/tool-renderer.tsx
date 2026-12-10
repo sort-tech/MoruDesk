@@ -93,6 +93,7 @@ import {
 } from "./run-machine"
 import { LinkedText } from "../components/linked-text"
 import { ToolResultImages, type ToolImage } from "./tool-result-images"
+import { ToolMediaPreview } from "./tool-media-preview"
 
 export function ShellSubmessage(props: { text: string; animate?: boolean }) {
   let widthRef: HTMLSpanElement | undefined
@@ -807,6 +808,14 @@ export function CurrentContextToolGroup(props: {
         </div>
       </BasicTool>
       <ToolResultImages images={tools().flatMap(currentToolImages)} onContentRendered={props.onSizeChange} />
+      <ToolMediaPreview
+        calls={tools().map((tool) => ({
+          tool: tool.name,
+          output: currentToolOutput(tool),
+          input: currentToolInput(tool),
+        }))}
+        onContentRendered={props.onSizeChange}
+      />
     </div>
   )
 }
@@ -1605,6 +1614,8 @@ export function ToolDisplay(
     error?: string
     /** Images the call returned. A group of calls shows its calls' images itself. */
     images?: readonly ToolImage[]
+    /** MultiCode: show the images, video or speech a media tool saved. A group shows its calls' media itself. */
+    media?: boolean
   },
 ) {
   const data = useData()
@@ -1691,6 +1702,12 @@ export function ToolDisplay(
           </Match>
         </Switch>
         <ToolResultImages images={props.images ?? []} onContentRendered={props.onContentRendered} />
+        <Show when={props.media}>
+          <ToolMediaPreview
+            calls={[{ tool: props.tool, output: props.output, input: props.input }]}
+            onContentRendered={props.onContentRendered}
+          />
+        </Show>
       </div>
     </Show>
   )

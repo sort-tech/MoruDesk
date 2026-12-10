@@ -776,6 +776,39 @@
   }
 }
 
+/* MultiCode: generated images, video and speech under the media tool's row. */
+[data-component="tool-media-preview"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+[data-slot="tool-media-image"] {
+  height: 200px;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-02);
+  cursor: zoom-in;
+}
+
+[data-slot="tool-media-video"] {
+  width: min(100%, 480px);
+  border-radius: 8px;
+  background: #000;
+}
+
+[data-slot="tool-media-audio"] {
+  width: min(100%, 420px);
+  height: 36px;
+}
+
+[data-component="tool-media-preview"] :is(img, video, audio):not([src]) {
+  display: none;
+}
+
 [data-component="tool-result-images"] {
   display: flex;
   flex-wrap: wrap;

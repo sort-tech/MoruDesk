@@ -71,6 +71,7 @@ export function AssistantContent(props: {
             metadata={currentToolMetadata(tool())}
             output={currentToolOutput(tool())}
             images={currentToolImages(tool())}
+            media
             status={tool().state.status}
             error={currentToolError(tool())}
             stopped={toolStopped(tool())}

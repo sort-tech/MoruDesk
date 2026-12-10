@@ -691,3 +691,16 @@
 [data-component="markdown"] .markdown-media-player:not([src]) {
   display: none;
 }
+
+[data-component="markdown"] img.markdown-media-image {
+  display: block;
+  margin-top: 6px;
+  max-width: min(100%, 320px);
+  max-height: 200px;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
+[data-component="markdown"] img.markdown-media-image:not([src]) {
+  display: none;
+}
