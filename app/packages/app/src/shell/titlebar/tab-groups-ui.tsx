@@ -64,6 +64,8 @@ type SectionPlan = {
   color: TabGroupColor
   collapsed: boolean
   ungrouped: boolean
+  /** MultiCode: an automatic project group, whose header already names the project. */
+  project: boolean
 }
 
 function sameList<T>(a: readonly T[], b: readonly T[]) {
@@ -83,6 +85,7 @@ function samePlans(a: SectionPlan[] | undefined, b: SectionPlan[] | undefined) {
       plan.color === other.color &&
       plan.collapsed === other.collapsed &&
       plan.ungrouped === other.ungrouped &&
+      plan.project === other.project &&
       sameList(plan.tabs, other.tabs)
     )
   })
@@ -432,6 +435,7 @@ export const { use: useTabGroups, provider: TabGroupsProvider } = createSimpleCo
           color: group.color,
           collapsed: group.collapsed,
           ungrouped: group.kind === "ungrouped",
+          project: group.kind === "project",
         })),
       undefined,
       { equals: samePlans },
@@ -927,6 +931,8 @@ export function createVerticalTabGroupSections(hidden?: (tab: Tab) => boolean) {
         key: plan.key,
         tabs: hidden ? plan.tabs.filter((tab) => !hidden(tab)) : plan.tabs,
         header: plan.ungrouped ? undefined : <TabGroupHeaderLookup groupKey={plan.key} />,
+        // MultiCode: under a project header each row leaves out the project avatar, as the other sidebars do.
+        hideAvatars: plan.project,
         groupMeta: {
           color: plan.color,
           collapsed: plan.collapsed,
