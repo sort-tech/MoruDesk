@@ -1,17 +1,18 @@
 ﻿<#
 .SYNOPSIS
-  Cloudflare Access 터널로 외부 LiteLLM 게이트웨이에 연결하고, 처음이면 설치까지 한 뒤 OpenCode 를 실행합니다.
+  Cloudflare Access 터널로 외부 LiteLLM 게이트웨이에 연결하고, 처음이면 설치까지 한 뒤 MoruDesk 를 실행합니다.
 
 .DESCRIPTION
   1) 터널 주소는 기본값 llm-test.opsora.dev, 포트 4100. 바꿀 때만 config.json 의 tunnel.hostname/localport
      (예전 패키지는 site.txt) 또는 인자로 덮어씀
-  2) 앱이 없을 때만 같은 폴더의 MoruDesk-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감)
+  2) MoruDesk 가 없을 때만 같은 폴더의 MoruDesk-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감).
+     예전 MultiCode 만 있으면 설치해서 MoruDesk 로 옮김 (setup 이 없으면 예전 앱을 그대로 씀)
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
   6) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
   7) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (config.json 에 apiKey 가 없으면 키 입력)
-  8) OpenCode 데스크톱 앱 실행
+  8) MoruDesk 앱 실행
 
 .EXAMPLE
   connect.cmd
@@ -63,18 +64,19 @@ function Find-App {
   foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
     if (-not (Test-Path $d)) { continue }
     $exe = Get-ChildItem $d -Filter *.exe -File |
-           Where-Object { $_.Name -in 'MoruDesk.exe', 'MoruDesk.exe' } |
+           Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } |
            Select-Object -First 1
     if ($exe) { return $exe }
   }
   return $null
 }
-if (-not (Find-App)) {
-  $setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
+$found = Find-App
+$setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
+if (-not $found -or ($found.Name -eq 'MultiCode.exe' -and $setup)) {
   if ($setup) {
     Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
     Start-Process $setup.FullName -ArgumentList '/S' -Wait
-    if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
+    if ((Find-App).Name -ne 'MoruDesk.exe') { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
     Ok '앱 설치 완료'
   } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
     throw '앱이 없습니다. 이 폴더의 MoruDesk-Setup 파일로 먼저 설치하세요.'
@@ -155,7 +157,7 @@ if (-not $installed -and -not $NoInstall) {
 
 # ---------------------------------------------------------------- 8. 프로그램 실행
 if (-not $NoLaunch) {
-  Step 'OpenCode 실행'
+  Step 'MoruDesk 실행'
   $app = Find-App
   if ($app) {
     Start-Process $app.FullName | Out-Null

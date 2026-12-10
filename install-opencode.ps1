@@ -59,14 +59,15 @@ function Find-App {
   # MoruDesk 는 Programs\MoruDesk, 예전 MultiCode 1.0.x 는 Programs\ai.opencode.desktop (공식 OpenCode 와 같은 폴더라 exe 이름으로 구분)
   foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
     if (-not (Test-Path $d)) { continue }
-    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -in 'MoruDesk.exe', 'MoruDesk.exe' } | Select-Object -First 1
+    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } | Select-Object -First 1
     if ($exe) { return $exe }
   }
   return $null
 }
 
 # ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
-# 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 앱이 더 새 버전이면 낮추지 않는다.
+# 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 MoruDesk 가 더 새 버전이면 낮추지 않는다.
+# 예전 MultiCode 만 있으면 늘 설치한다 (설치 파일이 예전 앱을 지우고 설정을 옮긴다).
 $setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
 function Get-Version($file) {
   # setup 은 1.0.3, 깔린 앱은 1.0.3.0 처럼 자릿수가 달라 네 자리로 맞춰 비교한다.
@@ -76,7 +77,7 @@ function Get-Version($file) {
 }
 $installed = Find-App
 $skipSetup = $false
-if ($InstallApp -and $setup -and $installed) {
+if ($InstallApp -and $setup -and $installed -and $installed.Name -eq 'MoruDesk.exe') {
   $have = Get-Version $installed.FullName
   $new  = Get-Version $setup.FullName
   if ($have -and $new -and $have -gt $new) {
@@ -87,7 +88,7 @@ if ($InstallApp -and $setup -and $installed) {
 }
 if ($InstallApp -and $setup -and -not $skipSetup) {
   Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
-  Get-Process MoruDesk, MoruDesk, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
+  Get-Process MoruDesk, MultiCode, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
   Start-Sleep -Seconds 2
   Start-Process $setup.FullName -ArgumentList '/S' -Wait
   if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MoruDesk-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
@@ -335,7 +336,7 @@ if ($cli) {
   # 2>&1 로 받는 순간 설치 전체를 멈춘다. 여기서는 Continue 로 받아 글자로만 본다.
   $native = { param($argv) $ErrorActionPreference = 'Continue'; & $cli @argv 2>&1 | ForEach-Object { "$_" } }
   $out = & $native @('service', 'restart')
-  if ($LASTEXITCODE -eq 0) { Ok '재시작 완료' } else { Warn '재시작하지 못했습니다. OpenCode 앱을 완전히 종료 후 다시 실행하세요.' }
+  if ($LASTEXITCODE -eq 0) { Ok '재시작 완료' } else { Warn '재시작하지 못했습니다. MoruDesk 앱을 완전히 종료 후 다시 실행하세요.' }
 
   if (-not $SkipTest) {
     Step '테스트 호출'
@@ -364,7 +365,7 @@ if ($Launch) {
   }
 }
 
-Write-Host "`n설치 완료. (OpenCode 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
+Write-Host "`n설치 완료. (MoruDesk 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
 
 # 테스트 호출의 종료 코드가 설치 결과로 넘어가지 않게 한다 (connect.cmd 는 이 값으로 성공/실패를 판단).
 exit 0

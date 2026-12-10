@@ -104,7 +104,7 @@ try {
     Write-Host '    압축 푸는 중 ...'
     [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $new)
     if (Test-Path $PyDir) {
-      try { Rename-Item $PyDir 'python.old' } catch { Remove-Item $new -Recurse -Force; throw '파이썬이 실행 중이라 바꿀 수 없습니다. OpenCode 를 종료하고 다시 실행하세요.' }
+      try { Rename-Item $PyDir 'python.old' } catch { Remove-Item $new -Recurse -Force; throw '파이썬이 실행 중이라 바꿀 수 없습니다. MoruDesk 를 종료하고 다시 실행하세요.' }
     }
     Rename-Item $new 'python'
     if (Test-Path $bak) { Remove-Item $bak -Recurse -Force -ErrorAction SilentlyContinue }
