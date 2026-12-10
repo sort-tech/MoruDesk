@@ -32,6 +32,7 @@ import pandas as pd
 | 읽기 (CSV 인코딩·구분자 자동, 빠른 pyarrow / 엑셀은 calamine) | `df = mc.read(path)` · 엑셀 시트: `mc.read(path, sheet="시트명")` · 모든 시트: `sheet=None` · 제목 줄이 있으면 `header=2` |
 | 열 이름 공백 정리 | `df = mc.clean_columns(df)` |
 | 글자 숫자 → 숫자 (`1,200` `￦1,200` `1,200원` `(1,200)`·`△1,200`=음수, `-`=빈 값) | `df["금액"] = mc.to_number(df["금액"])` |
+| 마크다운 표 → 표 (read_image 가 저장한 `.md`, 숫자 열은 숫자로) | `df = mc.from_markdown("generated/스캔_1쪽.md")` |
 | 날짜 (`2026.01.05` `20260105` `2026/1/5`) | `df["일자"] = mc.to_date(df["일자"])` |
 | 소계·합계·총계 행 빼기 (안 빼면 두 번 더해짐) | `df = mc.drop_total_rows(df)` |
 | 엑셀 병합 셀 채우기 | `df = mc.fill_merged(df, ["지역", "부서"])` |

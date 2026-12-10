@@ -36,6 +36,7 @@
 | 0028 | 미디어 미리보기 보완: 경로는 드라이브(`C:\`)나 공백·따옴표·괄호 뒤의 `/` 에서만 시작(`1/2`, `이미지/영상`, `https://` 를 경로로 잡지 않음). 같은 파일은 `\`·`/`·대소문자(Windows) 차이와 상관없이 한 답변에 한 번만 표시(도구 줄의 미리보기가 있으면 답변 속 재생기를 빼고, 순서가 바뀌어도 마찬가지). |
 | 0029 | 게이트웨이의 그림을 볼 수 있는 채팅 모델(`supports_vision`, 없으면 이름: `-vl`·vision·gemma 3/4 등)을 media 도구의 `LITELLM_VISION_MODEL` 로 채움. media 의 `read_image`(스캔 PDF·복잡한 표 읽기)가 사용. |
 | 0030 | 왼쪽 세션 목록이 프로젝트별 탭 그룹으로 묶여 있으면 그 아래 세션 행마다 붙던 프로젝트 아이콘(`D`, `O`, `T` 등)을 숨김. 그룹 머리가 이미 프로젝트를 알려 주므로 반복하지 않음. 수동 그룹·묶이지 않은 행은 그대로. |
+| 0031 | media 도구(`media-mcp.py`)를 Code Mode 밖의 일반 도구로 제공(`codemode: false` 기본값). 로컬 모델(gpt-oss)이 Code Mode 안에서 `read_image` 를 찾지 못해 "OCR 도구가 없다"며 포기하던 문제. 직접 `codemode` 를 적은 설정은 그대로. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
