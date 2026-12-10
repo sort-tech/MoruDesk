@@ -5,7 +5,7 @@ description: PDF 파일의 글자·표를 뽑아 읽고 요약하거나, 표를 
 
 # PDF 읽기 / 표 뽑기 / 스캔본 / 합치기·나누기
 
-- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다. 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 MultiCode 를 다시 설치하라고 안내한다.
+- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다. 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 MoruDesk 를 다시 설치하라고 안내한다.
 - 길면 쪽 단위로 나눠 읽고, 요약·인용할 때는 쪽 번호를 같이 적는다.
 
 ## 1. 먼저 글자가 있는 PDF 인지 본다 (빠름)

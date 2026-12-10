@@ -1,6 +1,6 @@
-# MultiCode 데스크톱 앱
+# MoruDesk 데스크톱 앱
 
-공식 OpenCode 데스크톱 앱(MIT)에 MultiCode용 변경을 얹어 빌드합니다. 소스 전체를 복사하지 않고, `UPSTREAM`에 적힌 공식 버전 위에 `patches/`의 패치를 적용하는 방식이라 공식 버전을 올리기 쉽습니다.
+공식 OpenCode 데스크톱 앱(MIT)에 MoruDesk(예전 이름 MultiCode)용 변경을 얹어 빌드합니다. 소스 전체를 복사하지 않고, `UPSTREAM`에 적힌 공식 버전 위에 `patches/`의 패치를 적용하는 방식이라 공식 버전을 올리기 쉽습니다.
 
 ## 바뀐 점
 
@@ -44,6 +44,7 @@
 | 0036 | 설정 → 프로바이더 와 프로바이더 연결 창에서 OpenCode(Zen·Go)를 뺌. 모델은 회사 LiteLLM 게이트웨이에서 받으므로. |
 | 0037 | 작업 폴더 밖에서 끌어다 놓거나 붙여 넣은 파일(CSV 등)을 작업 폴더의 `첨부` 폴더로 복사해 그 경로를 넘김. 원본은 그대로 두고, 같은 이름이 있으면 `매출 (2).csv` 처럼 번호를 붙임. 외부 폴더 접근 허용 질문 없이 읽고, 결과도 같은 프로젝트 폴더에 모임. 작업 폴더 안의 파일과 모델이 직접 읽는 이미지·PDF 는 그대로. |
 | 0038 | 왼쪽 사이드바 정리: 프로젝트 그룹 머리 맨 오른쪽 **+** 로 그 프로젝트에 새 세션(아직 시작 안 한 새 세션이 있으면 그리로 이동). 위쪽 **새로 만들기**(새 세션)·**검색**(세션 검색) 이름 변경, 시작 안 한 새 세션이 있으면 새로 만들기·Cmd+T 는 그리로 이동. 프로젝트 추가 위 설정 버튼 삭제, 프로젝트 그룹 아래 행의 빈 아이콘 자리 없앰. 새 세션 화면의 **게임 만들기** 카드 삭제. Automations 를 **예약 작업** 으로 번역. |
+| 0039 | 이름을 **MoruDesk** 로: 화면 글자(영어·한국어), 창 제목, 메뉴, 새 세션 화면의 글자 로고(`morudesk`), 사이드바 버전(`MoruDesk v…`). 앱 아이콘을 저장소 `icon/moduaidesk.png` 로 바꿈(`icons/prod`, `icons/dev`; Windows `.ico`, macOS `.icns`·Icon Composer). 앱을 켤 때 나오는 로딩 화면도 픽셀 로고 대신 새 앱 아이콘. 앱 ID `ai.morudesk.desktop`, 설치 파일 `MoruDesk-Setup-<버전>.exe`, 설치 폴더 `%LOCALAPPDATA%\Programs\MoruDesk`. Windows 설치 파일이 예전 MultiCode 1.0.x(`Programs\ai.opencode.desktop` 의 `MultiCode.exe`)를 끄고 앱 데이터를 옮긴 뒤 지움 (`resources/windows/installer.nsh`). |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
@@ -52,7 +53,7 @@
 - 빌드 때 `runtime/build-python.sh` 로 파이썬 묶음을 만들어 앱 리소스(`resources\python`)에 넣고, 같은 zip 도 릴리스에 함께 올립니다.
 - `app/`을 고친 PR을 올리면 GitHub Actions(`build-app`)가 Windows 설치 파일을 만들어 실행 결과의 Artifacts에 올립니다.
 - 앱 버전은 공식 OpenCode 버전(`UPSTREAM`)과 따로 `VERSION` 파일로 관리하며 1.0.0 부터 시작합니다. 모든 빌드가 이 버전을 씁니다.
-- **새 빌드를 배포할 때마다 `VERSION` 을 올립니다.** 앱은 CLI 를 `%APPDATA%\ai.opencode.desktop\cli\<버전>-x64` 에 복사해 두고 버전이 같으면 그대로 다시 쓰므로, 같은 버전으로 덮어 설치하면 예전 CLI 가 계속 돕니다.
+- **새 빌드를 배포할 때마다 `VERSION` 을 올립니다.** 앱은 CLI 를 `%APPDATA%\ai.morudesk.desktop\cli\<버전>-x64` 에 복사해 두고 버전이 같으면 그대로 다시 쓰므로, 같은 버전으로 덮어 설치하면 예전 CLI 가 계속 돕니다.
 - 릴리스: `VERSION` 을 올린 뒤 같은 번호의 태그(`app-v1.0.0`)를 푸시하면 같은 빌드를 GitHub 릴리스로 올리고, 설치된 앱은 그 릴리스로 업데이트됩니다. 태그와 `VERSION` 이 다르면 빌드가 멈춥니다.
 - 베타 채널(테스트 유저 자동 업데이트) 설계: [RELEASE-CHANNELS.md](RELEASE-CHANNELS.md) (아직 구현 안 함).
 - 공식 버전을 올리려면 `UPSTREAM`의 태그를 바꾸고 패치가 그대로 적용되는지 확인합니다.

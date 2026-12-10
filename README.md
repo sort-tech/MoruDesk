@@ -1,15 +1,15 @@
-# MultiCode: OpenCode + 사내 LiteLLM 게이트웨이 설치 패키지
+# MoruDesk: OpenCode + 사내 LiteLLM 게이트웨이 설치 패키지
 
 [OpenCode](https://opencode.ai) 를 사내 LiteLLM 게이트웨이에 연결하고, 일반 사용자용 명령·스킬·이미지/영상 도구를 함께 설치하는 패키지입니다.
 
 전체 구축 과정(수동 적용 방법, 커스텀 앱 패치 포함)은 [GUIDE.md](GUIDE.md) 를 보세요.
 
 ## 설치
-**앱으로 쓰는 경우: `MultiCode-Setup.exe` 하나만 설치하면 됩니다.** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
+**앱으로 쓰는 경우: `MoruDesk-Setup-x.y.z.exe` 하나만 설치하면 됩니다.** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
 - 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
 - 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
 
-**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MultiCode-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 그 폴더의 setup 버전으로 앱을 설치(이미 있으면 다시 설치·업데이트, 더 새 버전이 깔려 있으면 건너뜀)하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
+**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MoruDesk-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 그 폴더의 setup 버전으로 앱을 설치(이미 있으면 다시 설치·업데이트, 더 새 버전이 깔려 있으면 건너뜀)하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
 ```json
 {
   "gateway": "http://192.168.123.104:4100",
@@ -23,7 +23,7 @@
 **앱 없이 CLI 로 쓰는 경우:**
 1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
 2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
-   - MultiCode 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
+   - MoruDesk 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
    - 앱 없이 CLI 만 쓰는데 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
 
 ## 외부에서 테스트 (터널 접속)
@@ -32,12 +32,12 @@
 2. 처음이면 설치가 이어서 시작됩니다. `config.json` 에 `apiKey` 가 있으면 그 키를 쓰고, 없으면 키를 묻습니다 (관리자에게 따로 받은 키)
 3. OpenCode 가 실행됩니다
 
-- 작업 표시줄에 최소화된 `MultiCode tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
+- 작업 표시줄에 최소화된 `MoruDesk tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
 - 접속할 터널은 기본 `llm-test.opsora.dev`, 이 PC 포트 4100 입니다. 사이트가 다르면 `config.json` 에 `tunnel.hostname`, `tunnel.localport` 를 넣어 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
 - `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
 
 ## 업데이트
-- **MultiCode 앱이 설치된 PC:** 앱 자동 업데이트가 config 와 파이썬까지 함께 바꿉니다. 설치 스크립트는 매일 작업을 등록하지 않고, 예전에 등록된 것은 지웁니다.
+- **MoruDesk 앱이 설치된 PC:** 앱 자동 업데이트가 config 와 파이썬까지 함께 바꿉니다. 설치 스크립트는 매일 작업을 등록하지 않고, 예전에 등록된 것은 지웁니다.
 - **앱 없이 CLI 만 쓰는 PC:** 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
 - 배포하는 쪽: [RELEASE.md](RELEASE.md) 순서대로 `app/VERSION` 을 올리고 `app-vX.Y.Z` 태그를 푸시하면, 빌드가 끝난 뒤 GitHub 릴리스가 만들어지고 설치된 앱은 자동 업데이트, CLI 만 쓰는 PC 는 다음 날 반영됩니다. 설정(`config\`)만 바꿨을 때도 같은 방법으로 배포합니다.
 - 휴대용 파이썬도 같은 작업에서 `python-runtime` 릴리즈에 새 버전이 있으면 갱신합니다.

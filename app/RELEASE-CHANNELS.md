@@ -19,7 +19,7 @@
 - Git 은 `main` 하나에 태그로 배포합니다 (트렁크 기반). 베타용 브랜치는 따로 두지 않습니다.
 - `app/VERSION` 은 늘 **다음 정식 번호**를 둡니다. 베타 태그는 `app-v<VERSION>-beta.N` 이어야 합니다.
 - SemVer 에서 `1.0.2-beta.3 < 1.0.2` 이므로 베타 유저가 정식으로 자연스럽게 넘어갑니다. 정식 번호는 그 전 베타의 번호와 같거나 높게 냅니다.
-- 앱은 **하나**(MultiCode, `ai.opencode.desktop`)입니다. 공식 OpenCode 의 `OPENCODE_CHANNEL=beta` 는 "MultiCode Beta" 라는 별도 앱(앱 ID·설치 폴더·설정 폴더가 따로)이라 쓰지 않습니다. 쓰면 `connect.ps1` 의 앱 경로와 백그라운드 서비스 파일(`service.json`)을 다시 맞춰야 합니다.
+- 앱은 **하나**(MoruDesk, `ai.morudesk.desktop`)입니다. `OPENCODE_CHANNEL=beta` 는 "MoruDesk Beta" 라는 별도 앱(앱 ID·설치 폴더·설정 폴더가 따로)이라 쓰지 않습니다. 쓰면 `connect.ps1` 의 앱 경로와 백그라운드 서비스 파일(`service.json`)을 다시 맞춰야 합니다.
 
 ## 바꿀 곳
 

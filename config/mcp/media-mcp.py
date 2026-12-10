@@ -123,7 +123,7 @@ def key():
 
 
 def out_dir(folder):
-    base = Path(folder) if folder else Path.home() / "Documents" / "MultiCode"
+    base = Path(folder) if folder else Path.home() / "Documents" / "MoruDesk"
     # 모델이 generated 폴더 자체를 넘겨도 generated/generated 가 되지 않게
     d = base if base.name.lower() == "generated" else base / "generated"
     d.mkdir(parents=True, exist_ok=True)

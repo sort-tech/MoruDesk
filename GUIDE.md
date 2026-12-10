@@ -1,4 +1,4 @@
-# MultiCode 구축 가이드
+# MoruDesk 구축 가이드
 
 공식 OpenCode(데스크톱 2.4.6 / CLI v2.4.6, Windows)에 사내 LiteLLM 게이트웨이를 붙이고, 일반 사용자용 기능을 얹은 과정을 처음부터 그대로 따라 할 수 있게 정리한 문서입니다.
 
@@ -18,7 +18,8 @@
 | 생성 모델 | `sy-image` (이미지), `sy-video` (영상) |
 | OpenCode 설정 폴더 | `%USERPROFILE%\.config\opencode` |
 | OpenCode 데이터 폴더 | `%USERPROFILE%\.local\share\opencode` (로그: `log\opencode.log`) |
-| 데스크톱 앱 CLI | `%LOCALAPPDATA%\Programs\ai.opencode.desktop\resources\opencode-cli.exe` (PATH 에 없음) |
+| 데스크톱 앱 | `%LOCALAPPDATA%\Programs\MoruDesk\MoruDesk.exe`, 앱 데이터 `%APPDATA%\ai.morudesk.desktop` (MultiCode 1.0.x 는 `Programs\ai.opencode.desktop`, 1.0.5 설치 때 옮겨짐) |
+| 데스크톱 앱 CLI | `%LOCALAPPDATA%\Programs\MoruDesk\resources\opencode-cli.exe` (PATH 에 없음) |
 
 이후 예시에서 `opencode` 는 위 CLI 경로를 뜻합니다. npm 으로 설치했다면(`npm install -g opencode-ai`) 그냥 `opencode` 입니다.
 
@@ -250,7 +251,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 
 | 방법 | 대상 | 동작 |
 |---|---|---|
-| **앱 setup(.exe)** (권장) | MultiCode 데스크톱 앱 사용자 | setup 안에 파이썬이 들어 있음(`resources\python`). 앱이 켜질 때 `mc-python` 을 만들고 PATH 에 넣음 (패치 0004) |
+| **앱 setup(.exe)** (권장) | MoruDesk 데스크톱 앱 사용자 | setup 안에 파이썬이 들어 있음(`resources\python`). 앱이 켜질 때 `mc-python` 을 만들고 PATH 에 넣음 (패치 0004) |
 | **`multicode-python-win64.zip`** | 앱 없이 OpenCode CLI 만 쓰는 PC, 라이브러리만 빨리 바꿀 때 | `install.cmd`(→ `install-python.ps1`)가 `%LOCALAPPDATA%\MultiCode\python` 에 풂. 앱에 파이썬이 있으면 건너뜀 |
 
 ### 7-1. 휴대용 파이썬 구성
@@ -318,7 +319,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ModelPrefix`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
 자동 업데이트(`update-config.ps1`, 앱 없이 CLI 만 쓰는 PC):
-- GitHub `sort-tech/MultiCode` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
+- GitHub `sort-tech/MoruDesk` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
 - 받은 버전은 `.config\opencode\.multicode-version` 에 기록, 같으면 건너뜀.
 - 끝에 휴대용 파이썬도 새 버전이 있으면 갱신합니다(설치돼 있는 PC 만).
 - 배포: `config\` 수정 → main 반영 → `app/VERSION` 올리고 `app-vX.Y.Z` 태그 푸시 → 각 PC 다음 날 09:00 반영. 설정만 담은 릴리즈(`v1.1.0` 등)는 만들지 않습니다 (Latest 가 되어 설치된 앱의 자동 업데이트가 멈춤). 자세한 순서는 [RELEASE.md](RELEASE.md).
@@ -341,7 +342,7 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 1. 터널 주소: 기본 `llm-test.opsora.dev`·포트 4100. `config.json` 의 `tunnel.hostname`·`tunnel.localport`(없으면 예전 `site.txt`)나 `-Hostname`, `-LocalPort` 인자로 바꿀 수 있음
 2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
 3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
-4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MultiCode tunnel`)으로 실행
+4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MoruDesk tunnel`)으로 실행
 5. `/health/liveliness` 응답 확인
 6. 저장된 `LITELLM_BASE_URL` 이 이 주소가 아니면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (`config.json` 의 `apiKey`, 없으면 키 입력)
 7. OpenCode 데스크톱 앱 실행
@@ -358,7 +359,7 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 |---|---|
 | `0001` 이미지/영상 버튼 | 입력창 아래 **이미지 만들기**, **영상 만들기** 버튼. 누르면 입력창에 `/image `, `/video ` 를 넣고 커서를 둠. 해당 명령이 없는 PC 에서는 숨김 |
 | `0002` 게이트웨이 설정 | 설정 → 프로바이더 맨 위에 **LiteLLM 게이트웨이** 주소/API 키. 주소는 전역 `opencode.json` 의 litellm 공급자에, 키는 OpenCode 자격 증명 저장소에 저장 |
-| `0003` 업데이트 주소 | 설치된 앱의 자동 업데이트를 opencode.ai 대신 MultiCode GitHub 릴리즈에서 받음 |
+| `0003` 업데이트 주소 | 설치된 앱의 자동 업데이트를 opencode.ai 대신 MoruDesk GitHub 릴리즈에서 받음 |
 
 좌측 세션 히스토리 사이드바는 공식 앱에 이미 있어 패치하지 않았습니다: `Ctrl+Shift+B` 또는 보기 → 사이드바 표시/숨기기.
 
@@ -369,7 +370,7 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 ```bash
 git clone https://github.com/anomalyco/opencode.git && cd opencode
 git checkout <UPSTREAM 에 적힌 태그>
-git am ../MultiCode/app/patches/*.patch
+git am ../MoruDesk/app/patches/*.patch
 ```
 
 - 빌드는 GitHub Actions `build-app` 이 합니다. `app/` 을 고친 PR 을 올리면 Windows 설치 파일이 실행 결과 Artifacts 에, `app/VERSION` 과 같은 `app-v1.0.0` 형식의 태그를 푸시하면 GitHub 릴리즈에 올라갑니다. 앱에 보이는 버전은 공식 OpenCode 버전이 아니라 `app/VERSION`(1.0.0 부터 시작)입니다. 로컬 빌드 명령은 워크플로 파일(`.github/workflows/`)의 단계를 그대로 따르면 됩니다(앱은 TypeScript + Bun, 데스크톱 껍데기는 Tauri/Rust). 배포 순서는 [RELEASE.md](RELEASE.md).

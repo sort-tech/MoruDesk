@@ -30,8 +30,8 @@ param(
   [switch]$SkipPython,
   [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
   [switch]$NoAutoUpdate,
-  [switch]$InstallApp,   # 같은 폴더의 MultiCode-Setup*.exe 로 앱을 조용히 설치·업데이트 (install.cmd). 더 새 버전이 깔려 있으면 건너뜀
-  [switch]$Launch        # 끝나면 MultiCode 앱 실행 (install.cmd)
+  [switch]$InstallApp,   # 같은 폴더의 MoruDesk-Setup*.exe 로 앱을 조용히 설치·업데이트 (install.cmd). 더 새 버전이 깔려 있으면 건너뜀
+  [switch]$Launch        # 끝나면 MoruDesk 앱 실행 (install.cmd)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -56,17 +56,19 @@ $GatewayUrl = $GatewayUrl.TrimEnd('/')
 $BaseUrl    = "$GatewayUrl/v1"
 
 function Find-App {
-  foreach ($d in @("$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
+  # MoruDesk 는 Programs\MoruDesk, 예전 MultiCode 1.0.x 는 Programs\ai.opencode.desktop (공식 OpenCode 와 같은 폴더라 exe 이름으로 구분)
+  foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
     if (-not (Test-Path $d)) { continue }
-    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -notmatch '^(unins|uninstall)' } | Select-Object -First 1
+    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } | Select-Object -First 1
     if ($exe) { return $exe }
   }
   return $null
 }
 
 # ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
-# 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 앱이 더 새 버전이면 낮추지 않는다.
-$setup = Get-ChildItem $ScriptDir -Filter 'MultiCode-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+# 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 MoruDesk 가 더 새 버전이면 낮추지 않는다.
+# 예전 MultiCode 만 있으면 늘 설치한다 (설치 파일이 예전 앱을 지우고 설정을 옮긴다).
+$setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
 function Get-Version($file) {
   # setup 은 1.0.3, 깔린 앱은 1.0.3.0 처럼 자릿수가 달라 네 자리로 맞춰 비교한다.
   $v = "$((Get-Item $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''
@@ -75,7 +77,7 @@ function Get-Version($file) {
 }
 $installed = Find-App
 $skipSetup = $false
-if ($InstallApp -and $setup -and $installed) {
+if ($InstallApp -and $setup -and $installed -and $installed.Name -eq 'MoruDesk.exe') {
   $have = Get-Version $installed.FullName
   $new  = Get-Version $setup.FullName
   if ($have -and $new -and $have -gt $new) {
@@ -86,10 +88,10 @@ if ($InstallApp -and $setup -and $installed) {
 }
 if ($InstallApp -and $setup -and -not $skipSetup) {
   Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
-  Get-Process MultiCode, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
+  Get-Process MoruDesk, MultiCode, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
   Start-Sleep -Seconds 2
   Start-Process $setup.FullName -ArgumentList '/S' -Wait
-  if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MultiCode-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
+  if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MoruDesk-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
   Ok '앱 설치 완료'
 }
 
@@ -151,11 +153,12 @@ $env:LITELLM_BASE_URL = $GatewayUrl
 Ok '사용자 환경변수 LITELLM_API_KEY, LITELLM_BASE_URL 등록 (이미지/영상 도구도 사용)'
 
 # ---------------------------------------------------------------- 3. OpenCode 설치
-Step 'OpenCode 설치 확인'
+Step 'OpenCode CLI 확인'
 function Find-OpenCode {
   $c = Get-Command opencode -ErrorAction SilentlyContinue
   if ($c) { return $c.Source }
   foreach ($p in @(
+      "$env:LOCALAPPDATA\Programs\MoruDesk\resources\opencode-cli.exe",
       "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe",
       "$env:APPDATA\npm\opencode.cmd",
       "$env:USERPROFILE\.opencode\bin\opencode.exe")) {
@@ -226,13 +229,13 @@ $json = $cfg | ConvertTo-Json -Depth 20
 Ok "기본 모델 $($cfg.model), 보조 모델 $($cfg.small_model)"
 
 # ---------------------------------------------------------------- 5. 공통 지침/에이전트/명령 배포
-# MultiCode 앱이 config 를 관리하는 PC(.multicode-config.json 이 있음)는 앱이 켜질 때 넣고 앱 업데이트로 갱신한다.
+# MoruDesk 앱이 config 를 관리하는 PC(.multicode-config.json 이 있음)는 앱이 켜질 때 넣고 앱 업데이트로 갱신한다.
 # 여기서 덮어쓰면 앱이 그 파일을 사용자가 고친 것으로 보고 다시는 갱신하지 않으므로 건너뛴다.
 $appManaged = Test-Path (Join-Path $ConfigDir '.multicode-config.json')
 $extra = Join-Path $ScriptDir 'config'
 if ($appManaged) {
   Step '공통 지침/에이전트/명령'
-  Ok 'MultiCode 앱이 관리합니다 (앱이 켜질 때 넣고 앱 업데이트로 갱신)'
+  Ok 'MoruDesk 앱이 관리합니다 (앱이 켜질 때 넣고 앱 업데이트로 갱신)'
 } elseif (Test-Path $extra) {
   Step '공통 지침/에이전트/명령 복사'
   foreach ($item in Get-ChildItem $extra) {
@@ -242,7 +245,7 @@ if ($appManaged) {
 }
 
 # ---------------------------------------------------------------- 5-0. 설정 묶음 자동 업데이트 (GitHub 릴리즈)
-# MultiCode 앱이 설치된 PC 는 앱이 config 와 파이썬을 넣고 앱 업데이트로 갱신한다. 매일 작업은 할 일이 없으므로
+# MoruDesk 앱이 설치된 PC 는 앱이 config 와 파이썬을 넣고 앱 업데이트로 갱신한다. 매일 작업은 할 일이 없으므로
 # 등록하지 않고, 예전 설치가 남긴 작업은 지운다. (앱 없이 CLI 만 쓰는 PC 에서만 등록)
 $appBundle = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\config\AGENTS.md') -ErrorAction SilentlyContinue | Select-Object -First 1
 $updater = Join-Path $ScriptDir 'update-config.ps1'
@@ -252,7 +255,7 @@ if ($appBundle -or $appManaged) {
   if ($LASTEXITCODE -eq 0) {
     Step '설정 자동 업데이트'
     & { $ErrorActionPreference = 'Continue'; & schtasks /Delete /F /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null }
-    Ok 'MultiCode 앱이 업데이트하므로 예전 매일 작업(MultiCode-ConfigUpdate)을 지웠습니다'
+    Ok 'MoruDesk 앱이 업데이트하므로 예전 매일 작업(MultiCode-ConfigUpdate)을 지웠습니다'
   }
 } elseif (-not $NoAutoUpdate -and (Test-Path $updater)) {
   Step '설정 자동 업데이트 등록 (매일 1회)'
@@ -328,12 +331,12 @@ if ($appManaged) {
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
 if ($cli) {
-  Step 'OpenCode 백그라운드 서버 재시작 (새 키 반영)'
+  Step '백그라운드 서버 재시작 (새 키 반영)'
   # Windows PowerShell 5.1 은 ErrorActionPreference=Stop 에서 프로그램이 stderr 에 한 줄만 써도(로그·경고 포함)
   # 2>&1 로 받는 순간 설치 전체를 멈춘다. 여기서는 Continue 로 받아 글자로만 본다.
   $native = { param($argv) $ErrorActionPreference = 'Continue'; & $cli @argv 2>&1 | ForEach-Object { "$_" } }
   $out = & $native @('service', 'restart')
-  if ($LASTEXITCODE -eq 0) { Ok '재시작 완료' } else { Warn '재시작하지 못했습니다. OpenCode 앱을 완전히 종료 후 다시 실행하세요.' }
+  if ($LASTEXITCODE -eq 0) { Ok '재시작 완료' } else { Warn '재시작하지 못했습니다. MoruDesk 앱을 완전히 종료 후 다시 실행하세요.' }
 
   if (-not $SkipTest) {
     Step '테스트 호출'
@@ -348,7 +351,7 @@ if ($cli) {
         Start-Sleep -Seconds 15
       }
       if ($ok) { Ok (($out | Select-Object -Last 1)) }
-      else { Warn ("테스트 호출이 실패했습니다. 설치는 끝났으니 MultiCode 를 열어 직접 질문해 보세요.`n" + ($out -join "`n")) }
+      else { Warn ("테스트 호출이 실패했습니다. 설치는 끝났으니 MoruDesk 를 열어 직접 질문해 보세요.`n" + ($out -join "`n")) }
     } finally { Pop-Location }
   }
 }
@@ -362,7 +365,7 @@ if ($Launch) {
   }
 }
 
-Write-Host "`n설치 완료. (OpenCode 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
+Write-Host "`n설치 완료. (MoruDesk 가 이미 열려 있었다면 완전히 종료 후 다시 실행해야 mc-python 이 잡힙니다)" -ForegroundColor Green
 
 # 테스트 호출의 종료 코드가 설치 결과로 넘어가지 않게 한다 (connect.cmd 는 이 값으로 성공/실패를 판단).
 exit 0

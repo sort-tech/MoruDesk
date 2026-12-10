@@ -6,7 +6,7 @@ description: 워드(.docx) 문서(보고서, 기안문, 회의록, 안내문 등
 # 워드 문서 만들기 / 읽기
 
 - 스크립트는 `generated/make_docx.py` 로 저장하고 `mc-python generated/make_docx.py` 로 실행한다.
-- 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 사용자에게 MultiCode 설치(install.cmd)를 다시 실행하라고 안내한다.
+- 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 사용자에게 MoruDesk 설치(install.cmd)를 다시 실행하라고 안내한다.
 
 ## 만들기
 ```python

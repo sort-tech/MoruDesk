@@ -1,4 +1,4 @@
-# Builds the MultiCode desktop app for Windows: the OpenCode release named in app/UPSTREAM plus app/patches, with the
+# Builds the MoruDesk desktop app for Windows: the OpenCode release named in app/UPSTREAM plus app/patches, with the
 # portable Python from runtime/ in its resources (the setup puts mc-python on PATH).
 # Runs on pull requests that touch app/ (artifact only) and on a "app-v*" tag (GitHub release, which installed
 # apps update from).
@@ -34,14 +34,14 @@ jobs:
           tag=$(tr -d '[:space:]' < app/UPSTREAM)
           git clone --depth 1 --branch "$tag" https://github.com/sst/opencode.git "$RUNNER_TEMP/opencode"
 
-      - name: Apply MultiCode patches
+      - name: Apply MoruDesk patches
         working-directory: ${{ runner.temp }}/opencode
-        run: git -c user.name=MultiCode -c user.email=noreply@github.com am "$GITHUB_WORKSPACE"/app/patches/*.patch
+        run: git -c user.name=MoruDesk -c user.email=noreply@github.com am "$GITHUB_WORKSPACE"/app/patches/*.patch
 
       - name: Version
         id: version
         run: |
-          # MultiCode's own version (app/VERSION), not the upstream OpenCode one. A release tag app-vX.Y.Z must match it.
+          # MoruDesk's own version (app/VERSION), not the upstream OpenCode one. A release tag app-vX.Y.Z must match it.
           v=$(tr -d '[:space:]' < app/VERSION)
           if [[ "$GITHUB_REF" == refs/tags/app-v* && "${GITHUB_REF#refs/tags/app-v}" != "$v" ]]; then
             echo "::error::tag ${GITHUB_REF#refs/tags/} does not match app/VERSION ($v)"; exit 1
@@ -118,7 +118,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: multicode-windows-x64
+          name: morudesk-windows-x64
           path: |
             ${{ runner.temp }}/opencode/dist/desktop/*.exe
             ${{ runner.temp }}/opencode/packages/desktop/dist/*.exe
