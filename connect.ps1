@@ -28,9 +28,42 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
+function Step($m) { $script:CurrentStep = $m; Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
+
+# 실패하면 MoruDesk 저장소의 GitHub 이슈 양식(버그 신고) 링크를 보여 준다. 공개 저장소라 오류 글의
+# 키·주소·이메일·사용자 이름은 가리고, 어느 단계에서 멈췄는지와 앱 버전·Windows 버전을 채워 둔다.
+$script:CurrentStep = ''
+function Hide-Private([string]$t) {
+  $t = $t -replace 'sk-[A-Za-z0-9_-]{6,}', 'sk-***'
+  $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '***@***'
+  $t = $t -replace '(?i)\b(https?)://[^\s/"''<>)]+', '$1://***'
+  $t = $t -replace '\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b', 'x.x.x.x'
+  $t = $t -replace '(?i)\b([a-z0-9-]+\.)+(dev|com|net|org|io|ai|kr|co|app|cloud|local|internal|lan|corp)\b(:\d+)?', '***'
+  $t = $t -replace '(?i)([a-z]:\\Users\\)[^\\\s"'']+', '$1<user>'
+  if ($env:USERNAME) { $t = $t -replace [regex]::Escape($env:USERNAME), '<user>' }
+  return $t
+}
+function Show-IssueLink($err, [string]$kind) {
+  $msg = Hide-Private "$($err.Exception.Message)"
+  if ($msg.Length -gt 1500) { $msg = $msg.Substring(0, 1500) + ' …' }
+  $first = (($msg -split "`n")[0]).Trim()
+  $app = Get-Item "$env:LOCALAPPDATA\Programs\MoruDesk\MoruDesk.exe" -ErrorAction SilentlyContinue
+  $q = @{
+    template = 'bug_report.yml'
+    title    = "[$kind] " + $(if ($first.Length -gt 80) { $first.Substring(0, 80) + '…' } else { $first })
+    error    = $msg
+    step     = Hide-Private $script:CurrentStep
+    version  = $(if ($app) { "MoruDesk v$($app.VersionInfo.ProductVersion)" } else { '앱 없음' })
+    os       = "$((Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption) ($([Environment]::OSVersion.Version))"
+  }
+  $query = ($q.GetEnumerator() | ForEach-Object { $_.Key + '=' + [uri]::EscapeDataString("$($_.Value)") }) -join '&'
+  Write-Host "`n문제가 계속되면 아래 주소를 브라우저로 열어 신고해 주세요 (GitHub 계정 필요)." -ForegroundColor Yellow
+  Write-Host '공개 게시판이라 키·주소·사용자 이름은 가려서 채워 두었습니다. 올리기 전에 한 번 더 확인해 주세요.' -ForegroundColor Yellow
+  Write-Host "https://github.com/sort-tech/MoruDesk/issues/new?$query"
+}
+trap { if (-not $script:InstallFailed) { Show-IssueLink $_ '연결' }; break }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -152,7 +185,8 @@ $installed = $savedKey -and $savedUrl -and ($savedUrl.TrimEnd('/') -eq $GatewayU
 if (-not $installed -and -not $NoInstall) {
   Step '처음 연결: 설치를 시작합니다'
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'install-opencode.ps1') -GatewayUrl $GatewayUrl
-  if ($LASTEXITCODE -ne 0) { throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
+  # install-opencode.ps1 이 이미 신고 링크를 보여 줬으므로 여기서는 다시 보이지 않는다.
+  if ($LASTEXITCODE -ne 0) { $script:InstallFailed = $true; throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
 }
 
 # ---------------------------------------------------------------- 8. 프로그램 실행

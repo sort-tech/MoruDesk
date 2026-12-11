@@ -1,0 +1,51 @@
+# 앱의 오류 화면 "GitHub 이슈로 신고", 도움말 > 버그 신고, install·connect 스크립트가 실패할 때 나오는 링크가 이 양식을 연다.
+# 링크는 id 가 error·version·os·step 인 칸을 미리 채운다 (app/patches/0040, install-opencode.ps1, connect.ps1).
+name: 버그 신고
+description: MoruDesk 앱이나 설치·연결 스크립트가 잘못 동작할 때
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **이 저장소는 공개되어 있습니다.** 누구나 이 글을 볼 수 있으니 API 키(`sk-…`), 게이트웨이·서버 주소,
+        이메일, 회사 내부 파일 내용은 지우거나 가린 뒤 올려 주세요. 미리 채워진 오류 내용은 자동으로 가려져 있습니다.
+  - type: textarea
+    id: what
+    attributes:
+      label: 무엇이 잘못됐나요
+      description: 무엇을 하다가, 어떤 일이 일어났고, 원래는 어떻게 되어야 했는지
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 다시 겪는 방법
+      placeholder: |
+        1. 새 세션을 열고
+        2. PDF 파일을 끌어다 놓으면
+        3. 오류 화면이 나옴
+  - type: textarea
+    id: error
+    attributes:
+      label: 오류 내용
+      description: 오류 화면이나 설치 창에 나온 글자 (자동으로 채워졌다면 그대로 두세요)
+      render: text
+  - type: input
+    id: step
+    attributes:
+      label: 설치·연결 단계
+      description: install.cmd·connect.cmd 가 실패했을 때만
+  - type: input
+    id: version
+    attributes:
+      label: MoruDesk 버전
+      description: 왼쪽 사이드바 맨 아래 (예. MoruDesk v1.0.5)
+  - type: input
+    id: os
+    attributes:
+      label: 운영체제
+      placeholder: Windows 11
+  - type: markdown
+    attributes:
+      value: 로그가 필요하면 앱의 도움말 > 로그 내보내기로 저장한 파일을 열어 보고, 가릴 것을 가린 뒤 끌어다 놓아 주세요.

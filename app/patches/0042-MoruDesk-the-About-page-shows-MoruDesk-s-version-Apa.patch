@@ -1,0 +1,191 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Fri, 11 Dec 2026 09:23:32 +0900
+Subject: [PATCH] MoruDesk: the About page shows MoruDesk's version, Apache 2.0
+ license and repository; OpenCode's credits, MIT badge and signature leave,
+ its copyright line, trademark and notices stay
+
+---
+ packages/app/src/runtime/i18n/en.ts       |  2 +
+ packages/app/src/runtime/i18n/ko.ts       |  2 +
+ packages/app/src/settings/about/about.tsx | 92 ++++-------------------
+ 3 files changed, 20 insertions(+), 76 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 3d077213..db5b7989 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -1355,6 +1355,8 @@ export const dict = {
+   "settings.about.notices.crates.appliesTo": "Applies to {{names}}",
+   "settings.about.tagline": "AI can’t build great software, without you",
+   "settings.about.copyright": "© Anomaly Innovations, Inc.",
++  "settings.about.licenseApache": "Released under the Apache License 2.0",
++  "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc., under the MIT License",
+   "settings.preferences.description": "Customize preferences and theme and default behavior",
+   "settings.helpFeedback": "Help & feedback",
+   "settings.appearance.description": "Customize theme and fonts",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 235c41d0..9eda97dd 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -829,6 +829,8 @@ export const dict = {
+   "settings.about.typeset": "Inter와 OpenMono로 조판",
+   "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
+   "settings.about.copyright": "© Anomaly Innovations, Inc.",
++  "settings.about.licenseApache": "Apache 2.0 라이선스로 배포",
++  "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)",
+   "project.settings.title": "프로젝트 편집",
+   "settings.timeline.title": "타임라인",
+   "settings.timeline.detail": "타임라인 상세 정보",
+diff --git a/packages/app/src/settings/about/about.tsx b/packages/app/src/settings/about/about.tsx
+index ab9241d7..83015d01 100644
+--- a/packages/app/src/settings/about/about.tsx
++++ b/packages/app/src/settings/about/about.tsx
+@@ -1,4 +1,4 @@
+-import { createEffect, createMemo, createResource, createSignal, onCleanup, untrack } from "solid-js"
++import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
+ import { writeClipboard } from "@opencode/session-ui/copy"
+ import { useDialog } from "@opencode/ui/context/dialog"
+ import { Tooltip } from "@opencode/ui/tooltip"
+@@ -6,10 +6,8 @@ import { useLanguage } from "@/runtime/i18n/language"
+ import { usePlatform } from "@/runtime/platform/platform"
+ import { ExternalLink } from "@/runtime/platform/external-link"
+ import { showToast } from "@/shell/notifications/toast"
+-import legal from "./legal.svg"
+-import anomalyBrush from "./anomaly-brush.svg"
+ import { AnimatedWordmark } from "./animated-wordmark"
+-import { FALLBACK_OTHER_CONTRIBUTORS, loadOtherContributorCount } from "./contributors"
++import { ISSUE_REPOSITORY } from "@/shell/errors/issue-link"
+ import {
+   INITIAL_ABOUT_COPY_STATE,
+   selectAboutCopyView,
+@@ -18,26 +16,11 @@ import {
+   type AboutCopyEvent,
+ } from "./machine"
+ 
+-const writers = [
+-  "thdxr",
+-  "adamdotdev",
+-  "rekram1-node",
+-  "kitlangton",
+-  "iamdavidhill",
+-  "jayair",
+-  "fwang",
+-  "brendonovich",
+-  "nexxeln",
+-  "hona",
+-  "kommander",
+-  "jlongster",
+-  "vimtor",
+-  "r44vcorp",
+-  "simonklee",
+-  "arvsrn",
+-] as const
+-
+-const illustrators = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"] as const
++// MoruDesk: the page shows MoruDesk's own version, license (Apache 2.0) and repository. OpenCode's author and
++// illustrator credits, its publication lines, the MIT badge and the Anomaly signature belong to OpenCode's page; what
++// OpenCode's MIT license asks for stays: its copyright line, plus the "based on OpenCode" line, the trademark notice and
++// the third-party notices.
++const REPOSITORY = `github.com/${ISSUE_REPOSITORY}`
+ 
+ export function SettingsAbout(props: { active: boolean }) {
+   const language = useLanguage()
+@@ -45,16 +28,13 @@ export function SettingsAbout(props: { active: boolean }) {
+   const dialog = useDialog()
+   const [copyState, setCopyState] = createSignal(INITIAL_ABOUT_COPY_STATE)
+   const copy = createMemo(() => selectAboutCopyView(copyState()))
+-  const version = () => platform.version ?? language.t("settings.about.devVersion")
+-  const versionLabel = () => language.t("settings.about.version", { version: version() })
++  // A source build's version (`2.0.0-local-<time>`) reads as "development"; copying still gives the full version.
++  const version = () =>
++    platform.version && !/-local\b/.test(platform.version) ? platform.version : language.t("settings.about.devVersion")
++  const versionLabel = () =>
++    language.t("settings.about.version", { version: platform.version ?? language.t("settings.about.devVersion") })
+   let copyTimer: ReturnType<typeof setTimeout> | undefined
+ 
+-  const [otherContributors] = createResource(
+-    () => props.active || undefined,
+-    () => loadOtherContributorCount(platform.fetch ?? fetch),
+-    { initialValue: FALLBACK_OTHER_CONTRIBUTORS },
+-  )
+-
+   const dispatchCopy = (event: AboutCopyEvent) =>
+     untrack(() => {
+       const previous = copyState()
+@@ -92,21 +72,6 @@ export function SettingsAbout(props: { active: boolean }) {
+   })
+   onCleanup(() => dispatchCopy({ type: "disposed" }))
+ 
+-  const credit = (name: string) => (
+-    <bdi dir="ltr">
+-      <ExternalLink href={profile(name)}>{name}</ExternalLink>
+-    </bdi>
+-  )
+-
+-  const writerCredits = () => [
+-    ...writers.map(credit),
+-    <ExternalLink href="https://github.com/anomalyco/opencode/graphs/contributors">
+-      {language.plural("settings.about.otherContributor", otherContributors.latest, {
+-        count: otherContributors.latest,
+-      })}
+-    </ExternalLink>,
+-  ]
+-
+   const showNotices = async () => {
+     // The license texts load only when someone reads them.
+     const loaded = await import("./notices/dialog").catch(() => undefined)
+@@ -144,28 +109,14 @@ export function SettingsAbout(props: { active: boolean }) {
+             </button>
+           </Tooltip>
+         </div>
+-        <p>{language.t("settings.about.license")}</p>
++        <p>{language.t("settings.about.licenseApache")}</p>
+       </div>
+ 
+       <AnimatedWordmark active={props.active} />
+ 
+-      <div class="settings-about-credits">
+-        <p>{language.rich("settings.about.writtenByNames", { names: language.list(writerCredits()) })}</p>
+-        <p>
+-          {language.rich("settings.about.illustratedByNames", {
+-            names: language.list(illustrators.map(credit)),
+-          })}
+-        </p>
+-      </div>
+-
+-      <div class="settings-about-publication">
+-        <p>{language.t("settings.about.firstPublished")}</p>
+-        <p>{language.t("settings.about.firstIllustrated")}</p>
+-      </div>
+-
+       <p class="settings-about-faint">
+-        <ExternalLink href="https://opencode.ai">
+-          <bdi dir="ltr">{language.t("settings.about.website")}</bdi>
++        <ExternalLink href={`https://${REPOSITORY}`}>
++          <bdi dir="ltr">{REPOSITORY}</bdi>
+         </ExternalLink>
+       </p>
+ 
+@@ -180,20 +131,9 @@ export function SettingsAbout(props: { active: boolean }) {
+         </p>
+       </div>
+ 
+-      <p>{language.t("settings.about.tagline")}</p>
+-      <img class="settings-about-legal" src={legal} alt="" />
+       <div class="settings-about-copyright">
+-        <p>{language.t("settings.about.copyright")}</p>
+-        <img class="settings-about-anomaly-brush" src={anomalyBrush} alt="" />
++        <p>{language.t("settings.about.copyrightOpenCode")}</p>
+       </div>
+     </div>
+   )
+ }
+-
+-function profile(name: string) {
+-  if (name === "r44vcorp") return "https://github.com/R44VC0RP"
+-
+-  if (name === "ludvigrask_") return "https://x.com/ludvigrask_"
+-
+-  return `https://github.com/${name}`
+-}

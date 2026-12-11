@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Fri, 11 Dec 2026 09:29:15 +0900
+Subject: [PATCH] MoruDesk: Settings opens in its own window in the desktop app
+ instead of over the current tab
+
+---
+ packages/app/src/settings/surface.tsx | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/packages/app/src/settings/surface.tsx b/packages/app/src/settings/surface.tsx
+index ecef3d71..62911953 100644
+--- a/packages/app/src/settings/surface.tsx
++++ b/packages/app/src/settings/surface.tsx
+@@ -108,7 +108,27 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
+     let stopReveal: (() => void) | undefined
+     let revealTimer: ReturnType<typeof setTimeout> | undefined
+ 
++    // MoruDesk: in the desktop app Settings opens in its own window, not over the current tab. The settings window
++    // (and a platform without one, such as the browser) still shows it inline; when the window cannot open, inline too.
+     const show = (view: SettingsView) => {
++      if (layout.route().type === "settings" || platform.settingsWindow || !platform.openSettingsWindow)
++        return showInline(view)
++
++      void Promise.resolve(openWindow(view)).then(
++        (opened) => opened || showInline(view),
++        () => showInline(view),
++      )
++    }
++
++    const openWindow = (view: SettingsView) => {
++      // Keep the server shown on per-server pages when Settings opens in its own window.
++      const resolved = view.type === "root" && !view.server && server() ? { ...view, server: server()!.key } : view
++
++      flushPersisted()
++      return platform.openSettingsWindow!(settingsViewUrl(resolved))
++    }
++
++    const showInline = (view: SettingsView) => {
+       const route = layout.route()
+ 
+       if (route.type !== "settings" && document.activeElement instanceof HTMLElement) focus = document.activeElement
