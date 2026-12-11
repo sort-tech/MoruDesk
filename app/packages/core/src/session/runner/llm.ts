@@ -74,7 +74,8 @@ const layer = Layer.effect(
     const repl = yield* CodeModeRepl.Service
     const mediaLimits = yield* MediaLimit.Service
     const signatures = yield* ThinkingSignature.Service
-    // Title generation starts once input is visible and must not delay model execution.
+    // Title generation must not delay model execution. MoruDesk: it starts when the turn ends, not when input is
+    // visible: a local gateway (one GPU) answers the title request first and the answer waits 20-40 s behind it.
     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
 
     // Completes an assistant whose step never published a terminal, so its row cannot stay open.
@@ -94,6 +95,7 @@ const layer = Layer.effect(
       // that step, which records the next position, before the next handoff can happen.
       let step = at._tag === "Continue" ? at.step : 1
       let entering = true
+      let titlePending = false
       if (at._tag === "Fresh" && !at.forced) {
         const pending = yield* SessionInbox.boundary(db, sessionID, reach(at, entering, promotable))
         if (pending._tag === "Empty" || pending._tag === "Parked") return DrainResult.Complete()
@@ -223,9 +225,7 @@ const layer = Layer.effect(
                   // A control admitted during context preparation owns this boundary.
                   if (promoted === undefined) return undefined
                   if (promoted > 0 && !selected.session.parentID && SessionTitle.isUntitled(selected.session))
-                    yield* FiberMap.run(titles, sessionID, title.generate(sessionID), {
-                      onlyIfMissing: true,
-                    })
+                    titlePending = true
                   if (promoted > 0) step = 1
                   return { _tag: "Ready" as const, context: yield* loadContext(selected) }
                 }),
@@ -243,6 +243,10 @@ const layer = Layer.effect(
         step++
         at = continuing ? { _tag: "Continue", step } : { _tag: "BetweenTurns" }
         entering = false
+        if (!continuing && titlePending) {
+          titlePending = false
+          yield* FiberMap.run(titles, sessionID, title.generate(sessionID), { onlyIfMissing: true })
+        }
       }
     })
 
