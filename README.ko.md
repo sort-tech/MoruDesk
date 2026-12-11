@@ -106,4 +106,4 @@ install.cmd -PythonZip D:\multicode-python-win64.zip
 ## 라이선스
 MoruDesk 는 [Apache License 2.0](LICENSE) 으로 배포합니다.
 
-데스크톱 앱은 MIT 라이선스로 배포되는 [OpenCode](https://github.com/anomalyco/opencode)(© Anomaly Innovations, Inc.)를 바탕으로 만듭니다. `app/patches` 의 패치가 그 소스를 고치며, OpenCode 의 저작권 표시와 서드파티 고지는 앱(설정 → 정보)에 그대로 남겨 둡니다.
+데스크톱 앱은 MIT 라이선스로 배포되는 [OpenCode](https://github.com/anomalyco/opencode)(© Anomaly Innovations, Inc.)를 바탕으로 만듭니다. `app/patches` 의 패치가 그 소스를 고칩니다. OpenCode 의 MIT 라이선스 원문은 [NOTICE](NOTICE) 에 있고, 저작권 표시와 서드파티 고지는 앱(설정 → 정보)에 그대로 남겨 둡니다.
