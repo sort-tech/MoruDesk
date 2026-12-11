@@ -44,6 +44,7 @@ import type { ComposerState } from "@/composer/persistence"
 import "./titlebar.css"
 import { MobileDrawer, MobileDrawerContent, MobileDrawerLabel, MobileDrawerTrigger } from "@/shell/mobile-drawer"
 import { sessionTabTitle } from "./tab-title"
+import { versionLabel } from "./version-label"
 import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
 import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { ActivityRing } from "@opencode/ui/activity-ring"
@@ -1166,9 +1167,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                       {(version) => (
                                         <div
                                           data-slot="vertical-tabs-version"
-                                          class="shrink-0 select-none px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
+                                          title={version()}
+                                          class="shrink-0 select-none truncate px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
                                         >
-                                          {`MoruDesk v${version()}`}
+                                          {versionLabel(version(), language.t("settings.about.devVersion"))}
                                         </div>
                                       )}
                                     </Show>
