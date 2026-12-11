@@ -148,7 +148,7 @@ export const read = Effect.fn("ReadTool.read")(function* (
   const paged = first.info.size > MAX_READ_BYTES || page.offset !== undefined || page.limit !== undefined
   if (!paged) {
     if (first.bytes.includes(0)) return yield* new BinaryFileError({ resource })
-    const content = new TextDecoder().decode(first.bytes)
+    const content = new TextDecoder(textEncoding(first.bytes, first.bytes.length >= first.info.size)).decode(first.bytes)
     const lines = content.split("\n")
     // A final separator ends the last physical line; keep it in whole-file content.
     const count = lines.at(-1) === "" ? lines.length - 1 : lines.length
@@ -158,6 +158,24 @@ export const read = Effect.fn("ReadTool.read")(function* (
 
   return yield* textPage(files, input, resource, first, page)
 })
+
+// MoruDesk: Korean office files (CSV and text saved by Excel or Notepad) are often CP949. Read as UTF-8 they turn
+// into replacement characters and the model cannot see the Korean. A file that is not UTF-8 but is valid CP949 is
+// decoded as CP949 ("euc-kr" in TextDecoder is Windows-949). Line feeds never occur inside a CP949 character, so line
+// paging works the same. `complete` is false when only the start of the file was read: its last character may be cut.
+export function textEncoding(bytes: Uint8Array, complete: boolean): "utf-8" | "euc-kr" {
+  const valid = (encoding: "utf-8" | "euc-kr") => {
+    try {
+      new TextDecoder(encoding, { fatal: true }).decode(bytes, { stream: !complete })
+      return true
+    } catch {
+      return false
+    }
+  }
+  if (valid("utf-8")) return "utf-8"
+  if (valid("euc-kr")) return "euc-kr"
+  return "utf-8"
+}
 
 const readFile = (
   files: Files,
@@ -192,7 +210,7 @@ const textPage = Effect.fnUntraced(function* (
   let next: number | undefined
   let firstNul = Infinity
   let oversized: OversizedLine | undefined
-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
+  const decoder = new TextDecoder(textEncoding(first.bytes, first.bytes.length >= first.info.size), { ignoreBOM: true })
 
   const range = (offset: number, length: number) => readFile(files, input, resource, { offset, length })
   const reread = Effect.fnUntraced(function* (offset: number, length: number) {

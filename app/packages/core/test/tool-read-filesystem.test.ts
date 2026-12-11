@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
 import { pathToFileURL } from "url"
@@ -21,6 +21,14 @@ const fixture = Effect.gen(function* () {
   return { environment: Environment.makeFiles(Environment.makeLocalDriver(spawner)), files, directory }
 })
 const absolute = (value: string) => AbsolutePath.make(value)
+// Bun has no CP949 encoder; these Hangul syllables and ASCII are enough for the tests.
+const CP949: Record<string, number[]> = {
+  일: [0xc0, 0xcf], 자: [0xc0, 0xda], 지: [0xc1, 0xf6], 역: [0xbf, 0xaa], 금: [0xb1, 0xdd], 액: [0xbe, 0xd7],
+  서: [0xbc, 0xad], 울: [0xbf, 0xef], 똠: [0x8c, 0x63], 방: [0xb9, 0xe6], 각: [0xb0, 0xa2], 하: [0xc7, 0xcf],
+  뷁: [0x94, 0xee],
+}
+const encodeCp949 = (text: string) =>
+  [...text].flatMap((char) => (char.charCodeAt(0) < 0x80 ? [char.charCodeAt(0)] : CP949[char]!))
 
 const synthetic = (size: number, slice: (offset: number, length: number) => Uint8Array, maximum = Infinity) => {
   const calls: { readonly offset: number; readonly length: number }[] = []
@@ -352,6 +360,32 @@ describe("ReadToolFileSystem", () => {
       expect(malformedResult).toEqual({ type: "text", content: "hi\uFFFD", offset: 1, lineCount: 1 })
     }),
   )
+
+  // MoruDesk: CSV and text saved by Korean Excel or Notepad.
+  it.effect("reads CP949 text as Korean, whole and by page", () =>
+    Effect.gen(function* () {
+      const { environment, files, directory } = yield* fixture
+      const file = path.join(directory, "sales.csv")
+      const text = "일자,지역,금액\r\n2026-01-01,서울,100\r\n2026-01-02,똠방각하,뷁\r\n"
+      yield* files.writeFile(file, Uint8Array.from(encodeCp949(text)))
+
+      expect(yield* ReadToolFileSystem.read(environment, absolute(file), "sales.csv")).toEqual({
+        type: "text",
+        content: text,
+        offset: 1,
+        lineCount: 3,
+      })
+      const page = yield* ReadToolFileSystem.read(environment, absolute(file), "sales.csv", { offset: 3, limit: 1 })
+      expect(page).toMatchObject({ type: "text", content: "2026-01-02,똠방각하,뷁", offset: 3 })
+    }),
+  )
+
+  test("keeps UTF-8 when the start is UTF-8 but the read cut a character", () => {
+    const bytes = new TextEncoder().encode("서울")
+    expect(ReadToolFileSystem.textEncoding(bytes.subarray(0, 4), false)).toBe("utf-8")
+    expect(ReadToolFileSystem.textEncoding(Uint8Array.from(encodeCp949("서울")), true)).toBe("euc-kr")
+    expect(ReadToolFileSystem.textEncoding(Uint8Array.of(0x68, 0x69, 0x80), true)).toBe("utf-8")
+  })
 
   it.effect("reads text despite a binary-associated extension", () =>
     Effect.gen(function* () {
