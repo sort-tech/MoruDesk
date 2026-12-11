@@ -33,4 +33,23 @@ describe("multicode preview", () => {
     ])
     expect(producedFiles(tool("read", { path: "generated/a.png" }, "generated/a.png"))).toEqual([])
   })
+
+  test("paths with spaces in folders and file names", () => {
+    const out = (text: string) => producedFiles(tool("shell", { command: "python3 x.py" }, text))
+
+    expect(out("저장: C:\\Users\\hong\\Documents\\Default Project\\generated\\chart.png")).toEqual([
+      "C:\\Users\\hong\\Documents\\Default Project\\generated\\chart.png",
+    ])
+    expect(out("C:\\Users\\Hong Gildong\\바탕 화면\\매출 분석\\generated\\차트.png 를 만들었습니다")).toEqual([
+      "C:\\Users\\Hong Gildong\\바탕 화면\\매출 분석\\generated\\차트.png",
+    ])
+    expect(out("saved /Users/yan/My Project/generated/out.mp4.")).toEqual(["/Users/yan/My Project/generated/out.mp4"])
+    expect(out("generated\\매출 차트.png 저장")).toEqual(["generated\\매출 차트.png"])
+    expect(out('"C:\\a b\\generated\\x.html", "C:\\a b\\generated\\y.pdf"')).toEqual([
+      "C:\\a b\\generated\\x.html",
+      "C:\\a b\\generated\\y.pdf",
+    ])
+    expect(out("./generated/table.csv and out/generated/page.md")).toEqual(["./generated/table.csv", "out/generated/page.md"])
+    expect(out("and/or saved to generated/a.png")).toEqual(["generated/a.png"])
+  })
 })

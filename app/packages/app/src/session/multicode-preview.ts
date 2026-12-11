@@ -10,7 +10,16 @@ import { usePluginHost } from "@/runtime/plugin/host"
 const PREVIEWABLE = new Set<ArtifactKind>(["html", "svg", "image", "pdf", "markdown", "mermaid", "table", "audio", "video"])
 
 /** Paths written to `generated/` by scripts and the media tools, as their output prints them. */
-const GENERATED = /(?:[A-Za-z]:)?[^\s"'`<>|()]*generated[\\/][^\s"'`<>|()]+\.[A-Za-z0-9]{2,8}/g
+// A path from a drive, `\\\\server`, `~` or `/` may have spaces in its folders (`C:\Users\a\Default Project\generated\`);
+// a relative one only in the file name. The file name ends at its extension.
+const FILE = String.raw`[^\\/"'\`<>|\r\n:*?]+?\.[A-Za-z0-9]{2,8}(?=$|[\s"'\`<>|),;:\]]|\.(?:\s|$))`
+const GENERATED = new RegExp(
+  String.raw`(?:[A-Za-z]:[\\/]|\\\\|~[\\/]|(?<![\w.~])\/)(?:[^\\/"'\`<>|\r\n:*?]+[\\/])*generated[\\/]` +
+    FILE +
+    String.raw`|(?<![\w\\/.-])(?:[\w.-]+[\\/])*generated[\\/]` +
+    FILE,
+  "g",
+)
 
 export function previewable(path: string) {
   // artifactKind calls anything unknown "video"; only a known extension counts.
