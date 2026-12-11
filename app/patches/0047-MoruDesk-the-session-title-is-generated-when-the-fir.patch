@@ -1,0 +1,168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Fri, 11 Dec 2026 23:53:17 +0900
+Subject: [PATCH] MoruDesk: the session title is generated when the first turn
+ ends, so the answer does not wait behind it on a one-GPU gateway
+
+---
+ packages/core/src/session/runner/llm.ts   | 12 +++--
+ packages/core/test/session-runner.test.ts | 54 ++++++++++++++++-------
+ 2 files changed, 45 insertions(+), 21 deletions(-)
+
+diff --git a/packages/core/src/session/runner/llm.ts b/packages/core/src/session/runner/llm.ts
+index 843476cd..04958c80 100644
+--- a/packages/core/src/session/runner/llm.ts
++++ b/packages/core/src/session/runner/llm.ts
+@@ -74,7 +74,8 @@ const layer = Layer.effect(
+     const repl = yield* CodeModeRepl.Service
+     const mediaLimits = yield* MediaLimit.Service
+     const signatures = yield* ThinkingSignature.Service
+-    // Title generation starts once input is visible and must not delay model execution.
++    // Title generation must not delay model execution. MoruDesk: it starts when the turn ends, not when input is
++    // visible: a local gateway (one GPU) answers the title request first and the answer waits 20-40 s behind it.
+     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
+ 
+     // Completes an assistant whose step never published a terminal, so its row cannot stay open.
+@@ -94,6 +95,7 @@ const layer = Layer.effect(
+       // that step, which records the next position, before the next handoff can happen.
+       let step = at._tag === "Continue" ? at.step : 1
+       let entering = true
++      let titlePending = false
+       if (at._tag === "Fresh" && !at.forced) {
+         const pending = yield* SessionInbox.boundary(db, sessionID, reach(at, entering, promotable))
+         if (pending._tag === "Empty" || pending._tag === "Parked") return DrainResult.Complete()
+@@ -223,9 +225,7 @@ const layer = Layer.effect(
+                   // A control admitted during context preparation owns this boundary.
+                   if (promoted === undefined) return undefined
+                   if (promoted > 0 && !selected.session.parentID && SessionTitle.isUntitled(selected.session))
+-                    yield* FiberMap.run(titles, sessionID, title.generate(sessionID), {
+-                      onlyIfMissing: true,
+-                    })
++                    titlePending = true
+                   if (promoted > 0) step = 1
+                   return { _tag: "Ready" as const, context: yield* loadContext(selected) }
+                 }),
+@@ -243,6 +243,10 @@ const layer = Layer.effect(
+         step++
+         at = continuing ? { _tag: "Continue", step } : { _tag: "BetweenTurns" }
+         entering = false
++        if (!continuing && titlePending) {
++          titlePending = false
++          yield* FiberMap.run(titles, sessionID, title.generate(sessionID), { onlyIfMissing: true })
++        }
+       }
+     })
+ 
+diff --git a/packages/core/test/session-runner.test.ts b/packages/core/test/session-runner.test.ts
+index 6b572da8..c3ce3282 100644
+--- a/packages/core/test/session-runner.test.ts
++++ b/packages/core/test/session-runner.test.ts
+@@ -1043,18 +1043,37 @@ const watchRename = Effect.fnUntraced(function* (sessionID: Session.ID) {
+ })
+ 
+ describe("SessionRunnerLLM", () => {
+-  scenario("generates the title while the first model step is still running", function* (s) {
++  // MoruDesk: the title waits for the turn to end, so a one-GPU gateway answers the user first.
++  scenario("generates the title after the first turn, not while its model step runs", function* (s) {
+     yield* prepareTitleGeneration
+ 
+-    yield* s.admit("First prompt")
+-    yield* s.llm.push(TestLLM.text("Generated title", "text-title"), Stream.never)
+-    const renamed = yield* watchRename(sessionID)
+-    const runner = yield* SessionRunner.Service
+-    const fiber = yield* runner.drain({ sessionID, at: { _tag: "Fresh", forced: true } }).pipe(Effect.forkChild)
+-    yield* Fiber.join(renamed)
++    const answering = yield* Deferred.make<void>()
++    const release = yield* Deferred.make<void>()
++    yield* Effect.gen(function* () {
++      yield* s.admit("First prompt")
++      yield* s.llm.push(
++        Stream.unwrap(
++          Deferred.succeed(answering, undefined).pipe(
++            Effect.andThen(Deferred.await(release)),
++            Effect.as(Stream.fromIterable(TestLLM.text("First response", "text-first"))),
++          ),
++        ),
++        TestLLM.text("Generated title", "text-title"),
++      )
++      const renamed = yield* watchRename(sessionID)
++      const turn = yield* s.resume.pipe(Effect.forkChild)
++      yield* Deferred.await(answering).pipe(Effect.timeout("5 seconds"))
++      yield* Effect.yieldNow
++      expect(s.requests).toHaveLength(1)
++      expect(s.requests[0]?.system.map((part) => part.text)).not.toContain("Generate a title.")
+ 
+-    expect((yield* s.session.get(sessionID)).title).toBe("Generated title")
+-    yield* Fiber.interrupt(fiber)
++      yield* Deferred.succeed(release, undefined)
++      yield* Fiber.join(turn)
++      yield* Fiber.join(renamed)
++      expect(s.requests).toHaveLength(2)
++      expect(s.requests[1]?.system.map((part) => part.text)).toContain("Generate a title.")
++      expect((yield* s.session.get(sessionID)).title).toBe("Generated title")
++    }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)))
+   })
+ 
+   scenario("does not automatically replace an existing session title", function* (s) {
+@@ -1077,20 +1096,19 @@ describe("SessionRunnerLLM", () => {
+     yield* Effect.gen(function* () {
+       yield* s.admit("First prompt")
+       yield* s.llm.push(
++        TestLLM.text("First response", "text-first"),
+         Stream.unwrap(
+           Deferred.succeed(titleStarted, undefined).pipe(
+             Effect.andThen(Deferred.await(releaseTitle)),
+             Effect.as(Stream.fromIterable(TestLLM.text("Generated title", "text-title"))),
+           ),
+         ),
+-        TestLLM.text("First response", "text-first"),
+         TestLLM.text("Second response", "text-second"),
+       )
+ 
+-      const first = yield* s.resume.pipe(Effect.forkChild)
++      yield* s.resume
+       yield* Deferred.await(titleStarted).pipe(Effect.timeout("5 seconds"))
+-      expect(s.requests[0]?.system.map((part) => part.text)).toContain("Generate a title.")
+-      yield* Fiber.join(first)
++      expect(s.requests[1]?.system.map((part) => part.text)).toContain("Generate a title.")
+       yield* s.admit("Second prompt")
+       yield* s.resume
+ 
+@@ -1105,17 +1123,19 @@ describe("SessionRunnerLLM", () => {
+   scenario("retries title generation from the first prompt after title and execution failures", function* (s) {
+     yield* prepareTitleGeneration
+ 
++    // A failed turn names nothing; the next turn tries again.
+     yield* s.admit("First prompt")
+-    yield* s.llm.push(Stream.fail(invalidRequest()), Stream.fail(invalidRequest()))
++    yield* s.llm.push(Stream.fail(invalidRequest()))
+     expect((yield* s.resume.pipe(Effect.exit))._tag).toBe("Failure")
++    expect(s.requests).toHaveLength(1)
+ 
+     yield* s.admit("Second prompt")
+     const titleFailed = yield* Deferred.make<void>()
+     yield* s.llm.push(
++      TestLLM.text("Recovered", "text-recovered"),
+       Stream.fail(providerRejected({ message: "Title provider unavailable" })).pipe(
+         Stream.ensuring(Deferred.succeed(titleFailed, undefined)),
+       ),
+-      TestLLM.text("Recovered", "text-recovered"),
+     )
+     yield* s.resume
+     yield* Deferred.await(titleFailed)
+@@ -1125,13 +1145,13 @@ describe("SessionRunnerLLM", () => {
+     const renamed = yield* watchRename(sessionID)
+     yield* s.admit("Third prompt")
+     yield* s.llm.push(
+-      TestLLM.text("Generated title", "text-title"),
+       TestLLM.text("Recovered again", "text-recovered-again"),
++      TestLLM.text("Generated title", "text-title"),
+     )
+     yield* s.resume
+     yield* Fiber.join(renamed)
+ 
+-    expect(s.requests).toHaveLength(6)
++    expect(s.requests).toHaveLength(5)
+     expect(JSON.stringify(s.requests[2]?.messages)).toContain("First prompt")
+     expect(JSON.stringify(s.requests[2]?.messages)).not.toContain("Second prompt")
+     expect(JSON.stringify(s.requests[4]?.messages)).toContain("First prompt")
