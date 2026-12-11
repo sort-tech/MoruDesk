@@ -52,6 +52,7 @@
 | 0044 | 자동 모드의 위험 명령 검사가 셸 안에 감춘 삭제도 잡는다: `bash -c "rm …"`, `powershell -Command "Remove-Item …"`, `cmd /c "del …"`, `/bin/rm`, `rm.exe`, `"rm"`, `git -C repo push`, `find … -delete`, `rimraf`, 파이썬·노드의 파일 삭제 함수, `powershell -EncodedCommand`. 이런 명령은 자동 모드에서도 묻는다. |
 | 0045 | 자동 미리보기가 공백이 든 경로의 `generated/` 파일도 연다 (`Default Project`, `바탕 화면`, `매출 분석\generated\차트.png`, 파일 이름의 공백). 드라이브·`~`·`/`로 시작하는 경로는 폴더 이름의 공백까지, 상대 경로는 파일 이름의 공백까지 읽는다. |
 | 0046 | 오류 신고 링크: 오류 글은 글자 수가 아니라 URL 인코딩 길이(6000)로 잘라 한글 오류도 GitHub 링크 한도(약 8 KB)를 넘지 않는다. `X-API-Key:`, `api-key=`, `Authorization: Basic …`, `?key=…` 같은 키와 공백이 든 사용자 이름(`C:\Users\Hong Gildong`)도 가린다. |
+| 0047 | 새 대화의 제목은 첫 답이 끝난 뒤에 만든다 (원래는 질문을 넣자마자 같이 요청). GPU 하나인 사내 게이트웨이는 요청을 거의 하나씩 처리해서, 제목 요청이 먼저 들어가면 답이 20–40초 늦게 시작했다. 실패한 턴은 제목을 만들지 않고 다음 턴에서 다시 시도한다. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
