@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Fri, 11 Dec 2026 09:22:24 +0900
+Subject: [PATCH] MoruDesk: the sidebar's version line reads "MoruDesk
+ (development)" for a source build and stays on one line
+
+---
+ packages/app/src/shell/titlebar/titlebar.tsx         |  6 ++++--
+ .../app/src/shell/titlebar/version-label.test.ts     | 12 ++++++++++++
+ packages/app/src/shell/titlebar/version-label.ts     |  8 ++++++++
+ 3 files changed, 24 insertions(+), 2 deletions(-)
+ create mode 100644 packages/app/src/shell/titlebar/version-label.test.ts
+ create mode 100644 packages/app/src/shell/titlebar/version-label.ts
+
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index d485ad36..30bedbae 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -44,6 +44,7 @@ import type { ComposerState } from "@/composer/persistence"
+ import "./titlebar.css"
+ import { MobileDrawer, MobileDrawerContent, MobileDrawerLabel, MobileDrawerTrigger } from "@/shell/mobile-drawer"
+ import { sessionTabTitle } from "./tab-title"
++import { versionLabel } from "./version-label"
+ import { SessionTabAvatarView } from "@/shell/layout/session-tab-avatar"
+ import { useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
+ import { ActivityRing } from "@opencode/ui/activity-ring"
+@@ -1166,9 +1167,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                       {(version) => (
+                                         <div
+                                           data-slot="vertical-tabs-version"
+-                                          class="shrink-0 select-none px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
++                                          title={version()}
++                                          class="shrink-0 select-none truncate px-2 pt-1 pb-2 text-[11px] leading-4 text-v2-text-text-faint"
+                                         >
+-                                          {`MoruDesk v${version()}`}
++                                          {versionLabel(version(), language.t("settings.about.devVersion"))}
+                                         </div>
+                                       )}
+                                     </Show>
+diff --git a/packages/app/src/shell/titlebar/version-label.test.ts b/packages/app/src/shell/titlebar/version-label.test.ts
+new file mode 100644
+index 00000000..ad203a6e
+--- /dev/null
++++ b/packages/app/src/shell/titlebar/version-label.test.ts
+@@ -0,0 +1,12 @@
++import { describe, expect, test } from "bun:test"
++import { versionLabel } from "./version-label"
++
++describe("versionLabel", () => {
++  test("a release shows its version", () => {
++    expect(versionLabel("1.0.4", "개발")).toBe("MoruDesk v1.0.4")
++  })
++
++  test("a source build reads as development", () => {
++    expect(versionLabel("2.0.0-local-1796946844294", "개발")).toBe("MoruDesk (개발)")
++  })
++})
+diff --git a/packages/app/src/shell/titlebar/version-label.ts b/packages/app/src/shell/titlebar/version-label.ts
+new file mode 100644
+index 00000000..033e3d5c
+--- /dev/null
++++ b/packages/app/src/shell/titlebar/version-label.ts
+@@ -0,0 +1,8 @@
++// MoruDesk: the version line at the bottom of the sidebar. A release shows its own version (MoruDesk v1.0.4); a
++// source build's version is `2.0.0-local-<time>`, which says nothing to a reader and wraps the line, so it reads
++// "MoruDesk (development)" instead.
++
++/** The sidebar's version line for `version`, with `development` as the word for a source build. */
++export function versionLabel(version: string, development: string) {
++  return /-local\b/.test(version) ? `MoruDesk (${development})` : `MoruDesk v${version}`
++}

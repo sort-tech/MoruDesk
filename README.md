@@ -1,102 +1,109 @@
-# MoruDesk: OpenCode + 사내 LiteLLM 게이트웨이 설치 패키지
+# MoruDesk: OpenCode + in-house LiteLLM gateway install package
 
-[OpenCode](https://opencode.ai) 를 사내 LiteLLM 게이트웨이에 연결하고, 일반 사용자용 명령·스킬·이미지/영상 도구를 함께 설치하는 패키지입니다.
+**English** | [한국어](README.ko.md)
 
-전체 구축 과정(수동 적용 방법, 커스텀 앱 패치 포함)은 [GUIDE.md](GUIDE.md) 를 보세요.
+This package connects [OpenCode](https://opencode.ai) to an in-house LiteLLM gateway and installs commands, skills and image/video tools for everyday users along with it.
 
-## 설치
-**앱으로 쓰는 경우: `MoruDesk-Setup-x.y.z.exe` 하나만 설치하면 됩니다.** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
-- 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
-- 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
+For the full build-out (how to apply it by hand, custom app patches included), see [GUIDE.md](GUIDE.md) (Korean).
 
-**주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MoruDesk-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 그 폴더의 setup 버전으로 앱을 설치(이미 있으면 다시 설치·업데이트, 더 새 버전이 깔려 있으면 건너뜀)하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
+## Install
+**With the app: installing `MoruDesk-Setup-x.y.z.exe` is all it takes.** When the app starts, it puts the instructions, commands, skills and image/video/speech tools (`config\`) into `%USERPROFILE%\.config\opencode` and registers the `media` tool in `opencode.json`. Then save the address and key under Settings → Providers → LiteLLM gateway, and the app reads the chat models and the image, video and speech models from the gateway.
+- Files the user changed are never overwritten; only files still exactly as the app put them change with an app update. Files that were there before the app's first run are kept in `.multicode-backup\<date>\` before being replaced.
+- On a PC where the app manages the config, the daily update task (`update-config.ps1`) skips the config.
+
+**Address and key in one go (deploy folder):** put `MoruDesk-Setup*.exe`, `install.cmd`, `install-opencode.ps1` and `config.json` in one folder and double-click `install.cmd`. It installs the app from that folder's setup (reinstalls or updates an existing one, and skips it when a newer version is installed), connects with the gateway address and key in `config.json`, and starts the app. It does not ask for a key.
 ```json
 {
   "gateway": "http://192.168.123.104:4100",
   "apiKey": "sk-..."
 }
 ```
-- `gateway`, `apiKey`: 사내망에서 바로 붙는 게이트웨이와 키 (`install.cmd`). `connect.cmd`(외부)는 기본 터널 `llm-test.opsora.dev`·포트 4100 을 쓰고 키는 같은 `apiKey` 를 씁니다. 다른 터널을 쓸 때만 `"tunnel": { "hostname": "...", "localport": 4100 }` 를 넣습니다.
-- 예시는 `config.example.json`. **키가 들어간 `config.json` 은 저장소에 올리지 않습니다** (`.gitignore`). 배포 폴더를 받은 사람은 누구나 그 키를 쓸 수 있으니, 사람마다 키를 따로 발급해 넣거나 사용량 한도를 건 키를 씁니다.
-- 키는 PC 의 사용자 환경변수 `LITELLM_API_KEY` 에 저장되고, `opencode.json` 에는 `{env:LITELLM_API_KEY}` 만 적힙니다.
+- `gateway`, `apiKey`: the gateway and key reachable directly on the office network (`install.cmd`). `connect.cmd` (outside) uses the default tunnel `llm-test.opsora.dev` on port 4100 with the same `apiKey`. Add `"tunnel": { "hostname": "...", "localport": 4100 }` only for a different tunnel.
+- See `config.example.json` for an example. **A `config.json` with a key is never committed** (`.gitignore`). Anyone who receives the deploy folder can use that key, so issue a key per person or use a key with a usage limit.
+- The key is stored in the PC's user environment variable `LITELLM_API_KEY`; `opencode.json` only holds `{env:LITELLM_API_KEY}`.
 
-**앱 없이 CLI 로 쓰는 경우:**
-1. 이 저장소를 내려받습니다 (Code → Download ZIP, 또는 Releases 의 최신 zip) 후 압축을 풉니다.
-2. `install.cmd` 를 더블클릭하고, 안내에 따라 개인 LiteLLM API 키를 입력합니다.
-   - MoruDesk 앱 setup(.exe)에는 파이썬이 들어 있어 따로 받을 필요가 없습니다.
-   - 앱 없이 CLI 만 쓰는데 인터넷이 안 되는 PC 는 Releases 의 `python-runtime` 에서 `multicode-python-win64.zip` 을 받아 `install.cmd` 옆에 두고 실행합니다.
+**CLI without the app:**
+1. Download this repository (Code → Download ZIP, or the latest zip in Releases) and unzip it.
+2. Double-click `install.cmd` and enter your personal LiteLLM API key when asked.
+   - The MoruDesk app setup (.exe) includes Python, so there is nothing else to download.
+   - For a CLI-only PC without internet, download `multicode-python-win64.zip` from the `python-runtime` release, put it next to `install.cmd` and run it.
 
-## 외부에서 테스트 (터널 접속)
-사내망 밖에서는 `connect.cmd` 를 더블클릭합니다. 처음 한 번만 아래처럼 진행되고, 다음부터는 더블클릭하면 연결 후 바로 프로그램이 뜹니다.
-1. 브라우저가 열리면 등록된 이메일 입력 → 메일로 온 1회용 번호 입력 (24시간 유지)
-2. 처음이면 설치가 이어서 시작됩니다. `config.json` 에 `apiKey` 가 있으면 그 키를 쓰고, 없으면 키를 묻습니다 (관리자에게 따로 받은 키)
-3. OpenCode 가 실행됩니다
+## Testing from outside (tunnel)
+Outside the office network, double-click `connect.cmd`. The steps below happen only the first time; after that, a double-click connects and starts the program right away.
+1. When the browser opens, enter your registered email, then the one-time code sent to it (valid for 24 hours)
+2. The first time, the install continues. It uses `apiKey` from `config.json` if present, otherwise it asks for a key (one you got from the administrator)
+3. OpenCode starts
 
-- 작업 표시줄에 최소화된 `MoruDesk tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
-- 접속할 터널은 기본 `llm-test.opsora.dev`, 이 PC 포트 4100 입니다. 사이트가 다르면 `config.json` 에 `tunnel.hostname`, `tunnel.localport` 를 넣어 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
-- `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
+- The minimized `MoruDesk tunnel` window on the taskbar is the connection. Closing it disconnects; run `connect.cmd` again to reconnect.
+- The default tunnel is `llm-test.opsora.dev` on local port 4100. For another site, ship `tunnel.hostname` and `tunnel.localport` in `config.json`. (The older packages' `site.txt` is still read.)
+- If `cloudflared.exe` is missing, it is downloaded from Cloudflare's official GitHub release into `%LOCALAPPDATA%\MultiCode`.
 
-## 업데이트
-- **MoruDesk 앱이 설치된 PC:** 앱 자동 업데이트가 config 와 파이썬까지 함께 바꿉니다. 설치 스크립트는 매일 작업을 등록하지 않고, 예전에 등록된 것은 지웁니다.
-- **앱 없이 CLI 만 쓰는 PC:** 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
-- 배포하는 쪽: [RELEASE.md](RELEASE.md) 순서대로 `app/VERSION` 을 올리고 `app-vX.Y.Z` 태그를 푸시하면, 빌드가 끝난 뒤 GitHub 릴리스가 만들어지고 설치된 앱은 자동 업데이트, CLI 만 쓰는 PC 는 다음 날 반영됩니다. 설정(`config\`)만 바꿨을 때도 같은 방법으로 배포합니다.
-- 휴대용 파이썬도 같은 작업에서 `python-runtime` 릴리즈에 새 버전이 있으면 갱신합니다.
-- 바로 받으려면: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\.config\opencode\update-config.ps1 -Force`
-- 자동 업데이트를 원하지 않으면 `install.cmd -NoAutoUpdate`
+## Updates
+- **PCs with the MoruDesk app:** the app's auto-update also updates the config and Python. The install script does not register the daily task and removes one registered earlier.
+- **CLI-only PCs:** the install registers `MultiCode-ConfigUpdate` in Task Scheduler, which refreshes `config\` daily at 09:00 from this repository's **latest release** (the main branch when there is no release). It leaves `opencode.json` and the API key alone.
+- For whoever ships: follow [RELEASE.md](RELEASE.md) (Korean): bump `app/VERSION` and push an `app-vX.Y.Z` tag. When the build finishes a GitHub release is created; installed apps auto-update and CLI-only PCs pick it up the next day. Ship config-only changes (`config\`) the same way.
+- The same task also updates the portable Python when the `python-runtime` release has a newer version.
+- To update right now: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\.config\opencode\update-config.ps1 -Force`
+- To turn off automatic updates: `install.cmd -NoAutoUpdate`
 
-## 오류 신고
-- 앱의 오류 화면 **GitHub 이슈로 신고**, 도움말 > **버그 신고**·**피드백 보내기**, `install.cmd`·`connect.cmd` 가 실패했을 때 창에 나오는 링크는 이 저장소의 [이슈 양식](.github/ISSUE_TEMPLATE)을 엽니다 (GitHub 계정 필요).
-- 오류 내용·단계·버전·OS 가 채워져 열립니다. **이 저장소는 공개**라 API 키·토큰·서버 주소·IP·이메일·사용자 이름은 가려서 채우지만, 올리기 전에 한 번 더 확인하세요. 로그는 자동으로 붙이지 않습니다.
+## Reporting problems
+- The app's error screen (**Report on GitHub**), Help > **Report a bug** / **Send feedback**, and the link printed when `install.cmd` or `connect.cmd` fails all open this repository's [issue forms](.github/ISSUE_TEMPLATE) (a GitHub account is needed).
+- The form opens with the error, step, version and OS filled in. **This repository is public**, so API keys, tokens, server addresses, IPs, emails and user names are masked, but check once more before posting. Logs are never attached automatically.
 
-## 하는 일
-1. 게이트웨이(기본 `http://192.168.0.3:4000`) 접속 확인
-2. API 키를 묻고(화면에 표시 안 됨. 같은 게이트웨이에 다시 설치할 때는 저장된 키를 재사용하고, 주소가 바뀌면 다시 물음) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
-3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
-4. 키로 쓸 수 있는 채팅 모델을 읽어 `%USERPROFILE%\.config\opencode\opencode.json` 에 등록
-   - OpenCode 기본 Free 모델은 숨기고 게이트웨이 모델만 표시
-   - 이미지·영상·음성 생성 MCP 서버(`media`, `config\mcp\media-mcp.py` 를 휴대용 파이썬으로 실행) 등록
-   - 기존 파일은 `opencode.json.bak-날짜` 로 백업
-5. `config\` 폴더 내용(지침, 명령, 스킬, MCP 스크립트)을 전역 설정 폴더로 복사
-6. 휴대용 파이썬 설치: `%LOCALAPPDATA%\MultiCode\python` 에 압축만 풀고 `mc-python` 명령을 PATH 에 추가 (PC 에 파이썬이 없어도 됨, 관리자 권한 불필요)
-   - 문서: python-docx, python-pptx, openpyxl, python-hwpx, pypdf·pypdfium2·pdfplumber
-   - 데이터: pandas(+pyarrow), duckdb(+CP949 를 바로 읽는 encodings 확장), python-calamine, charset-normalizer
-   - 통계: scipy, statsmodels, scikit-learn · 그래프: matplotlib, seaborn, plotly, 한글 글꼴 Pretendard(OFL)
-   - 목록: `runtime\requirements.txt`
-   - 묶음은 `install.cmd` 옆의 zip → GitHub 릴리즈 `python-runtime` 순으로 찾음
-7. OpenCode 백그라운드 서버 재시작 후 테스트 질문 1회
+## What the install does
+1. Checks the gateway (default `http://192.168.0.3:4000`) answers
+2. Asks for the API key (not shown on screen; a reinstall against the same gateway reuses the saved key, a new address asks again) and registers it as the user environment variables `LITELLM_API_KEY` and `LITELLM_BASE_URL`
+3. Installs OpenCode with `npm install -g opencode-ai` when it is missing (needs Node.js; without it, points you to the desktop app)
+4. Reads the chat models the key can use and registers them in `%USERPROFILE%\.config\opencode\opencode.json`
+   - Hides OpenCode's default free models and shows only the gateway's models
+   - Registers the image/video/speech MCP server (`media`, which runs `config\mcp\media-mcp.py` with the portable Python)
+   - Backs up the existing file as `opencode.json.bak-<date>`
+5. Copies the `config\` folder (instructions, commands, skills, MCP scripts) into the global config folder
+6. Installs a portable Python: unzips it into `%LOCALAPPDATA%\MultiCode\python` and adds the `mc-python` command to PATH (no Python on the PC or admin rights needed)
+   - Documents: python-docx, python-pptx, openpyxl, python-hwpx, pypdf, pypdfium2, pdfplumber
+   - Data: pandas (+pyarrow), duckdb (+an encodings extension that reads CP949 directly), python-calamine, charset-normalizer
+   - Statistics: scipy, statsmodels, scikit-learn · Charts: matplotlib, seaborn, plotly, the Korean font Pretendard (OFL)
+   - Full list: `runtime\requirements.txt`
+   - The bundle is looked for as a zip next to `install.cmd`, then in the GitHub release `python-runtime`
+7. Restarts the OpenCode background server and asks one test question
 
-## 기본으로 들어가는 기능
-| 종류 | 이름 | 하는 일 |
+## Built-in features
+| Kind | Name | What it does |
 |---|---|---|
-| 명령 | `/summarize` | 파일·웹페이지·글 요약 |
-| 명령 | `/translate` | 한↔영 번역 |
-| 명령 | `/email` | 업무 메일 초안 |
-| 명령 | `/minutes` | 회의 메모 → 회의록 워드 파일 |
-| 명령 | `/ppt` `/word` `/excel` | 발표자료·문서·엑셀 작업 |
-| 명령 | `/image` `/video` `/voice` | 이미지·영상·음성 생성 (게이트웨이의 이미지·영상·음성 모델) |
-| 명령 | `/review` | 코드 변경사항 리뷰 |
-| 스킬 | office-pptx, office-docx, office-xlsx, office-hwp, pdf | 문서 파일 만들기·읽기 방법 (한글 .hwp/.hwpx 포함) |
-| 스킬 | data-analysis | 큰 CSV·엑셀 집계·통계·예측·그래프·대시보드 (pandas / duckdb, 공용 함수 `mc_data.py`) |
-| MCP | media | 게이트웨이 이미지·영상·음성 생성 도구 (`generate_image`, `generate_video`, `video_status`, `generate_speech`)와 그림 읽기(`read_image`: 스캔 PDF·복잡한 표를 게이트웨이의 그림 보는 모델로 읽음) |
-| 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
+| Command | `/summarize` | Summarizes a file, web page or text |
+| Command | `/translate` | Korean ↔ English translation |
+| Command | `/email` | Drafts a work email |
+| Command | `/minutes` | Meeting notes → minutes as a Word file |
+| Command | `/ppt` `/word` `/excel` | Slides, documents and spreadsheets |
+| Command | `/image` `/video` `/voice` | Image, video and speech generation (the gateway's image, video and speech models) |
+| Command | `/review` | Reviews code changes |
+| Skill | office-pptx, office-docx, office-xlsx, office-hwp, pdf | How to create and read document files (Hangul .hwp/.hwpx included) |
+| Skill | data-analysis | Large CSV/Excel aggregation, statistics, forecasting, charts and dashboards (pandas / duckdb, shared helpers in `mc_data.py`) |
+| MCP | media | The gateway's image, video and speech tools (`generate_image`, `generate_video`, `video_status`, `generate_speech`) and picture reading (`read_image`: reads scanned PDFs and complex tables with the gateway's vision model) |
+| Instructions | AGENTS.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md |
 
-## 옵션
+## Options
 ```
-install.cmd -ApiKey sk-xxxx                 # 키를 묻지 않고 바로 사용
+install.cmd -ApiKey sk-xxxx                 # use this key without asking
 install.cmd -GatewayUrl http://10.0.0.5:4000
-install.cmd -DefaultModel gemma              # 기본 모델: 이름에 이 글자가 들어간 모델 (기본값 gpt-oss)
-install.cmd -ModelPrefix sy                  # 같은 모델이 gb-·sy- 로 둘 다 있을 때 고를 앞글자 (기본값 gb)
+install.cmd -DefaultModel gemma              # default model: the one whose name contains this (default gpt-oss)
+install.cmd -ModelPrefix sy                  # prefix to pick when a model exists as both gb- and sy- (default gb)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip
 ```
-키를 스크립트나 이 폴더에 적어 두지 마세요. 사람마다 자기 키를 쓰는 것을 권장합니다.
+Don't write keys into scripts or this folder. Each person should use their own key.
 
-## 기능 추가하는 법
-| 넣을 것 | 위치 |
+## Adding features
+| What | Where |
 |---|---|
-| 공통 지침 | `config\AGENTS.md` |
-| 슬래시 명령 | `config\commands\이름.md` (본문의 `$ARGUMENTS` 에 입력값이 들어감) |
-| 스킬 | `config\skills\이름\SKILL.md` |
-| 전용 에이전트 | `config\agents\이름.md` |
-| MCP 서버 | 스크립트의 `mcp` 부분에 추가 |
-| 프로젝트별 설정 | 각 프로젝트 루트의 `opencode.json`, `AGENTS.md` |
+| Shared instructions | `config\AGENTS.md` |
+| Slash command | `config\commands\<name>.md` (`$ARGUMENTS` in the body receives the input) |
+| Skill | `config\skills\<name>\SKILL.md` |
+| Dedicated agent | `config\agents\<name>.md` |
+| MCP server | add it to the script's `mcp` section |
+| Per-project settings | `opencode.json` and `AGENTS.md` at each project's root |
+
+## License
+MoruDesk is released under the [Apache License 2.0](LICENSE).
+
+The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. The patches in `app/patches` change that source; OpenCode's copyright line and third-party notices stay in the app (Settings → About).

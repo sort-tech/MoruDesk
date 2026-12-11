@@ -46,6 +46,8 @@
 | 0038 | 왼쪽 사이드바 정리: 프로젝트 그룹 머리 맨 오른쪽 **+** 로 그 프로젝트에 새 세션(아직 시작 안 한 새 세션이 있으면 그리로 이동). 위쪽 **새로 만들기**(새 세션)·**검색**(세션 검색) 이름 변경, 시작 안 한 새 세션이 있으면 새로 만들기·Cmd+T 는 그리로 이동. 프로젝트 추가 위 설정 버튼 삭제, 프로젝트 그룹 아래 행의 빈 아이콘 자리 없앰. 새 세션 화면의 **게임 만들기** 카드 삭제. Automations 를 **예약 작업** 으로 번역. |
 | 0039 | 이름을 **MoruDesk** 로: 화면 글자(영어·한국어), 창 제목, 메뉴, 새 세션 화면의 글자 로고(`morudesk`), 사이드바 버전(`MoruDesk v…`). 앱 아이콘을 저장소 `icon/moduaidesk.png` 로 바꿈(`icons/prod`, `icons/dev`; Windows `.ico`, macOS `.icns`·Icon Composer). 앱을 켤 때 나오는 로딩 화면도 픽셀 로고 대신 새 앱 아이콘. 앱 ID `ai.morudesk.desktop`, 설치 파일 `MoruDesk-Setup-<버전>.exe`, 설치 폴더 `%LOCALAPPDATA%\Programs\MoruDesk`. Windows 설치 파일이 예전 MultiCode 1.0.x(`Programs\ai.opencode.desktop` 의 `MultiCode.exe`)를 끄고 앱 데이터를 옮긴 뒤 지움 (`resources/windows/installer.nsh`). |
 | 0040 | 오류 신고를 MoruDesk 저장소의 GitHub 이슈로: 오류 화면에 `GitHub 이슈로 신고` 버튼(오류 내용·버전·OS 를 채운 버그 양식을 엶), 도움말 > 버그 신고·피드백 보내기도 MoruDesk 양식으로. 공개 저장소라 키·토큰·주소·IP·이메일·사용자 이름은 가려서 채운다. 양식은 `.github/ISSUE_TEMPLATE`. |
+| 0041 | 사이드바 아래 버전 줄: 소스로 띄운 개발판(`2.0.0-local-<시각>`)은 `MoruDesk (개발)` 로 보이고, 버전이 길어도 한 줄로 잘린다 (마우스를 올리면 전체 버전). 설치판은 그대로 `MoruDesk v1.0.4`. |
+| 0042 | 설정 > 정보를 MoruDesk 페이지로: MoruDesk 버전(개발판은 `개발`, 복사하면 전체 버전), `Apache 2.0 라이선스로 배포`, 저장소 링크(github.com/sort-tech/MoruDesk). OpenCode 작성자·그림 크레딧, 출간 문구, MIT 배지, Anomaly 서명 그림은 뺐고, OpenCode 의 MIT 저작권 줄(`OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)`)·OpenCode 기반 문구·상표 고지·서드파티 고지는 그대로 둔다. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 
