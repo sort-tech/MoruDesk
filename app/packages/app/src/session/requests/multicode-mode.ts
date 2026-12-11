@@ -5,11 +5,15 @@ import type { PermissionRequest } from "@opencode/client/promise"
 export type ApprovalMode = "manual" | "acceptEdits" | "auto"
 
 /** Shell commands that delete, install, or reach outside the project still ask in the auto mode. */
+// A verb counts after a quote or a path too (`bash -c "rm -rf x"`, `/bin/rm`, `C:\\Windows\\del`), with or without `.exe`.
 const RISKY =
-  /(^|[\s;&|(`])(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri|format|mkfs\S*|dd|diskpart|reg|sudo|chmod|chown|kill|pkill|taskkill|shutdown|reboot|stop-computer|restart-computer)(?=$|[\s;&|)`])|\b(pip3?|npm|pnpm|yarn|bun|brew|apt(-get)?|winget|choco|scoop|gem|cargo|conda)\s+(add|install|i|uninstall|remove)\b|\bgit\s+(push|reset\s+--hard|clean|checkout\s+--|branch\s+-D)\b|\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression|python3?)\b|\bmv\b|\bmove-item\b|(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null|\$null|nul\b)[^\s&]/i
+  /(^|[\s;&|(`"'\\/])(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri|format|mkfs\S*|dd|diskpart|reg|sudo|chmod|chown|kill|pkill|taskkill|shutdown|reboot|stop-computer|restart-computer|rimraf)(\.exe)?(?=$|[\s;&|)`"'])|\b(pip3?|npm|pnpm|yarn|bun|brew|apt(-get)?|winget|choco|scoop|gem|cargo|conda)\s+(add|install|i|uninstall|remove)\b|\bgit(\.exe)?\s+(-[Cc]\s+("[^"]*"|'[^']*'|\S+)\s+|-c\s+\S+\s+|--[\w-]+(=\S+)?\s+)*(push|reset\s+--hard|clean|checkout\s+--|branch\s+-D)\b|\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression|python3?)\b|\bmv\b|\bmove-item\b|(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null|\$null|nul\b)[^\s&]/i
+
+/** Deleting from inside another tool, or a PowerShell script the filter cannot read. */
+const HIDDEN = /\bfind\b[^;&|]*\s-delete\b|\bshutil\.rmtree\b|\bos\.(remove|unlink|rmdir|removedirs)\b|\.(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|rmtree)\s*\(|\b(powershell|pwsh)(\.exe)?\b[^;&|]*\s-e(nc(odedcommand)?)?\s/i
 
 export function riskyCommand(command: string) {
-  return RISKY.test(command)
+  return RISKY.test(command) || HIDDEN.test(command)
 }
 
 type Request = Pick<PermissionRequest, "action" | "resources" | "metadata">

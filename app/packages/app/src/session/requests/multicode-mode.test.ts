@@ -17,6 +17,40 @@ describe("multicode approval modes", () => {
       expect(riskyCommand(command)).toBe(false)
   })
 
+  test("risky commands hidden behind a shell, a path, quotes or options", () => {
+    for (const command of [
+      'powershell -Command "Remove-Item -Recurse C:\\data"',
+      'pwsh -c "Remove-Item x"',
+      'bash -c "rm -rf ~/x"',
+      "sh -c 'rm -rf build'",
+      'cmd /c "del /q x"',
+      "/bin/rm -rf ~/x",
+      "rm.exe -rf x",
+      '"rm" -rf x',
+      "git -C repo push --force",
+      'git -C "my repo" push',
+      "git --no-pager push origin main",
+      "find . -name '*.tmp' -delete",
+      "npx rimraf dist",
+      "python -c \"import shutil; shutil.rmtree('x')\"",
+      'python -c "import os; os.remove(\'a.txt\')"',
+      "node -e \"require('fs').rmSync('x', {recursive: true})\"",
+      "powershell -EncodedCommand SQBFAFgA",
+      "powershell -enc SQBFAFgA",
+    ])
+      expect(riskyCommand(command), command).toBe(true)
+    for (const command of [
+      'bash -c "python3 generated/make_chart.py"',
+      'powershell -Command "Get-ChildItem"',
+      "cat docs/format.txt",
+      "python generated/remove_outliers.py",
+      "git -C repo status",
+      "find . -name '*.csv'",
+      "ls ./generated",
+    ])
+      expect(riskyCommand(command), command).toBe(false)
+  })
+
   test("manual: only looking runs on its own", () => {
     expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
     expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
