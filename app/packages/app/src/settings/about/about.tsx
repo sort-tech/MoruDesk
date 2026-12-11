@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, onCleanup, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { writeClipboard } from "@opencode/session-ui/copy"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Tooltip } from "@opencode/ui/tooltip"
@@ -6,10 +6,8 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ExternalLink } from "@/runtime/platform/external-link"
 import { showToast } from "@/shell/notifications/toast"
-import legal from "./legal.svg"
-import anomalyBrush from "./anomaly-brush.svg"
 import { AnimatedWordmark } from "./animated-wordmark"
-import { FALLBACK_OTHER_CONTRIBUTORS, loadOtherContributorCount } from "./contributors"
+import { ISSUE_REPOSITORY } from "@/shell/errors/issue-link"
 import {
   INITIAL_ABOUT_COPY_STATE,
   selectAboutCopyView,
@@ -18,26 +16,11 @@ import {
   type AboutCopyEvent,
 } from "./machine"
 
-const writers = [
-  "thdxr",
-  "adamdotdev",
-  "rekram1-node",
-  "kitlangton",
-  "iamdavidhill",
-  "jayair",
-  "fwang",
-  "brendonovich",
-  "nexxeln",
-  "hona",
-  "kommander",
-  "jlongster",
-  "vimtor",
-  "r44vcorp",
-  "simonklee",
-  "arvsrn",
-] as const
-
-const illustrators = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"] as const
+// MoruDesk: the page shows MoruDesk's own version, license (Apache 2.0) and repository. OpenCode's author and
+// illustrator credits, its publication lines, the MIT badge and the Anomaly signature belong to OpenCode's page; what
+// OpenCode's MIT license asks for stays: its copyright line, plus the "based on OpenCode" line, the trademark notice and
+// the third-party notices.
+const REPOSITORY = `github.com/${ISSUE_REPOSITORY}`
 
 export function SettingsAbout(props: { active: boolean }) {
   const language = useLanguage()
@@ -45,15 +28,12 @@ export function SettingsAbout(props: { active: boolean }) {
   const dialog = useDialog()
   const [copyState, setCopyState] = createSignal(INITIAL_ABOUT_COPY_STATE)
   const copy = createMemo(() => selectAboutCopyView(copyState()))
-  const version = () => platform.version ?? language.t("settings.about.devVersion")
-  const versionLabel = () => language.t("settings.about.version", { version: version() })
+  // A source build's version (`2.0.0-local-<time>`) reads as "development"; copying still gives the full version.
+  const version = () =>
+    platform.version && !/-local\b/.test(platform.version) ? platform.version : language.t("settings.about.devVersion")
+  const versionLabel = () =>
+    language.t("settings.about.version", { version: platform.version ?? language.t("settings.about.devVersion") })
   let copyTimer: ReturnType<typeof setTimeout> | undefined
-
-  const [otherContributors] = createResource(
-    () => props.active || undefined,
-    () => loadOtherContributorCount(platform.fetch ?? fetch),
-    { initialValue: FALLBACK_OTHER_CONTRIBUTORS },
-  )
 
   const dispatchCopy = (event: AboutCopyEvent) =>
     untrack(() => {
@@ -92,21 +72,6 @@ export function SettingsAbout(props: { active: boolean }) {
   })
   onCleanup(() => dispatchCopy({ type: "disposed" }))
 
-  const credit = (name: string) => (
-    <bdi dir="ltr">
-      <ExternalLink href={profile(name)}>{name}</ExternalLink>
-    </bdi>
-  )
-
-  const writerCredits = () => [
-    ...writers.map(credit),
-    <ExternalLink href="https://github.com/anomalyco/opencode/graphs/contributors">
-      {language.plural("settings.about.otherContributor", otherContributors.latest, {
-        count: otherContributors.latest,
-      })}
-    </ExternalLink>,
-  ]
-
   const showNotices = async () => {
     // The license texts load only when someone reads them.
     const loaded = await import("./notices/dialog").catch(() => undefined)
@@ -144,28 +109,14 @@ export function SettingsAbout(props: { active: boolean }) {
             </button>
           </Tooltip>
         </div>
-        <p>{language.t("settings.about.license")}</p>
+        <p>{language.t("settings.about.licenseApache")}</p>
       </div>
 
       <AnimatedWordmark active={props.active} />
 
-      <div class="settings-about-credits">
-        <p>{language.rich("settings.about.writtenByNames", { names: language.list(writerCredits()) })}</p>
-        <p>
-          {language.rich("settings.about.illustratedByNames", {
-            names: language.list(illustrators.map(credit)),
-          })}
-        </p>
-      </div>
-
-      <div class="settings-about-publication">
-        <p>{language.t("settings.about.firstPublished")}</p>
-        <p>{language.t("settings.about.firstIllustrated")}</p>
-      </div>
-
       <p class="settings-about-faint">
-        <ExternalLink href="https://opencode.ai">
-          <bdi dir="ltr">{language.t("settings.about.website")}</bdi>
+        <ExternalLink href={`https://${REPOSITORY}`}>
+          <bdi dir="ltr">{REPOSITORY}</bdi>
         </ExternalLink>
       </p>
 
@@ -180,20 +131,9 @@ export function SettingsAbout(props: { active: boolean }) {
         </p>
       </div>
 
-      <p>{language.t("settings.about.tagline")}</p>
-      <img class="settings-about-legal" src={legal} alt="" />
       <div class="settings-about-copyright">
-        <p>{language.t("settings.about.copyright")}</p>
-        <img class="settings-about-anomaly-brush" src={anomalyBrush} alt="" />
+        <p>{language.t("settings.about.copyrightOpenCode")}</p>
       </div>
     </div>
   )
-}
-
-function profile(name: string) {
-  if (name === "r44vcorp") return "https://github.com/R44VC0RP"
-
-  if (name === "ludvigrask_") return "https://x.com/ludvigrask_"
-
-  return `https://github.com/${name}`
 }

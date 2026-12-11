@@ -829,6 +829,8 @@ export const dict = {
   "settings.about.typeset": "Inter와 OpenMono로 조판",
   "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
   "settings.about.copyright": "© Anomaly Innovations, Inc.",
+  "settings.about.licenseApache": "Apache 2.0 라이선스로 배포",
+  "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)",
   "project.settings.title": "프로젝트 편집",
   "settings.timeline.title": "타임라인",
   "settings.timeline.detail": "타임라인 상세 정보",
