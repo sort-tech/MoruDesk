@@ -108,7 +108,27 @@ export const { use: useSettingsSurface, provider: SettingsSurfaceProvider } = cr
     let stopReveal: (() => void) | undefined
     let revealTimer: ReturnType<typeof setTimeout> | undefined
 
+    // MoruDesk: in the desktop app Settings opens in its own window, not over the current tab. The settings window
+    // (and a platform without one, such as the browser) still shows it inline; when the window cannot open, inline too.
     const show = (view: SettingsView) => {
+      if (layout.route().type === "settings" || platform.settingsWindow || !platform.openSettingsWindow)
+        return showInline(view)
+
+      void Promise.resolve(openWindow(view)).then(
+        (opened) => opened || showInline(view),
+        () => showInline(view),
+      )
+    }
+
+    const openWindow = (view: SettingsView) => {
+      // Keep the server shown on per-server pages when Settings opens in its own window.
+      const resolved = view.type === "root" && !view.server && server() ? { ...view, server: server()!.key } : view
+
+      flushPersisted()
+      return platform.openSettingsWindow!(settingsViewUrl(resolved))
+    }
+
+    const showInline = (view: SettingsView) => {
       const route = layout.route()
 
       if (route.type !== "settings" && document.activeElement instanceof HTMLElement) focus = document.activeElement
