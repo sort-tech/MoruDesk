@@ -15,7 +15,52 @@ permissions:
   contents: write
 
 jobs:
+  # MoruDesk's own tests (the patched app, core and desktop code, and the Python tools) before the Windows build.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch upstream OpenCode and apply MoruDesk patches
+        run: |
+          tag=$(tr -d '[:space:]' < app/UPSTREAM)
+          git clone --depth 1 --branch "$tag" https://github.com/sst/opencode.git "$RUNNER_TEMP/opencode"
+          cd "$RUNNER_TEMP/opencode"
+          git -c user.name=MoruDesk -c user.email=noreply@github.com am "$GITHUB_WORKSPACE"/app/patches/*.patch
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - name: Install
+        working-directory: ${{ runner.temp }}/opencode
+        run: bun install
+
+      - name: Test MoruDesk changes
+        working-directory: ${{ runner.temp }}/opencode
+        run: |
+          tests=$(git ls-files | grep -E '(multicode|issue-link|version-label|provider-litellm)[^/]*\.test\.tsx?$')
+          echo "$tests"
+          for pkg in app core desktop; do
+            files=$(echo "$tests" | grep "^packages/$pkg/" | sed "s|^packages/$pkg/||" || true)
+            [ -z "$files" ] && continue
+            if [ "$pkg" = app ]; then
+              (cd packages/app && bun test --conditions=browser --preload ../ui/test/solid-jsx.ts --preload ./happydom.ts $files)
+            else
+              (cd "packages/$pkg" && bun test $files)
+            fi
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the Python tools compile
+        run: python -m py_compile config/mcp/*.py config/skills/*/*.py
+
   windows-x64:
+    needs: test
     runs-on: windows-2025
     timeout-minutes: 90
     defaults:
@@ -116,6 +161,13 @@ jobs:
           done
           find "$r" -type f | sed "s|$r/||" | sort
 
+      - name: Check the update files are there
+        # Installed apps update from latest.yml in the newest release; a release without it stops every update.
+        working-directory: ${{ runner.temp }}/opencode/packages/desktop/dist
+        run: |
+          ls -la
+          test -f latest.yml && ls *.exe && ls *.blockmap
+
       - uses: actions/upload-artifact@v4
         with:
           name: morudesk-windows-x64
@@ -128,6 +180,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/app-v')
         uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           files: |
             ${{ runner.temp }}/opencode/packages/desktop/dist/*.exe
             ${{ runner.temp }}/opencode/packages/desktop/dist/*.blockmap

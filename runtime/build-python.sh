@@ -44,7 +44,7 @@ if [ -n "$duckdb_version" ] && [ -n "$DUCKDB_EXTENSIONS" ]; then
   ext_dir="$root/duckdb_extensions/v$duckdb_version/windows_amd64"
   mkdir -p "$ext_dir"
   for name in $DUCKDB_EXTENSIONS; do
-    curl -fsSL "http://extensions.duckdb.org/v$duckdb_version/windows_amd64/$name.duckdb_extension.gz" -o "$work/$name.gz"
+    curl -fsSL "https://extensions.duckdb.org/v$duckdb_version/windows_amd64/$name.duckdb_extension.gz" -o "$work/$name.gz"
     "$py" -c 'import gzip,shutil,sys; shutil.copyfileobj(gzip.open(sys.argv[1]), open(sys.argv[2], "wb"))' "$work/$name.gz" "$ext_dir/$name.duckdb_extension"
   done
 fi

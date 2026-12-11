@@ -49,6 +49,9 @@
 | 0041 | 사이드바 아래 버전 줄: 소스로 띄운 개발판(`2.0.0-local-<시각>`)은 `MoruDesk (개발)` 로 보이고, 버전이 길어도 한 줄로 잘린다 (마우스를 올리면 전체 버전). 설치판은 그대로 `MoruDesk v1.0.4`. |
 | 0042 | 설정 > 정보를 MoruDesk 페이지로: MoruDesk 버전(개발판은 `개발`, 복사하면 전체 버전), `Apache 2.0 라이선스로 배포`, 저장소 링크(github.com/sort-tech/MoruDesk). OpenCode 작성자·그림 크레딧, 출간 문구, MIT 배지, Anomaly 서명 그림은 뺐고, OpenCode 의 MIT 저작권 줄(`OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)`)·OpenCode 기반 문구·상표 고지·서드파티 고지는 그대로 둔다. |
 | 0043 | 데스크톱 앱에서 설정(메뉴·단축키 ⌘, ·설정 버튼)을 누르면 지금 탭 대신 별도 설정 창으로 연다 (이미 열려 있으면 그 창을 앞으로). 브라우저처럼 별도 창이 없는 곳, 창을 못 열었을 때는 예전처럼 창 안에 연다. |
+| 0044 | 자동 모드의 위험 명령 검사가 셸 안에 감춘 삭제도 잡는다: `bash -c "rm …"`, `powershell -Command "Remove-Item …"`, `cmd /c "del …"`, `/bin/rm`, `rm.exe`, `"rm"`, `git -C repo push`, `find … -delete`, `rimraf`, 파이썬·노드의 파일 삭제 함수, `powershell -EncodedCommand`. 이런 명령은 자동 모드에서도 묻는다. |
+| 0045 | 자동 미리보기가 공백이 든 경로의 `generated/` 파일도 연다 (`Default Project`, `바탕 화면`, `매출 분석\generated\차트.png`, 파일 이름의 공백). 드라이브·`~`·`/`로 시작하는 경로는 폴더 이름의 공백까지, 상대 경로는 파일 이름의 공백까지 읽는다. |
+| 0046 | 오류 신고 링크: 오류 글은 글자 수가 아니라 URL 인코딩 길이(6000)로 잘라 한글 오류도 GitHub 링크 한도(약 8 KB)를 넘지 않는다. `X-API-Key:`, `api-key=`, `Authorization: Basic …`, `?key=…` 같은 키와 공백이 든 사용자 이름(`C:\Users\Hong Gildong`)도 가린다. |
 
 패치는 개발용 소스(`multicode-src/opencode`, `v2.4.6` 위의 MultiCode 커밋)에서 `git format-patch v2.4.6..HEAD --zero-commit --no-signature -o app/patches` 로 만듭니다. 공식 `v2.4.6` 에 모두 적용한 결과가 개발 소스와 같아야 합니다.
 

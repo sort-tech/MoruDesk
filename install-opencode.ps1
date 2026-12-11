@@ -44,17 +44,26 @@ function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
 $script:CurrentStep = ''
 function Hide-Private([string]$t) {
   $t = $t -replace 'sk-[A-Za-z0-9_-]{6,}', 'sk-***'
+  $t = $t -replace '(?i)\b(Authorization|Proxy-Authorization)(["'']?\s*[:=]\s*["'']?)((Basic|Bearer|Token|Digest)\s+)?[^\s"'',;]+', '$1$2$3***'
+  $t = $t -replace '(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}', '$1 ***'
+  $t = $t -replace '(?i)\b([A-Z0-9_-]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_-]*)(["'']?\s*[:=]\s*["'']?)[^\s"'',;&]+', '$1$3***'
+  $t = $t -replace '(?i)([?&](key|api[_-]?key|token|access[_-]?token|sig|signature|password|secret|code)=)[^&\s"''#]+', '$1***'
   $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '***@***'
   $t = $t -replace '(?i)\b(https?)://[^\s/"''<>)]+', '$1://***'
   $t = $t -replace '\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b', 'x.x.x.x'
   $t = $t -replace '(?i)\b([a-z0-9-]+\.)+(dev|com|net|org|io|ai|kr|co|app|cloud|local|internal|lan|corp)\b(:\d+)?', '***'
-  $t = $t -replace '(?i)([a-z]:\\Users\\)[^\\\s"'']+', '$1<user>'
+  # 공백이 든 이름(Hong Gildong)은 다음 폴더 구분자까지 가린다
+  $t = $t -replace '(?i)([a-z]:\\Users\\)([^\\\r\n"'']+(?=\\)|[^\\\s"'']+)', '$1<user>'
   if ($env:USERNAME) { $t = $t -replace [regex]::Escape($env:USERNAME), '<user>' }
   return $t
 }
 function Show-IssueLink($err, [string]$kind) {
   $msg = Hide-Private "$($err.Exception.Message)"
-  if ($msg.Length -gt 1500) { $msg = $msg.Substring(0, 1500) + ' …' }
+  # GitHub 링크는 8 KB 안팎까지. 한글 1자는 인코딩하면 9바이트라 글자 수가 아니라 인코딩한 길이로 자른다
+  if ([uri]::EscapeDataString($msg).Length -gt 5000) {
+    while ([uri]::EscapeDataString($msg).Length -gt 5000) { $msg = $msg.Substring(0, [int]($msg.Length * 0.9)) }
+    $msg += ' …'
+  }
   $first = (($msg -split "`n")[0]).Trim()
   $app = Get-Item "$env:LOCALAPPDATA\Programs\MoruDesk\MoruDesk.exe" -ErrorAction SilentlyContinue
   $q = @{
@@ -238,6 +247,14 @@ if (Test-Path $ConfigFile) {
 if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([pscustomobject]@{}) }
 if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
 $cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
+# 앱의 설정 화면은 새 형식(providers.<id>.settings.baseURL)에 쓰고, 둘 다 있으면 앱은 새 형식을 쓴다.
+# 그러면 위 주소(예: 터널 127.0.0.1:4100)가 무시되므로 새 형식에도 같은 주소를 넣는다.
+if ($cfg.PSObject.Properties['providers'] -and $cfg.providers.PSObject.Properties[$ProviderId]) {
+  $native = $cfg.providers.$ProviderId
+  if (-not $native.PSObject.Properties['settings']) { $native | Add-Member settings ([pscustomobject]@{}) }
+  $native.settings | Add-Member baseURL $BaseUrl -Force
+  Ok "앱 설정 화면에서 넣은 게이트웨이 주소도 $BaseUrl 로 바꿨습니다"
+}
 
 # 기본/보조 모델: 이름이 정확히 같으면 그것, 아니면 이름에 그 글자가 들어간 모델(대소문자 무시), 없으면 첫 모델.
 # 게이트웨이 모델 이름의 앞뒤(gb-, sy-, -120b 등)가 바뀌어도 gpt-oss 가 기본으로 잡힌다.

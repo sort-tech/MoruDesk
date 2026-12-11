@@ -218,15 +218,25 @@ READ_MAX_SIDE = int(env("LITELLM_VISION_MAX_SIDE", "2400"))
 
 
 def shrink(f, mime):
-    """긴 변이 READ_MAX_SIDE 보다 큰 그림은 줄여 PNG 로. Pillow 가 없거나 못 여는 그림은 그대로 보낸다."""
+    """긴 변이 READ_MAX_SIDE 보다 큰 그림, 또는 EXIF 회전 정보가 있는 사진은 바로 세우고 (큰 것은 줄여) PNG 로.
+    Pillow 가 없거나 못 여는 그림은 그대로 보낸다."""
     data = f.read_bytes()
     try:
         from io import BytesIO
-        from PIL import Image
+        from PIL import Image, ImageOps
         with Image.open(BytesIO(data)) as img:
-            if max(img.size) <= READ_MAX_SIDE:
-                return data, mime
-            img = img.convert("RGB")
+            # 휴대폰 사진은 가로로 찍힌 화소 + "돌려서 보라"는 EXIF 값으로 저장된다. 다시 저장하면 그 값이 빠지므로 먼저 돌린다.
+            rotated = img.getexif().get(0x0112, 1) not in (0, 1)
+            if max(img.size) <= READ_MAX_SIDE and not rotated:
+                return data, mime   # 작은 그림은 원본 그대로 (투명 PNG 도 그대로)
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info:
+                # 투명한 곳은 그냥 RGB 로 바꾸면 검게 되어 검은 글씨가 사라진다. 흰 바탕에 얹는다.
+                rgba = img.convert("RGBA")
+                img = Image.new("RGB", rgba.size, "white")
+                img.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                img = img.convert("RGB")
             img.thumbnail((READ_MAX_SIDE, READ_MAX_SIDE), Image.LANCZOS)
             out = BytesIO()
             img.save(out, "PNG", optimize=True)
