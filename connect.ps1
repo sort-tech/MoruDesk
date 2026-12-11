@@ -81,13 +81,13 @@ Step '접속 설정'
 $site = @{}
 $configFile = Join-Path $ScriptDir 'config.json'
 $siteFile = Join-Path $ScriptDir 'site.txt'
-if (Test-Path $configFile) {
-  try { $json = Get-Content $configFile -Raw -Encoding UTF8 | ConvertFrom-Json }
+if (Test-Path -LiteralPath $configFile) {
+  try { $json = Get-Content -LiteralPath $configFile -Raw -Encoding UTF8 | ConvertFrom-Json }
   catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
   # 보통은 비워 둔다 (기본 터널). 다른 터널을 쓸 때만 "tunnel": { "hostname": ..., "localport": ... }
   if ($json.tunnel) { $site['hostname'] = "$($json.tunnel.hostname)"; $site['localport'] = "$($json.tunnel.localport)" }
-} elseif (Test-Path $siteFile) {
-  foreach ($line in Get-Content -Encoding UTF8 $siteFile) {
+} elseif (Test-Path -LiteralPath $siteFile) {
+  foreach ($line in Get-Content -LiteralPath $siteFile -Encoding UTF8) {
     $t = $line.Trim()
     if (-not $t -or $t.StartsWith('#')) { continue }
     $kv = $t -split '=', 2
@@ -104,8 +104,8 @@ Ok "터널 주소: $Hostname  →  이 PC: $GatewayUrl"
 function Find-App {
   # MoruDesk 는 Programs\MoruDesk, 예전 MultiCode 1.0.x 는 Programs\ai.opencode.desktop (공식 OpenCode 와 같은 폴더라 exe 이름으로 구분)
   foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
-    if (-not (Test-Path $d)) { continue }
-    $exe = Get-ChildItem $d -Filter *.exe -File |
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    $exe = Get-ChildItem -LiteralPath $d -Filter *.exe -File |
            Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } |
            Select-Object -First 1
     if ($exe) { return $exe }
@@ -113,7 +113,7 @@ function Find-App {
   return $null
 }
 $found = Find-App
-$setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
+$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
 if (-not $found -or ($found.Name -eq 'MultiCode.exe' -and $setup)) {
   if ($setup) {
     Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
