@@ -106,4 +106,4 @@ Don't write keys into scripts or this folder. Each person should use their own k
 ## License
 MoruDesk is released under the [Apache License 2.0](LICENSE).
 
-The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. The patches in `app/patches` change that source; OpenCode's copyright line and third-party notices stay in the app (Settings → About).
+The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. The patches in `app/patches` change that source. OpenCode's MIT license is reproduced in [NOTICE](NOTICE), and its copyright line and third-party notices stay in the app (Settings → About).
