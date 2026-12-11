@@ -64,11 +64,17 @@ const unreachableSchedule = Schedule.max([
 // dead provider hold a call for most of an hour. Cap those attempts well below it.
 const MAX_TIMEOUT_RETRIES = 3
 
+// MoruDesk: the gateway is on the office network. A refused connection there means its service is down or restarting,
+// and the general allowance kept the user watching "retrying" for about 85 s before the error. Three retries (about 14 s)
+// cover a quick restart; after that the error says what is wrong and the user can send again.
+const MAX_REFUSED_RETRIES = 3
+
 export const policy = Effect.gen(function* () {
   const step = yield* Schedule.toStep(schedule)
   const unreachable = yield* Schedule.toStep(unreachableSchedule)
   let attempt = 1
   let timeouts = 0
+  let refused = 0
   return (input: Input) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis
@@ -80,10 +86,11 @@ export const policy = Effect.gen(function* () {
       const [, duration] = next
       attempt++
       if (input.cause.reason._tag === "Transport" && input.cause.reason.code === "Timeout") timeouts++
+      if (input.cause.reason._tag === "Transport" && input.cause.reason.code === "ECONNREFUSED") refused++
       return {
         attempt,
         delay: Math.ceil(Duration.toMillis(duration)),
-        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES,
+        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES && refused <= MAX_REFUSED_RETRIES,
       }
     })
 })

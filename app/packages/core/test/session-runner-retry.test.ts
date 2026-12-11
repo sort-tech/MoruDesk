@@ -83,10 +83,11 @@ describe("SessionRunnerRetry.policy", () => {
     }),
   )
 
-  it.effect("keeps a refused connection on the general allowance", () =>
+  // MoruDesk: a refused connection is the office gateway being down; three retries, then the error.
+  it.effect("retries a refused connection three times", () =>
     Effect.gen(function* () {
       expect(ModelRetry.isUnreachable(refused)).toBe(false)
-      expect(yield* decisions(refused, 11)).toEqual([...Array(10).fill(true), false])
+      expect(yield* decisions(refused, 5)).toEqual([true, true, true, false, false])
     }),
   )
 
