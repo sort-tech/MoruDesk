@@ -247,13 +247,13 @@ if (Test-Path $ConfigFile) {
 if (-not $cfg.PSObject.Properties['provider']) { $cfg | Add-Member provider ([pscustomobject]@{}) }
 if ($cfg.provider.PSObject.Properties[$ProviderId]) { $cfg.provider.PSObject.Properties.Remove($ProviderId) }
 $cfg.provider | Add-Member $ProviderId ([pscustomobject]$provider)
-# 앱의 설정 화면은 새 형식(providers.<id>.settings.baseURL)에 쓰고, 둘 다 있으면 앱은 새 형식을 쓴다.
-# 그러면 위 주소(예: 터널 127.0.0.1:4100)가 무시되므로 새 형식에도 같은 주소를 넣는다.
+# 앱의 설정 화면은 새 형식(providers.<id>)에 쓸 수 있다. 같은 id 가 두 형식에 다 있으면 앱은 새 형식 항목만 쓰고
+# 위에서 쓴 항목(주소·키·모델 목록)은 통째로 무시한다. 그러면 터널 주소가 안 먹고 "Model unavailable" 이 나므로,
+# 위 항목이 전부를 담고 있으니 새 형식 항목은 지운다 (원래 파일은 위에서 백업했다).
 if ($cfg.PSObject.Properties['providers'] -and $cfg.providers.PSObject.Properties[$ProviderId]) {
-  $native = $cfg.providers.$ProviderId
-  if (-not $native.PSObject.Properties['settings']) { $native | Add-Member settings ([pscustomobject]@{}) }
-  $native.settings | Add-Member baseURL $BaseUrl -Force
-  Ok "앱 설정 화면에서 넣은 게이트웨이 주소도 $BaseUrl 로 바꿨습니다"
+  $cfg.providers.PSObject.Properties.Remove($ProviderId)
+  if (-not @($cfg.providers.PSObject.Properties).Count) { $cfg.PSObject.Properties.Remove('providers') }
+  Ok "앱 설정 화면에서 넣은 $ProviderId 설정은 이 설정으로 바꿨습니다"
 }
 
 # 기본/보조 모델: 이름이 정확히 같으면 그것, 아니면 이름에 그 글자가 들어간 모델(대소문자 무시), 없으면 첫 모델.
