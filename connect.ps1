@@ -37,17 +37,26 @@ function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
 $script:CurrentStep = ''
 function Hide-Private([string]$t) {
   $t = $t -replace 'sk-[A-Za-z0-9_-]{6,}', 'sk-***'
+  $t = $t -replace '(?i)\b(Authorization|Proxy-Authorization)(["'']?\s*[:=]\s*["'']?)((Basic|Bearer|Token|Digest)\s+)?[^\s"'',;]+', '$1$2$3***'
+  $t = $t -replace '(?i)\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}', '$1 ***'
+  $t = $t -replace '(?i)\b([A-Z0-9_-]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_-]*)(["'']?\s*[:=]\s*["'']?)[^\s"'',;&]+', '$1$3***'
+  $t = $t -replace '(?i)([?&](key|api[_-]?key|token|access[_-]?token|sig|signature|password|secret|code)=)[^&\s"''#]+', '$1***'
   $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '***@***'
   $t = $t -replace '(?i)\b(https?)://[^\s/"''<>)]+', '$1://***'
   $t = $t -replace '\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b', 'x.x.x.x'
   $t = $t -replace '(?i)\b([a-z0-9-]+\.)+(dev|com|net|org|io|ai|kr|co|app|cloud|local|internal|lan|corp)\b(:\d+)?', '***'
-  $t = $t -replace '(?i)([a-z]:\\Users\\)[^\\\s"'']+', '$1<user>'
+  # 공백이 든 이름(Hong Gildong)은 다음 폴더 구분자까지 가린다
+  $t = $t -replace '(?i)([a-z]:\\Users\\)([^\\\r\n"'']+(?=\\)|[^\\\s"'']+)', '$1<user>'
   if ($env:USERNAME) { $t = $t -replace [regex]::Escape($env:USERNAME), '<user>' }
   return $t
 }
 function Show-IssueLink($err, [string]$kind) {
   $msg = Hide-Private "$($err.Exception.Message)"
-  if ($msg.Length -gt 1500) { $msg = $msg.Substring(0, 1500) + ' …' }
+  # GitHub 링크는 8 KB 안팎까지. 한글 1자는 인코딩하면 9바이트라 글자 수가 아니라 인코딩한 길이로 자른다
+  if ([uri]::EscapeDataString($msg).Length -gt 5000) {
+    while ([uri]::EscapeDataString($msg).Length -gt 5000) { $msg = $msg.Substring(0, [int]($msg.Length * 0.9)) }
+    $msg += ' …'
+  }
   $first = (($msg -split "`n")[0]).Trim()
   $app = Get-Item "$env:LOCALAPPDATA\Programs\MoruDesk\MoruDesk.exe" -ErrorAction SilentlyContinue
   $q = @{
@@ -137,9 +146,22 @@ if (Test-Gateway) {
 
   Step 'cloudflared 확인'
   $cfDir = Join-Path $env:LOCALAPPDATA 'MultiCode'
+  # 프록시 차단 페이지나 끊긴 다운로드가 exe 이름으로 남으면 매번 실패하므로, 실행 파일(MZ, 1 MB 이상)만 쓴다
+  function Test-Exe([string]$path) {
+    try {
+      $item = Get-Item -LiteralPath $path -ErrorAction Stop
+      if ($item.Length -lt 1MB) { return $false }
+      $fs = [IO.File]::OpenRead($item.FullName)
+      try { return ($fs.ReadByte() -eq 0x4D -and $fs.ReadByte() -eq 0x5A) } finally { $fs.Close() }
+    } catch { return $false }
+  }
   $cf = $null
   foreach ($p in @((Join-Path $ScriptDir 'cloudflared.exe'), (Join-Path $cfDir 'cloudflared.exe'))) {
-    if (Test-Path $p) { $cf = $p; break }
+    if (Test-Path -LiteralPath $p) {
+      if (Test-Exe $p) { $cf = $p; break }
+      Warn "망가진 cloudflared.exe 는 건너뜁니다: $p"
+      if ($p -like "$cfDir*") { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+    }
   }
   if (-not $cf) {
     $cmd = Get-Command cloudflared -ErrorAction SilentlyContinue
@@ -152,7 +174,15 @@ if (Test-Gateway) {
     Write-Host "    내려받는 중: $url"
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    Invoke-WebRequest -UseBasicParsing $url -OutFile $cf
+    $tmp = "$cf.download"
+    try {
+      Invoke-WebRequest -UseBasicParsing $url -OutFile $tmp
+      if (-not (Test-Exe $tmp)) { throw '받은 파일이 실행 파일이 아닙니다 (회사 프록시가 막았을 수 있음).' }
+      Move-Item -LiteralPath $tmp $cf -Force
+    } catch {
+      Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+      throw "cloudflared 를 내려받지 못했습니다: $($_.Exception.Message) 위 주소의 파일을 직접 받아 이 폴더에 cloudflared.exe 로 두고 다시 실행하세요."
+    }
   }
   Ok "사용: $cf"
 

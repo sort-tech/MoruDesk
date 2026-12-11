@@ -9,6 +9,7 @@
 # 들어 있다. 없는 라이브러리는 쓰는 함수에서만 필요하므로, 없으면 그 함수만 대신 방법으로 동작한다.
 from __future__ import annotations
 
+import codecs
 import csv
 import os
 import re
@@ -32,10 +33,12 @@ def detect_encoding(path, sample=1_000_000):
         return "utf-8-sig"
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return "utf-16"
+    # 앞부분만 읽었으면 끝이 글자 중간에서 잘렸을 수 있다. 이어서 읽는 디코더(final=False)는 끝의 덜 끝난 글자만
+    # 남겨 두고 오류로 보지 않으므로, 잘린 UTF-8 파일이 cp949 로 잘못 잡히지 않는다. 파일 전체를 읽었으면 끝까지 확인.
+    whole = len(raw) < sample
     for enc in ("utf-8", "cp949"):
         try:
-            # 잘린 마지막 글자 때문에 틀리지 않게 끝 몇 바이트는 빼고 확인
-            raw[: max(0, len(raw) - 4)].decode(enc)
+            codecs.getincrementaldecoder(enc)().decode(raw, final=whole)
             return enc
         except UnicodeDecodeError:
             pass
@@ -184,11 +187,20 @@ def from_markdown(source, table=0, numbers=True):
     return frames[table]
 
 
+_DATE_TIME = re.compile(r"^(.*?)(\s*\d{1,2}:\d{2}.*)?$", re.S)   # 날짜 부분 + (있으면) "14:30..." 부터의 시각 부분
+
+
+def _date_dashes(m: re.Match) -> str:
+    return re.sub(r"\s*[./]\s*", "-", m.group(1)).rstrip("-") + (m.group(2) or "")
+
+
 def to_date(s: pd.Series) -> pd.Series:
     """날짜 글자를 날짜로. "2026.01.05" "2026-01-05" "20260105" "2026/1/5" 모두."""
     if pd.api.types.is_datetime64_any_dtype(s):
         return s
-    t = s.astype("string").str.strip().str.replace(r"[./]", "-", regex=True).str.rstrip("-")
+    # 날짜 부분의 . / 구분자만 - 로 바꾼다 ("2024. 3. 5." → "2024-3-5"). 시각의 소수점(14:30:00.123)까지 바꾸면
+    # ".123" 이 시간대 "-123" 으로 읽혀 행마다 시간대가 달라진다.
+    t = s.astype("string").str.strip().str.replace(_DATE_TIME, _date_dashes, regex=True)
     out = pd.to_datetime(t, errors="coerce", format="mixed")
     digits = t.str.fullmatch(r"\d{8}", na=False)
     if digits.any():

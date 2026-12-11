@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Fri, 11 Dec 2026 10:36:17 +0900
+Subject: [PATCH 44/46] MoruDesk: the auto mode also asks before deletes hidden
+ behind a shell, a path, quotes or git options
+
+---
+ .../session/requests/multicode-mode.test.ts   | 34 +++++++++++++++++++
+ .../src/session/requests/multicode-mode.ts    |  8 +++--
+ 2 files changed, 40 insertions(+), 2 deletions(-)
+
+diff --git a/packages/app/src/session/requests/multicode-mode.test.ts b/packages/app/src/session/requests/multicode-mode.test.ts
+index 158e09c3..f82b1b5e 100644
+--- a/packages/app/src/session/requests/multicode-mode.test.ts
++++ b/packages/app/src/session/requests/multicode-mode.test.ts
+@@ -17,6 +17,40 @@ describe("multicode approval modes", () => {
+       expect(riskyCommand(command)).toBe(false)
+   })
+ 
++  test("risky commands hidden behind a shell, a path, quotes or options", () => {
++    for (const command of [
++      'powershell -Command "Remove-Item -Recurse C:\\data"',
++      'pwsh -c "Remove-Item x"',
++      'bash -c "rm -rf ~/x"',
++      "sh -c 'rm -rf build'",
++      'cmd /c "del /q x"',
++      "/bin/rm -rf ~/x",
++      "rm.exe -rf x",
++      '"rm" -rf x',
++      "git -C repo push --force",
++      'git -C "my repo" push',
++      "git --no-pager push origin main",
++      "find . -name '*.tmp' -delete",
++      "npx rimraf dist",
++      "python -c \"import shutil; shutil.rmtree('x')\"",
++      'python -c "import os; os.remove(\'a.txt\')"',
++      "node -e \"require('fs').rmSync('x', {recursive: true})\"",
++      "powershell -EncodedCommand SQBFAFgA",
++      "powershell -enc SQBFAFgA",
++    ])
++      expect(riskyCommand(command), command).toBe(true)
++    for (const command of [
++      'bash -c "python3 generated/make_chart.py"',
++      'powershell -Command "Get-ChildItem"',
++      "cat docs/format.txt",
++      "python generated/remove_outliers.py",
++      "git -C repo status",
++      "find . -name '*.csv'",
++      "ls ./generated",
++    ])
++      expect(riskyCommand(command), command).toBe(false)
++  })
++
+   test("manual: only looking runs on its own", () => {
+     expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
+     expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
+diff --git a/packages/app/src/session/requests/multicode-mode.ts b/packages/app/src/session/requests/multicode-mode.ts
+index 11ca4b39..da3dd415 100644
+--- a/packages/app/src/session/requests/multicode-mode.ts
++++ b/packages/app/src/session/requests/multicode-mode.ts
+@@ -5,11 +5,15 @@ import type { PermissionRequest } from "@opencode/client/promise"
+ export type ApprovalMode = "manual" | "acceptEdits" | "auto"
+ 
+ /** Shell commands that delete, install, or reach outside the project still ask in the auto mode. */
++// A verb counts after a quote or a path too (`bash -c "rm -rf x"`, `/bin/rm`, `C:\\Windows\\del`), with or without `.exe`.
+ const RISKY =
+-  /(^|[\s;&|(`])(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri|format|mkfs\S*|dd|diskpart|reg|sudo|chmod|chown|kill|pkill|taskkill|shutdown|reboot|stop-computer|restart-computer)(?=$|[\s;&|)`])|\b(pip3?|npm|pnpm|yarn|bun|brew|apt(-get)?|winget|choco|scoop|gem|cargo|conda)\s+(add|install|i|uninstall|remove)\b|\bgit\s+(push|reset\s+--hard|clean|checkout\s+--|branch\s+-D)\b|\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression|python3?)\b|\bmv\b|\bmove-item\b|(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null|\$null|nul\b)[^\s&]/i
++  /(^|[\s;&|(`"'\\/])(rm|rmdir|unlink|shred|del|erase|rd|remove-item|ri|format|mkfs\S*|dd|diskpart|reg|sudo|chmod|chown|kill|pkill|taskkill|shutdown|reboot|stop-computer|restart-computer|rimraf)(\.exe)?(?=$|[\s;&|)`"'])|\b(pip3?|npm|pnpm|yarn|bun|brew|apt(-get)?|winget|choco|scoop|gem|cargo|conda)\s+(add|install|i|uninstall|remove)\b|\bgit(\.exe)?\s+(-[Cc]\s+("[^"]*"|'[^']*'|\S+)\s+|-c\s+\S+\s+|--[\w-]+(=\S+)?\s+)*(push|reset\s+--hard|clean|checkout\s+--|branch\s+-D)\b|\b(curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)\b[^|]*\|\s*(sh|bash|zsh|iex|invoke-expression|python3?)\b|\bmv\b|\bmove-item\b|(^|[^0-9&>])>{1,2}\s*(?!&|\/dev\/null|\$null|nul\b)[^\s&]/i
++
++/** Deleting from inside another tool, or a PowerShell script the filter cannot read. */
++const HIDDEN = /\bfind\b[^;&|]*\s-delete\b|\bshutil\.rmtree\b|\bos\.(remove|unlink|rmdir|removedirs)\b|\.(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync|rmtree)\s*\(|\b(powershell|pwsh)(\.exe)?\b[^;&|]*\s-e(nc(odedcommand)?)?\s/i
+ 
+ export function riskyCommand(command: string) {
+-  return RISKY.test(command)
++  return RISKY.test(command) || HIDDEN.test(command)
+ }
+ 
+ type Request = Pick<PermissionRequest, "action" | "resources" | "metadata">
