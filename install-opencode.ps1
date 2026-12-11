@@ -197,38 +197,61 @@ Ok '사용자 환경변수 LITELLM_API_KEY, LITELLM_BASE_URL 등록 (이미지/�
 # ---------------------------------------------------------------- 3. OpenCode 설치
 Step 'OpenCode CLI 확인'
 # opencode.json 은 앱처럼 주석(// ..., /* ... */)과 끝의 쉼표를 허용해서 읽는다. ConvertFrom-Json 은 둘 다 못 읽는다.
+# 문자열 안의 내용(주소의 //, "[1, ]" 같은 글)은 건드리지 않는다. 주석이 있었으면 $script:JsonHadComments 가 참.
 function Remove-JsonComments([string]$text) {
+  $script:JsonHadComments = $false
   $sb = New-Object Text.StringBuilder $text.Length
-  $i = 0; $n = $text.Length; $inString = $false
+  $i = 0; $n = $text.Length
+  # 주석과 공백을 건너뛴 다음 글자의 위치
+  $skip = {
+    param($j)
+    while ($j -lt $n) {
+      if ([char]::IsWhiteSpace($text[$j])) { $j++; continue }
+      if ($text[$j] -eq '/' -and $j + 1 -lt $n -and $text[$j + 1] -eq '/') { while ($j -lt $n -and $text[$j] -ne "`n") { $j++ }; continue }
+      if ($text[$j] -eq '/' -and $j + 1 -lt $n -and $text[$j + 1] -eq '*') { $e = $text.IndexOf('*/', $j + 2); $j = if ($e -lt 0) { $n } else { $e + 2 }; continue }
+      break
+    }
+    $j
+  }
   while ($i -lt $n) {
     $c = $text[$i]
-    if ($inString) {
-      [void]$sb.Append($c)
-      if ($c -eq '\' -and $i + 1 -lt $n) { [void]$sb.Append($text[$i + 1]); $i += 2; continue }
-      if ($c -eq '"') { $inString = $false }
-      $i++; continue
+    if ($c -eq '"') {
+      # 문자열은 닫는 따옴표까지 그대로 옮긴다
+      $j = $i + 1
+      while ($j -lt $n -and $text[$j] -ne '"') { if ($text[$j] -eq '\') { $j++ }; $j++ }
+      [void]$sb.Append($text, $i, [Math]::Min($j + 1, $n) - $i)
+      $i = $j + 1; continue
     }
-    if ($c -eq '"') { $inString = $true; [void]$sb.Append($c); $i++; continue }
-    if ($c -eq '/' -and $i + 1 -lt $n -and $text[$i + 1] -eq '/') {
-      while ($i -lt $n -and $text[$i] -ne "`n") { $i++ }
-      continue
+    if ($c -eq '/' -and $i + 1 -lt $n -and ($text[$i + 1] -eq '/' -or $text[$i + 1] -eq '*')) {
+      $script:JsonHadComments = $true
+      $j = & $skip $i
+      [void]$sb.Append(' ')
+      $i = $j; continue
     }
-    if ($c -eq '/' -and $i + 1 -lt $n -and $text[$i + 1] -eq '*') {
-      $end = $text.IndexOf('*/', $i + 2)
-      $i = if ($end -lt 0) { $n } else { $end + 2 }
-      continue
+    if ($c -eq ',') {
+      $j = & $skip ($i + 1)
+      if ($j -lt $n -and ($text[$j] -eq '}' -or $text[$j] -eq ']')) { $i++; continue }   # 끝 쉼표
     }
     [void]$sb.Append($c); $i++
   }
-  # 문자열 밖의 ", }" / ", ]" 만 남았으므로 끝 쉼표는 정규식으로 지운다
-  return ($sb.ToString() -replace ',(\s*[}\]])', '$1')
+  $sb.ToString()
 }
 
-# 읽지 못하면 $null. 원본은 호출한 쪽이 백업한다.
+# 읽지 못하면(형식이 깨짐) $null. 원본은 호출한 쪽이 백업한다.
 function Read-OpenCodeConfig([string]$path) {
   $text = Get-Content -LiteralPath $path -Raw -Encoding UTF8
   if (-not "$text".Trim()) { return [pscustomobject]@{} }
-  try { return (Remove-JsonComments $text | ConvertFrom-Json -ErrorAction Stop) } catch { return $null }
+  $clean = Remove-JsonComments $text
+  try { return ($clean | ConvertFrom-Json -ErrorAction Stop) } catch { }
+  # Windows PowerShell 은 대소문자만 다른 이름(Path 와 PATH 등)이 있는 JSON 도 못 읽는다. 그건 깨진 파일이 아니므로
+  # 새 설정으로 바꾸지 않고 멈춘다.
+  try {
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $js.MaxJsonLength = [int]::MaxValue
+    $null = $js.DeserializeObject($clean)
+  } catch { return $null }
+  throw "설정 파일에 대소문자만 다른 이름이 같은 곳에 있어 읽을 수 없습니다 (예: Path 와 PATH). 하나로 합친 뒤 다시 실행하세요. 파일은 바꾸지 않았습니다: $path"
 }
 
 function Find-OpenCode {
@@ -281,7 +304,7 @@ if (Test-Path -LiteralPath $ConfigFile) {
     Warn "기존 설정 파일의 형식이 잘못되어 읽을 수 없습니다. 새 설정으로 바꿉니다."
     Warn "직접 넣었던 다른 설정이 있었다면 백업 파일에서 옮겨 주세요: $backup"
     $cfg = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' }
-  } elseif ((Remove-JsonComments ($raw = Get-Content -LiteralPath $ConfigFile -Raw -Encoding UTF8)) -ne ($raw -replace ',(\s*[}\]])', '$1')) {
+  } elseif ($script:JsonHadComments) {
     Warn "기존 설정 파일의 주석은 새 파일에 남지 않습니다 (백업 파일에 있습니다)."
   }
 } else {
@@ -354,7 +377,9 @@ if ($appBundle -or $appManaged) {
   Step '설정 자동 업데이트 등록 (매일 1회)'
   $dst = Join-Path $ConfigDir 'update-config.ps1'
   Copy-Item -LiteralPath $updater -Destination $dst -Force
-  $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
+  # Windows PowerShell 은 공백이 있는 인수를 따옴표로 감싸기만 하고 안의 따옴표는 그대로 넘긴다. 사용자 폴더에
+  # 공백이 있으면(C:\Users\Hong Gildong) schtasks 가 /TR 을 잘못 나누므로, 안의 따옴표는 \" 로 넘긴다.
+  $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \`"$dst\`""
   & { $ErrorActionPreference = 'Continue'; & schtasks /Create /F /SC DAILY /ST 09:00 /TN 'MultiCode-ConfigUpdate' /TR $tr 2>&1 | Out-Null }
   if ($LASTEXITCODE -eq 0) { Ok '작업 스케줄러에 MultiCode-ConfigUpdate 등록' } else { Warn '작업 스케줄러 등록 실패 (수동 업데이트: update-config.ps1 실행)' }
 }

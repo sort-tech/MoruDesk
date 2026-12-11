@@ -160,5 +160,6 @@ $key.Close()
 [Environment]::SetEnvironmentVariable('MULTICODE_HOME', $Root, 'User')
 if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = "$env:Path;$BinDir" }
 
-$check = & (Join-Path $BinDir 'mc-python.cmd') -c "import pandas, duckdb, docx, pptx, openpyxl, pypdf; print('ok')" 2>&1
+# 파이썬이 stderr 에 경고 한 줄만 써도 Windows PowerShell 은 ErrorActionPreference=Stop 에서 설치 실패로 멈춘다.
+$check = & { $ErrorActionPreference = 'Continue'; & (Join-Path $BinDir 'mc-python.cmd') -c "import pandas, duckdb, docx, pptx, openpyxl, pypdf; print('ok')" 2>&1 | ForEach-Object { "$_" } }
 if ("$check" -match 'ok') { Ok 'mc-python 확인 완료' } else { Warn "mc-python 확인 실패: $check" }
