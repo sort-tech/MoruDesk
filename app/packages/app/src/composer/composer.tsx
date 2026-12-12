@@ -265,10 +265,9 @@ function ComposerFooter(props: {
   )
 }
 
-// MultiCode: one-click starts for the gateway's image and video commands, shown when the server has them.
+// MultiCode: a one-click start for the gateway's image command, shown when the server has it.
 const MEDIA_COMMANDS = [
   { name: "image", icon: "outline-photo", label: "multicode.composer.image" },
-  { name: "video", icon: "outline-video", label: "multicode.composer.video" },
 ] as const
 
 function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean }) {
