@@ -19,6 +19,7 @@ For the full build-out (how to apply it by hand, custom app patches included), s
 }
 ```
 - `gateway`, `apiKey`: the gateway and key reachable directly on the office network (`install.cmd`). `connect.cmd` (outside) uses the default tunnel `llm-test.opsora.dev` on port 4100 with the same `apiKey`. Add `"tunnel": { "hostname": "...", "localport": 4100 }` only for a different tunnel.
+- Site values (optional): `defaultModel` and `smallModel` name the default and helper models (or part of the name); `compactionBuffer` is how many tokens stay free before the conversation is summarized. When the gateway does not report a model's context length (`max_input_tokens`), the app assumes 200,000 tokens. If the server stops at 64K and the gateway settings cannot be changed, `"compactionBuffer": 150000` makes it summarize at 50,000.
 - See `config.example.json` for an example. **A `config.json` with a key is never committed** (`.gitignore`). Anyone who receives the deploy folder can use that key, so issue a key per person or use a key with a usage limit.
 - The key is stored in the PC's user environment variable `LITELLM_API_KEY`; `opencode.json` only holds `{env:LITELLM_API_KEY}`.
 

@@ -19,6 +19,7 @@
 }
 ```
 - `gateway`, `apiKey`: 사내망에서 바로 붙는 게이트웨이와 키 (`install.cmd`). `connect.cmd`(외부)는 기본 터널 `llm-test.opsora.dev`·포트 4100 을 쓰고 키는 같은 `apiKey` 를 씁니다. 다른 터널을 쓸 때만 `"tunnel": { "hostname": "...", "localport": 4100 }` 를 넣습니다.
+- 기관에 맞춘 값 (없으면 기본값): `defaultModel`, `smallModel` 은 기본·보조 모델 이름(또는 이름의 일부), `compactionBuffer` 는 대화를 요약하기 전에 비워 둘 토큰 수입니다. 게이트웨이가 모델의 문맥 길이(`max_input_tokens`)를 알려 주지 않으면 앱은 20만 토큰으로 봅니다. 서버 한도가 6만4천인데 게이트웨이 설정을 바꿀 수 없으면 `"compactionBuffer": 150000` 을 넣어 5만에서 요약하게 합니다.
 - 예시는 `config.example.json`. **키가 들어간 `config.json` 은 저장소에 올리지 않습니다** (`.gitignore`). 배포 폴더를 받은 사람은 누구나 그 키를 쓸 수 있으니, 사람마다 키를 따로 발급해 넣거나 사용량 한도를 건 키를 씁니다.
 - 키는 PC 의 사용자 환경변수 `LITELLM_API_KEY` 에 저장되고, `opencode.json` 에는 `{env:LITELLM_API_KEY}` 만 적힙니다.
 
