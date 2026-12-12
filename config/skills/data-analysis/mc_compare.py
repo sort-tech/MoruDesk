@@ -292,6 +292,8 @@ def main(argv=None):
     ap.add_argument("--save", help="대조표를 저장할 파일 (.docx .xlsx .hwpx)")
     ap.add_argument("--as-given", action="store_true", help="파일 이름을 보지 않고 준 차례대로 구, 신으로 본다")
     a = ap.parse_args(argv)
+    a.old, a.new = a.old.strip("\"'"), a.new.strip("\"'")       # cmd 로 실행되면 따옴표가 글자 그대로 붙어 온다
+    a.save = a.save and a.save.strip("\"'")
     old, new, why = (a.old, a.new, "준 차례") if a.as_given else order(a.old, a.new)
     rows, spaces = compare(lines_of(old), lines_of(new))
     print(f"구: {Path(old).name}\n신: {Path(new).name}   ({why}로 정함)")

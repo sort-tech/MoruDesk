@@ -227,7 +227,7 @@ class Compare(unittest.TestCase):
             doc.save(str(new))
             for ext in ("docx", "xlsx", "hwpx"):
                 out = Path(d, "generated", "대조표." + ext)
-                _, said = quiet(self.mc.main, [str(new), str(old), "--save", str(out)])
+                _, said = quiet(self.mc.main, [f'"{new}"', str(old), "--save", str(out)])
                 self.assertIn("바뀐 곳: 모두 4곳 (변경 2, 삭제 1, 추가 1)", said)
                 self.assertIn("창고 \\| **1,800** | 창고 \\| **1,950**", said)
                 self.assertTrue(any("1,380원으로 한다." in line for line in self.mc.lines_of(out)), ext)
