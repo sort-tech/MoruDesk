@@ -30,7 +30,7 @@ describe("openInAppParentPath", () => {
 })
 
 describe("opensInProgram", () => {
-  test.each(["C:/Users/me/기본 프로젝트/동의서.hwpx", "generated/a.HWP", "/tmp/b.doc", "b.docx", "c.xls", "d.ppt"])(
+  test.each(["C:/Users/me/기본 프로젝트/동의서.hwpx", "generated/a.HWP", "/tmp/b.doc", "c.xls", "d.ppt"])(
     "%s",
     (path) => {
       expect(opensInProgram(path)).toBe(true)
@@ -38,6 +38,7 @@ describe("opensInProgram", () => {
   )
 
   test.each([
+    "a.docx",
     "a.xlsx",
     "a.pptx",
     "a.pdf",

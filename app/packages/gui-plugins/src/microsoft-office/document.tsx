@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-j
 import { Button } from "@opencode/ui/button"
 import { Loader } from "@opencode/ui/loader"
 import { createLatest, usePlugin } from "@opencode/plugin/gui"
+import { koreanFonts } from "./korean-fonts"
 import { createOfficeWorker, type WorkerClient } from "./office-worker"
 import {
   createWordPaintState,
@@ -63,7 +64,8 @@ export default function OfficeDocument(props: FileViewerProps) {
     bytes: () => props.bytes,
     createWorker: () => new Worker(new URL("./document.worker.ts", import.meta.url), { type: "module" }),
     open: async (client, buffer, signal) => {
-      const first = await client.call("open", { bytes: buffer }, { transfer: [buffer], signal })
+      const korean = await koreanFonts()
+      const first = await client.call("open", { bytes: buffer, korean }, { transfer: [buffer], signal })
 
       // A longer document reports its page count once the rest is laid out.
       return {

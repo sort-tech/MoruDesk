@@ -1,3 +1,4 @@
+import type { KoreanFonts } from "./korean-fonts"
 import type { Method } from "./worker-rpc"
 
 // What the Word preview's window and its document worker say to each other. The window keeps only the page column, the
@@ -54,9 +55,12 @@ export type WordLayoutStep =
 
 /** The document worker's methods. Every method but `open` needs a document `open` opened. */
 export type WordMethods = {
-  /** Opens the file's bytes and lays out its first pages; the reply lists them and whether more follow. */
+  /**
+   * Opens the file's bytes and lays out its first pages; the reply lists them and whether more follow. `korean` holds
+   * the computer's Korean faces, which only the window can look up.
+   */
   readonly open: Method<
-    { readonly bytes: ArrayBuffer },
+    { readonly bytes: ArrayBuffer; readonly korean: KoreanFonts | undefined },
     { readonly pages: readonly WordPageSize[]; readonly loading: boolean }
   >
   /** Lays out a short step more of the document. */

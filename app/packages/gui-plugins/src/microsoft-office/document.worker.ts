@@ -15,7 +15,8 @@ import {
   type RetainedFrame,
 } from "@betteroffice/docx/layout/render"
 import { createYrsPositionProjection, createYrsSession, type YrsPositionProjection } from "@betteroffice/docx/yrs"
-import { wordFonts } from "./fonts"
+import { boldHangul, wordFonts } from "./fonts"
+import type { KoreanFonts } from "./korean-fonts"
 import { createBitmapImageResolver } from "./word-images"
 import { layerFont, type WordMethods, type WordPageSize, type WordSpan } from "./word-protocol"
 import {
@@ -77,7 +78,7 @@ serveWorker<WordMethods>({
   open: async (input) => {
     if (opened.value) throw new Error("The worker already holds a document")
 
-    const loaded = await open(new Uint8Array(input.bytes))
+    const loaded = await open(new Uint8Array(input.bytes), input.korean)
 
     opened.value = loaded
 
@@ -105,7 +106,7 @@ function required() {
 }
 
 /** Opens the document and lays out its first pages; the rest lay out a `step` at a time. */
-async function open(bytes: Uint8Array) {
+async function open(bytes: Uint8Array, korean: KoreanFonts | undefined) {
   const session = await createYrsSession()
   const document = session.openDocx(bytes, true, { mediaTokens: true }).document
   const settings = document.package.settings
@@ -116,7 +117,7 @@ async function open(bytes: Uint8Array) {
       registerSubstituteFont: (id, family) => session.registerSubstituteFont(id, family),
       clearFonts: () => session.clearFonts(),
     },
-    bundled: wordFonts(),
+    bundled: wordFonts(korean),
   })
 
   measure.setCompat(settings?.compatibilityFlags)
@@ -132,15 +133,20 @@ async function open(bytes: Uint8Array) {
     mediaTokens: true,
   })
 
-  const requirements = decodeFontRequirements(session.layoutFontRequirementsJson(JSON.stringify(request))).map(
+  const required = decodeFontRequirements(session.layoutFontRequirementsJson(JSON.stringify(request))).map(
     (requirement) => ({ ...requirement, scripts: requirement.scripts && [...requirement.scripts] }),
   )
 
+  const hangul = boldHangul(required)
+  const requirements = hangul.requirements
+
   await measure.prepareFontRequirements(requirements)
 
-  const measurement = measure.measurementConfigForRequirements(requirements)
+  const config = measure.measurementConfigForRequirements(requirements)
 
-  if (!measurement) throw new Error("The document's fonts could not be prepared")
+  if (!config) throw new Error("The document's fonts could not be prepared")
+
+  const measurement = { ...config, fontChains: hangul.chains(config.fontChains) }
 
   const input = JSON.stringify({ ...request, measurement })
 

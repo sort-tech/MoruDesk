@@ -3,7 +3,8 @@ import { SidecarCredentials } from "../service/sidecar-credentials"
 import { addRendererHeaders, hasHeader, upsertHeader } from "./headers"
 import { isRendererUrl } from "./scheme"
 
-const rendererPermissions = new Set(["clipboard-sanitized-write", "notifications"])
+// MultiCode: "local-fonts" lets the Word preview draw Hangul with the computer's own Korean font.
+const rendererPermissions = new Set(["clipboard-sanitized-write", "local-fonts", "notifications"])
 
 const allowedBySession = new WeakMap<Session, Set<number>>()
 
