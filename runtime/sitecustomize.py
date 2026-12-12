@@ -155,7 +155,7 @@ def _patch_pandas(pd):
                 for table in tables[:20]:
                     if isinstance(table, pd.DataFrame):
                         _check_table(table, name)
-                if kind == "html" and any(str(c).endswith(("코드", "번호")) and pd.api.types.is_integer_dtype(t[c]) for t in tables for c in t.columns):
+                if kind == "html" and any(str(c).endswith(("코드", "번호")) and pd.api.types.is_numeric_dtype(t[c]) for t in tables for c in t.columns):
                     _say(f"{name}: 코드·번호 열이 숫자로 읽혀 앞의 0 이 사라졌을 수 있습니다 (00123 → 123). import mc_data as mc 한 뒤 mc.read(경로) 로 읽으면 그대로 있습니다.")
                 if kind == "excel" and not isinstance(out, dict) and "sheet_name" not in kw and len(args) < 2:
                     _say_sheets(name, _xlsx_sheets(source))

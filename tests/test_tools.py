@@ -93,6 +93,31 @@ class Data(unittest.TestCase):
         sheets, _ = quiet(self.mc.read, self.file("tab2.xls", "지역\t금액\n서울\t1200\n"), sheet=None)
         self.assertEqual(list(sheets), ["Sheet1"])
 
+    def test_read_makes_money_numbers_and_keeps_codes(self):
+        path = self.file("a.csv", '코드,금액,비고,지역번호,건수\n00123,"1,200","1,2",02,3\n00124,"(300)","3,4",031,\n01010,△50,,02,5\n')
+        df, _ = quiet(self.mc.read, path)
+        self.assertEqual(list(df["코드"]), ["00123", "00124", "01010"])
+        self.assertEqual(list(df["금액"]), [1200, -300, -50])
+        self.assertEqual(list(df["비고"])[:2], ["1,2", "3,4"])
+        self.assertEqual(list(df["지역번호"]), ["02", "031", "02"])
+        self.assertEqual(df["건수"].sum(), 8)
+
+    def test_chart_of_text_values_is_refused(self):
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        for draw in (lambda ax: ax.bar(["서울", "부산"], ["551,00040,000", "323,000"]), lambda ax: ax.barh(["서울", "부산"], ["551", "323"])):
+            fig, ax = plt.subplots()
+            draw(ax)
+            with self.assertRaisesRegex(ValueError, "글자입니다"):
+                self.mc.save_chart(fig, Path(self.dir.name) / "x.png")
+        fig, ax = plt.subplots(figsize=(6, 3))
+        ax.plot([f"2026-{m:02}" for m in range(1, 13)], [m * 1_000_000 for m in range(12)])
+        path, _ = quiet(self.mc.save_chart, fig, Path(self.dir.name) / "y.png")
+        self.assertTrue(path.is_file())
+        self.assertEqual(ax.get_xticklabels()[0].get_rotation(), 45)   # 겹치던 달 이름은 기울인다
+        self.assertEqual(ax.yaxis.get_major_formatter()(12_000_000), "12,000,000")
+
     def test_show_keeps_the_numbers_readable(self):
         df = self.pd.DataFrame({"코드": ["00123", "00124"], "연도": [2026, 2026], "금액": [17556000, -300], "비율": [12.5, None]})
         _, said = quiet(self.mc.show, df)

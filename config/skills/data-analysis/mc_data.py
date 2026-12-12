@@ -84,13 +84,17 @@ _unchecked = {}   # 스크립트가 읽은 표에 있는 합계 행 {파일 이�
 @atexit.register
 def _say_left_totals():
     for name, words in _unchecked.items():
-        print(f"[알림] {name} 에 소계·합계 행이 있는데 빼지 않았습니다 ({', '.join(words[:4])}). 위 결과에 두 번 더해진 값이 있으니 "
+        print(f"[알림] {name} 에 소계·합계 행이 있는데 빼지 않았습니다 ({', '.join(words[:4])}). 위 결과에 두 번 더해진 값이 있을 수 있으니 "
               "df = mc.drop_total_rows(df) 를 읽은 바로 다음에 넣고 다시 실행하세요.")
 
 
 def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
-    """CSV·엑셀·parquet·JSON 을 읽는다. 합계 행을 빼지 않고 스크립트가 끝나면 알려 준다."""
+    """CSV·엑셀·parquet·JSON 을 읽는다. "1,200" 처럼 쉼표 넣은 숫자 열은 숫자로, "00123" 같은 코드는 글자 그대로 둔다.
+    합계 행을 빼지 않고 스크립트가 끝나면 알려 준다."""
     out = _read(path, sheet, header, usecols, nrows, **kw)
+    if not {"dtype", "converters"} & set(kw):
+        for df in out.values() if isinstance(out, dict) else [out]:
+            _comma_numbers(df)
     if sys._getframe(1).f_globals.get("__name__") == "__main__" and nrows is None:
         for df in out.values() if isinstance(out, dict) else [out]:
             part = df if len(df) <= 100_000 else pd.concat([df.head(50_000), df.tail(50_000)])
@@ -98,6 +102,25 @@ def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFram
             if words:
                 _unchecked[Path(path).name] = words
     return out
+
+
+_MONEY = re.compile(r"^\(?[△▲+-]?\s*[₩￦]?\s*(0|[1-9]\d{0,2}(,\d{3})+|[1-9]\d*)(\.\d+)?\s*원?\)?$")
+
+
+def _comma_numbers(df):
+    """모든 칸이 금액 모양이고 쉼표나 △ 가 있는 글자 열을 숫자로 바꾼다. 그대로 더하면 글자가 이어 붙는다."""
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s):
+            continue
+        for part in (s.head(2000), s):
+            cells = part.dropna().astype(str).str.strip()
+            cells = cells[~cells.isin(["", "-"])]
+            if not len(cells) or not cells.str.match(_MONEY).all():
+                break
+        else:
+            if cells.str.contains(r"[,△▲]").any():
+                df.isetitem(i, to_number(s))
 
 
 def _read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
@@ -131,6 +154,14 @@ def _read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFra
 def _read_text(p, header, usecols, nrows, kw):
     enc = kw.pop("encoding", None) or detect_encoding(p)
     sep = kw.pop("sep", None) or detect_separator(p, enc)
+    if header == 0 and not {"dtype", "converters", "names", "skiprows"} & set(kw):
+        try:   # 그냥 읽으면 "00123" 같은 코드가 123 이 된다
+            head = pd.read_csv(p, encoding=enc, sep=sep, usecols=usecols, nrows=5000, dtype=str, index_col=False)
+            codes = [c for c in head.columns if head[c].str.match(r"^\s*0\d+\s*$", na=False).any()]
+            if codes:
+                kw = {**kw, "dtype": {c: str for c in codes}}
+        except Exception:
+            pass
     if nrows is None and header == 0:
         try:
             return pd.read_csv(p, encoding=enc, sep=sep, usecols=usecols, engine="pyarrow", **kw)
@@ -522,12 +553,42 @@ def chart_style():
     return name
 
 
+def _check_chart(fig):
+    """값 자리에 글자가 들어간 그래프는 막고, 겹친 눈금 글자와 1e7 같은 표기는 고친다."""
+    from matplotlib.ticker import FuncFormatter, ScalarFormatter
+
+    for ax in fig.axes:
+        x, y = ([str(k) for k in getattr(a.units, "_mapping", None) or []] for a in (ax.xaxis, ax.yaxis))
+        for words, other in ((y, x), (x, y)):
+            text_numbers = words and all(re.fullmatch(r"[\d,.()△▲₩￦원\s+-]+", w) for w in words)
+            if text_numbers and (other or (words is y and any("," in w for w in words))):
+                raise ValueError(
+                    f"그래프의 값이 숫자가 아니라 글자입니다 (예: {words[0][:30]!r}). 막대 높이가 실제 값이 아니라 순서가 됩니다. "
+                    "묶기(groupby) 전에 df['금액'] = mc.to_number(df['금액']) 로 바꾸고 다시 그리세요."
+                )
+        for axis in (ax.xaxis, ax.yaxis):
+            low, high = sorted(axis.get_view_interval())
+            if type(axis.get_major_formatter()) is ScalarFormatter and max(abs(low), abs(high)) >= 10_000:
+                axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    fig.canvas.draw()
+    for ax in fig.axes:
+        labels = [t for t in ax.get_xticklabels() if t.get_visible() and t.get_text()]
+        if not labels or any(t.get_rotation() for t in labels):
+            continue
+        boxes = [t.get_window_extent() for t in labels]
+        if any(a.x1 + 2 > b.x0 for a, b in zip(boxes, boxes[1:]) if b.x0 >= a.x0):
+            for t in labels:
+                t.set(rotation=45, ha="right", rotation_mode="anchor")
+
+
 def save_chart(fig, name) -> Path:
+    if hasattr(fig, "axes") and hasattr(fig, "canvas"):
+        _check_chart(fig)
     p = Path(name)
     if not p.is_absolute() and p.parts[:1] != ("generated",):
         p = GENERATED / p
     p.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(p)
+    fig.savefig(p, bbox_inches="tight")
     print(f"저장: {p.resolve()}")
     return p
 
