@@ -472,9 +472,25 @@ def _excel_chart(path, df, kind):
     book.save(path)
 
 
+def glued_numbers(df):
+    """글자인 금액을 그대로 더해 "551,00040,000" 처럼 이어 붙은 열이 있으면 고치는 방법을, 없으면 None 을 돌려준다."""
+    for i in range(df.shape[1]):
+        s = df.iloc[:, i]
+        if pd.api.types.is_numeric_dtype(s) or pd.api.types.is_datetime64_any_dtype(s):
+            continue
+        cells = s.dropna().astype(str).str.strip()
+        bad = cells[(cells.str.len() > 15) & cells.str.match(r"^[\d,()]+$") & cells.str.contains(r"[,(]") & ~cells.str.match(_MONEY)]
+        if len(bad):
+            return (f"저장하지 않았습니다: '{df.columns[i]}' 값이 더해지지 않고 글자로 이어 붙었습니다 (예: {bad.iloc[0][:30]}). "
+                    f"묶기(groupby) 전에 import mc_data as mc; df['금액'] = mc.to_number(df['금액']) 로 숫자로 바꾸세요.")
+
+
 def save(df: pd.DataFrame, name, index=False, chart=None) -> Path:
     """generated/ 에 저장하고 저장한 표의 앞부분을 출력한다. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet.
     엑셀 안에 차트도 넣으려면 chart="bar" (또는 "line", "pie")."""
+    wrong = glued_numbers(df)
+    if wrong:
+        raise ValueError(wrong)
     p = Path(name)
     if not p.is_absolute() and p.parts[:1] != ("generated",):
         p = GENERATED / p

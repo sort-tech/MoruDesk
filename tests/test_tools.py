@@ -244,6 +244,21 @@ class Startup(unittest.TestCase):
         with self.assertRaises(AssertionError):   # 끄면 원래대로 오류
             self.run_script("import pandas as pd\npd.read_csv('매출.csv')", MC_PYTHON_PLAIN="1")
 
+    def test_glued_numbers_are_not_saved(self):
+        (self.home / "매출.csv").write_text('지역,금액\n서울,"551,000"\n서울,"40,000"\n서울,"(2,000)"\n', encoding="utf-8")
+        out, err = self.run_script(
+            "import pandas as pd, mc_data as mc, os\n"
+            "r = pd.read_csv('매출.csv').groupby('지역', as_index=False)['금액'].sum()\n"
+            "for save in (lambda: r.to_excel('a.xlsx'), lambda: r.to_csv('a.csv'), lambda: mc.save(r, 'a.xlsx')):\n"
+            "    try: save()\n"
+            "    except ValueError as e: print(e)\n"
+            "print(os.path.exists('a.xlsx'), os.path.exists('a.csv'), os.path.exists('generated/a.xlsx'))\n"
+            "pd.DataFrame({'번호': ['1234567890123456'], '메모': ['1,200,300'], '큰돈': ['1,234,567,890,123']}).to_csv('ok.csv')")
+        self.assertEqual(out.count("글자로 이어 붙었습니다"), 3)
+        self.assertIn("False False False", out)
+        self.assertTrue((self.home / "ok.csv").is_file())
+        self.assertIn('mc.drop_total_rows(mc.read("매출.csv"))', err)
+
     def test_plain_table_stays_quiet(self):
         (self.home / "a.csv").write_text("name,n\nx,1\ny,2\n", encoding="utf-8")
         _, err = self.run_script("import pandas as pd\npd.read_csv('a.csv')")

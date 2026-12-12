@@ -3,13 +3,16 @@
 #  - 그래프: 어떤 글꼴을 고르든 한글은 들어 있는 Pretendard 로 그린다.
 #  - import mc_data 가 경로 설정 없이 된다 (data-analysis 스킬 폴더).
 #  - 스크립트가 직접 부른 read_csv·read_excel·read_html 결과에 글자로 된 숫자, 소계·합계 행, 안 읽은 시트가 있으면
-#    stderr 로 알린다. 값은 바꾸지 않는다. 그냥 두면 오류로 끝날 때만(CP949 CSV, 확장자만 .xls 인 파일) 대신 읽어 준다.
+#    stderr 로 알린다. 글자인 금액이 이어 붙은 표("551,00040,000")는 엑셀·CSV 로 저장하지 못하게 한다. 값은 바꾸지 않는다. 그냥 두면 오류로 끝날 때만(CP949 CSV, 확장자만 .xls 인 파일) 대신 읽어 준다.
 # 여기서 난 오류로 사용자의 스크립트가 멈추면 안 되므로 모두 try 로 감싼다. 끄기: 환경변수 MC_PYTHON_PLAIN=1
 import os
 import sys
 
 
-def _say(text, _said=set()):
+_said = set()
+
+
+def _say(text):
     if text not in _said:
         _said.add(text)
         try:
@@ -149,6 +152,7 @@ def _patch_pandas(pd):
                     out = None
                 if out is None:
                     raise
+            before = len(_said)
             try:
                 name = name_of(source)
                 tables = out if isinstance(out, list) else list(out.values()) if isinstance(out, dict) else [out]
@@ -157,6 +161,9 @@ def _patch_pandas(pd):
                         _check_table(table, name)
                 if kind == "html" and any(str(c).endswith(("코드", "번호")) and pd.api.types.is_numeric_dtype(t[c]) for t in tables for c in t.columns):
                     _say(f"{name}: 코드·번호 열이 숫자로 읽혀 앞의 0 이 사라졌을 수 있습니다 (00123 → 123). import mc_data as mc 한 뒤 mc.read(경로) 로 읽으면 그대로 있습니다.")
+                if len(_said) > before and name != "표":
+                    path = os.fspath(source).replace("\\", "/")
+                    _say(f'위 문제는 pd.read_{kind} 줄을 import mc_data as mc; df = mc.drop_total_rows(mc.read("{path}")) 로 바꾸면 모두 해결됩니다. 무시하지 말고 지금 바꾸세요.')
                 if kind == "excel" and not isinstance(out, dict) and "sheet_name" not in kw and len(args) < 2:
                     _say_sheets(name, _xlsx_sheets(source))
             except Exception:
@@ -165,6 +172,25 @@ def _patch_pandas(pd):
 
         return inner
 
+    def guard(write):
+        @functools.wraps(write)
+        def inner(self, *args, **kw):
+            wrong = None
+            if _from_script():
+                try:
+                    import mc_data as mc
+
+                    wrong = mc.glued_numbers(self)
+                except Exception:
+                    pass
+            if wrong:
+                raise ValueError(wrong)
+            return write(self, *args, **kw)
+
+        return inner
+
+    for method in ("to_excel", "to_csv"):
+        setattr(pd.DataFrame, method, guard(getattr(pd.DataFrame, method)))
     for kind in ("csv", "excel", "html"):
         setattr(pd, f"read_{kind}", wrap(kind, getattr(pd, f"read_{kind}")))
 
