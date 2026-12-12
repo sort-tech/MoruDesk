@@ -619,12 +619,6 @@ export function SidebarCustomized(props: {
           aria-expanded={!group().collapsed}
           onClick={() => setView("collapsed", group().key, !view.collapsed[group().key])}
         >
-          <Show when={group().kind === "server"}>
-            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
-          </Show>
-          <span class="min-w-0 truncate" dir="auto">
-            {label()}
-          </span>
           {/* MultiCode: always shown, so it is clear that the group folds. */}
           <Icon
             name="chevron-down"
@@ -632,6 +626,12 @@ export function SidebarCustomized(props: {
             class="shrink-0 text-v2-icon-icon-muted transition-transform duration-[120ms] ease-out motion-reduce:transition-none"
             classList={{ "-rotate-90 rtl:rotate-90": group().collapsed }}
           />
+          <Show when={group().kind === "server"}>
+            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
+          </Show>
+          <span class="min-w-0 truncate" dir="auto">
+            {label()}
+          </span>
         </button>
         <span class="relative flex size-5 shrink-0 items-center justify-center">
           <Show when={group().collapsed && group().open > 0}>

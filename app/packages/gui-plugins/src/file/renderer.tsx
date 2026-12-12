@@ -60,6 +60,7 @@ import {
 } from "./link-exists-machine"
 import {
   createLinkOpenState,
+  LINK_OPEN_TIMEOUT_MS,
   transitionLinkOpen,
   type LinkOpenEffect,
   type LinkOpenEvent,
@@ -999,6 +1000,44 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
     return { kind: "file", path, selection }
   }
 
+  // MultiCode: finds the link's file as a click does, and shows it in its folder.
+  const revealLink = (screen: SessionScreen, sessionKey: string, link: Link) => {
+    const failed = () =>
+      ctx.toast.show({
+        variant: "error",
+        title: ctx.t("load.failed"),
+        description: ctx.t("tab.notFound", { name: getFilename(link.href) || link.href }),
+      })
+
+    void resolveLink(
+      screen,
+      { href: link.href, base: link.base, background: false },
+      AbortSignal.any([ctx.signal, AbortSignal.timeout(LINK_OPEN_TIMEOUT_MS)]),
+    ).then(
+      (found) => {
+        const session = sessions.current()
+
+        if (ctx.signal.aborted || session?.key !== sessionKey || ctx.screen.current() !== screen) return
+
+        if (found.kind === "missing") return failed()
+
+        if (found.kind === "picker") return openPicker(session, found.query)
+
+        // A network share would make the computer connect to its host.
+        if (!session.server.local || /^[\\/]{2}/.test(found.path)) return failed()
+        dispatchOpenInApp({
+          type: "launch.requested",
+          app: "finder",
+          target: resolveOpenInAppPath(screen.file.root, found.path),
+          reveal: true,
+        })
+      },
+      () => {
+        if (!ctx.signal.aborted) failed()
+      },
+    )
+  }
+
   onCleanup(() => {
     dispatchLink({ type: "disposed" })
     dispatchPicker({ type: "disposed" })
@@ -1015,6 +1054,8 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
       const files = screen?.file
 
       if (!session || !screen || !files || (link.session && link.session.key !== session.key)) return
+
+      if (link.reveal) return revealLink(screen, session.key, link)
 
       // A known workspace file (the palette, a file comment) opens at once with every file listed.
       if (link.exact || link.origin === "file")

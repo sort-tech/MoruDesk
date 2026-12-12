@@ -297,13 +297,16 @@ function NewSessionLocation(props: {
               class={`${TRIGGER} min-w-0`}
               onClick={props.onProjects}
             >
-              <ProjectAvatar
-                class="shrink-0"
-                fallback={displayName(props.project)}
-                src={getProjectAvatarSource(props.project.id, props.project.icon)}
-                variant={getProjectAvatarVariant(props.project.icon?.color)}
-                generated={getProjectAvatarGenerated(props.project)}
-              />
+              {/* MultiCode: only a picture someone chose; no generated first letter beside the name. */}
+              <Show when={getProjectAvatarSource(props.project.id, props.project.icon)}>
+                <ProjectAvatar
+                  class="shrink-0"
+                  fallback={displayName(props.project)}
+                  src={getProjectAvatarSource(props.project.id, props.project.icon)}
+                  variant={getProjectAvatarVariant(props.project.icon?.color)}
+                  generated={getProjectAvatarGenerated(props.project)}
+                />
+              </Show>
               <span class="min-w-0 truncate">{displayName(props.project)}</span>
               <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
             </button>

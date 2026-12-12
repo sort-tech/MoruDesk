@@ -201,7 +201,8 @@ function make(
       const exists = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))
 
       if (!exists) return false
-      shell.showItemInFolder(target)
+      // Windows Explorer selects the file only when its path has `\`.
+      shell.showItemInFolder(path.normalize(target))
 
       return true
     }),

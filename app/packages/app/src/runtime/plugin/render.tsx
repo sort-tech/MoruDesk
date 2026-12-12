@@ -1,6 +1,7 @@
 import {
   createEffect,
   createMemo,
+  createSignal,
   ErrorBoundary,
   For,
   getOwner,
@@ -41,6 +42,7 @@ import { showToast } from "@/shell/notifications/toast"
 import { appLinkRoute, createAppLinks } from "./app-links"
 import { PluginContext } from "@opencode/plugin/gui/host"
 import { usePluginHost, type Item } from "./host"
+import { FileLinkMenu, type FileLinkMenuTarget } from "./file-link-menu"
 import { createLinkCheck } from "./link-check"
 import { webHref } from "./web-href"
 
@@ -168,11 +170,14 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
     (href) => host.links.exists({ href, session: props.session }),
   )
 
+  const [fileMenu, setFileMenu] = createSignal<FileLinkMenuTarget>()
+
   const Links = (inner: ParentProps<{ codeBlocks: MarkdownCodeBlocks | false }>) => (
     <MarkdownProvider
       appLinks={desktop}
       readImage={markdown?.readImage}
       openLocalFile={(href) => void host.links.open({ href, session: props.session })}
+      localFileMenu={(target) => setFileMenu({ ...target })}
       localFileExists={localFileExists}
       codeBlocks={inner.codeBlocks}
     >
@@ -191,6 +196,13 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
       >
         {props.children}
       </SourcesProvider>
+      <FileLinkMenu
+        target={fileMenu()}
+        local={desktop && props.session.server.local}
+        onOpen={(href) => void host.links.open({ href, session: props.session })}
+        onReveal={(href) => void host.links.open({ href, reveal: true, session: props.session })}
+        onClose={() => setFileMenu()}
+      />
     </Links>
   )
 }

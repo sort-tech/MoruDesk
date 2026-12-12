@@ -565,6 +565,8 @@ export interface Link {
   readonly background?: boolean
   /** Workspace-relative directory the link was written in. */
   readonly base?: string
+  /** MultiCode: show the file in the computer's file manager instead of opening it. */
+  readonly reveal?: boolean
   /** The session the link belongs to. */
   readonly session?: SessionRef
 }

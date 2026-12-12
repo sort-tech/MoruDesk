@@ -68,6 +68,7 @@ import {
   type OpenMarkdownLocalFile,
   type ReadMarkdownImage,
   type MarkdownLocalFileExists,
+  type MarkdownLocalFileMenu,
 } from "../context/markdown"
 import { createMarkdownImages } from "./markdown-image"
 import { createImagePreview } from "./image-preview"
@@ -808,7 +809,11 @@ function localLinkTarget(target: EventTarget | null) {
   if (code instanceof HTMLElement && !code.closest("a")) return code.textContent?.trim() || undefined
 }
 
-function setupLocalLinks(root: HTMLDivElement, open: () => OpenMarkdownLocalFile | undefined) {
+function setupLocalLinks(
+  root: HTMLDivElement,
+  open: () => OpenMarkdownLocalFile | undefined,
+  menu: () => MarkdownLocalFileMenu | undefined,
+) {
   const handleClick = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0) return
     const path = localLinkTarget(event.target)
@@ -833,12 +838,26 @@ function setupLocalLinks(root: HTMLDivElement, open: () => OpenMarkdownLocalFile
     handler(path)
   }
 
+  // MultiCode: preventing the default also keeps the desktop's own text menu away.
+  const handleContextMenu = (event: MouseEvent) => {
+    if (event.defaultPrevented) return
+    const path = localLinkTarget(event.target)
+    const handler = menu()
+
+    if (!path || !handler) return
+    event.preventDefault()
+    event.stopPropagation()
+    handler({ path, x: event.clientX, y: event.clientY })
+  }
+
   root.addEventListener("click", handleClick)
   root.addEventListener("keydown", handleKeyDown)
+  root.addEventListener("contextmenu", handleContextMenu)
 
   return () => {
     root.removeEventListener("click", handleClick)
     root.removeEventListener("keydown", handleKeyDown)
+    root.removeEventListener("contextmenu", handleContextMenu)
   }
 }
 
@@ -1339,7 +1358,12 @@ export function Markdown(
 
     if (!overflowCleanup) overflowCleanup = setupCodeOverflow(container)
 
-    if (!linkCleanup) linkCleanup = setupLocalLinks(container, () => markdown?.openLocalFile)
+    if (!linkCleanup)
+      linkCleanup = setupLocalLinks(
+        container,
+        () => markdown?.openLocalFile,
+        () => markdown?.localFileMenu,
+      )
 
     if (!diagramCleanup) diagramCleanup = previewDiagrams(container)
 

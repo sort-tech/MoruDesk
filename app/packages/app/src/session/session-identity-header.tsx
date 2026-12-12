@@ -247,16 +247,19 @@ export function SessionLocation(props: {
             aria-label={label()}
             class="relative flex h-7 min-w-0 max-w-full shrink items-center gap-2 overflow-hidden rounded-[6px] px-1.5 text-start text-[13px] font-normal leading-[var(--line-height-compact)] tracking-[-0.04px] text-v2-text-text-muted transition-[background-color,color] hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base data-[expanded]:bg-v2-overlay-simple-overlay-hover data-[expanded]:text-v2-text-text-base"
           >
-            <ProjectAvatar
-              class="shrink-0"
-              aria-hidden="true"
-              fallback={projectName()}
-              src={getProjectAvatarSource(project()?.id, project()?.icon)}
-              variant={getProjectAvatarVariant(project()?.icon?.color)}
-              generated={getProjectAvatarGenerated(
-                project() ?? (props.directory ? { worktree: props.directory } : undefined),
-              )}
-            />
+            {/* MultiCode: only a picture someone chose; no generated first letter beside the name. */}
+            <Show when={getProjectAvatarSource(project()?.id, project()?.icon)}>
+              <ProjectAvatar
+                class="shrink-0"
+                aria-hidden="true"
+                fallback={projectName()}
+                src={getProjectAvatarSource(project()?.id, project()?.icon)}
+                variant={getProjectAvatarVariant(project()?.icon?.color)}
+                generated={getProjectAvatarGenerated(
+                  project() ?? (props.directory ? { worktree: props.directory } : undefined),
+                )}
+              />
+            </Show>
             <bdi dir="auto" data-slot="session-location-project" class="session-location-label min-w-0 truncate">
               {projectName()}
             </bdi>
