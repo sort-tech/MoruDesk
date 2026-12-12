@@ -15,6 +15,8 @@
     defaultModel, smallModel  -DefaultModel, -SmallModel 과 같음
     compactionBuffer          대화를 요약하기 전에 비워 둘 토큰 수. 게이트웨이가 문맥 길이를 알려 주지 않으면 앱은
                               20만으로 보므로, 서버 한도가 6만4천이면 150000 (5만에서 요약)
+    contextLimit              서버의 실제 문맥 길이(토큰, 예: 65536). 모델마다 적어 두어, 게이트웨이가 모델의 원래
+                              길이(예: 131072)를 알려 줘도 서버 한도 안에서 요약한다
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
@@ -91,6 +93,7 @@ $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # 같은 폴더의 config.json: { "gateway": "http://...:4100", "apiKey": "sk-..." }. 인자로 준 값이 먼저다.
 $CompactionBuffer = 0
+$ContextLimit = 0
 $siteConfig = Join-Path $ScriptDir 'config.json'
 if (Test-Path -LiteralPath $siteConfig) {
   try { $site = Get-Content -LiteralPath $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -104,9 +107,14 @@ if (Test-Path -LiteralPath $siteConfig) {
       throw "config.json 의 compactionBuffer 는 숫자여야 합니다 (예: 150000)."
     }
   }
+  if ($site.contextLimit) {
+    if (-not [int]::TryParse("$($site.contextLimit)", [ref]$ContextLimit) -or $ContextLimit -lt 8192) {
+      throw "config.json 의 contextLimit 은 8192 이상의 숫자여야 합니다 (예: 65536)."
+    }
+  }
 }
 
-$GatewayUrl = $GatewayUrl.TrimEnd('/')
+$GatewayUrl = $GatewayUrl.Trim().TrimEnd('/') -replace '/v1$', ''   # 앱 설정 화면처럼 /v1 이 붙은 주소도 받는다
 $BaseUrl    = "$GatewayUrl/v1"
 
 function Find-App {
@@ -144,6 +152,7 @@ if ($InstallApp -and $setup -and -not $skipSetup) {
   Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
   Get-Process MoruDesk, MultiCode, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force   # 실행 중이면 설치가 파일을 못 바꾼다
   Start-Sleep -Seconds 2
+  Unblock-File -LiteralPath $setup.FullName -ErrorAction SilentlyContinue   # 받은 zip 에서 나온 파일이면 경고가 또 뜬다
   Start-Process $setup.FullName -ArgumentList '/S' -Wait
   if (-not (Find-App)) { throw '앱 설치가 끝나지 않았습니다. MoruDesk-Setup 파일을 직접 실행해 설치한 뒤 다시 하세요.' }
   Ok '앱 설치 완료'
@@ -160,6 +169,7 @@ try {
 
 # ---------------------------------------------------------------- 2. API 키
 Step 'API 키'
+$keySaved = $false
 if ($ApiKey) {
   Ok $(if ($keyFromFile) { 'config.json 의 키 사용' } else { '인자로 받은 키 사용' })
 } else {
@@ -168,25 +178,39 @@ if ($ApiKey) {
   $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
   if ($savedUrl) { $savedUrl = $savedUrl.TrimEnd('/') }
   if ($savedKey -and $savedUrl -eq $GatewayUrl) {
-    $ApiKey = $savedKey
+    $ApiKey = $savedKey; $keySaved = $true
     Ok "기존 LITELLM_API_KEY 사용 (같은 게이트웨이: $GatewayUrl)"
   } elseif ($savedKey) {
     $prev = if ($savedUrl) { $savedUrl } else { '기록 없음' }
     Warn "저장된 키는 다른 게이트웨이($prev)용이라 새 키를 입력받습니다."
   }
 }
-if (-not $ApiKey) {
-  $sec = Read-Host '관리자에게 받은 API 키(sk-...)를 붙여 넣고 Enter (화면에는 안 보입니다)' -AsSecureString
-  $ApiKey = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-              [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+function Read-ApiKey {
+  $sec = Read-Host '관리자에게 받은 API 키(sk-...)를 붙여 넣고 Enter (키는 화면에 안 보입니다)' -AsSecureString
+  [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)).Trim()
 }
-if (-not $ApiKey) { throw 'API 키가 없습니다.' }
-
-$headers = @{ Authorization = "Bearer $ApiKey" }
-try {
-  $models = (Invoke-RestMethod -TimeoutSec 15 -Headers $headers "$BaseUrl/models").data.id
-} catch {
-  throw '키 인증에 실패했습니다. 키를 다시 확인하거나 관리자에게 새 키를 요청하세요.'
+$typed = 0
+if (-not $ApiKey) { $ApiKey = Read-ApiKey; $typed = 1 }
+while ($true) {
+  if (-not $ApiKey) { throw 'API 키가 없습니다.' }
+  $headers = @{ Authorization = "Bearer $ApiKey" }
+  try {
+    $models = (Invoke-RestMethod -TimeoutSec 15 -Headers $headers "$BaseUrl/models").data.id
+    break
+  } catch {
+    # 키 문제는 401/403 뿐이다. 서버 오류나 시간 초과를 키 탓으로 알리면 새 키를 받아도 해결되지 않는다.
+    $status = 0
+    try { $status = [int]$_.Exception.Response.StatusCode } catch { }
+    if ($status -notin 401, 403) {
+      $what = if ($status) { "서버 오류 $status" } else { "$($_.Exception.Message)" }
+      throw "게이트웨이가 모델 목록을 주지 않았습니다 ($what). 키 문제가 아닙니다. 잠시 뒤 다시 실행하고, 계속되면 관리자에게 서버 확인을 요청하세요."
+    }
+  }
+  # 저장된 키가 막혔으면 여기서 새 키를 받는다. 그냥 멈추면 다시 실행해도 같은 키로 또 멈춘다.
+  if ($keySaved) { Warn '저장된 키를 게이트웨이가 받아 주지 않습니다. 새 키를 넣어 주세요.'; $keySaved = $false }
+  elseif ($typed -gt 0 -and $typed -lt 3) { Warn '키 인증에 실패했습니다. 키를 다시 붙여 넣어 주세요.' }
+  else { throw '키 인증에 실패했습니다. 키를 다시 확인하거나 관리자에게 새 키를 요청하세요.' }
+  $ApiKey = Read-ApiKey; $typed++
 }
 
 # 이미지/영상 등 채팅이 아닌 모델은 제외 (model/info 를 볼 수 없으면 전부 사용)
@@ -300,7 +324,10 @@ Step "설정 파일: $ConfigFile"
 New-Item -ItemType Directory -Force $ConfigDir | Out-Null
 
 $modelsObj = [ordered]@{}
-foreach ($m in $chatModels) { $modelsObj[$m] = [ordered]@{ name = $m; tool_call = $true } }
+foreach ($m in $chatModels) {
+  $modelsObj[$m] = [ordered]@{ name = $m; tool_call = $true }
+  if ($ContextLimit -gt 0) { $modelsObj[$m].limit = [ordered]@{ context = $ContextLimit; output = [Math]::Min(16000, [int]($ContextLimit / 4)) } }
+}
 $provider = [ordered]@{
   npm     = '@ai-sdk/openai-compatible'
   name    = $ProviderName
@@ -359,6 +386,11 @@ if ($CompactionBuffer -gt 0) {
   if (-not ($cfg.compaction -is [pscustomobject])) { $cfg | Add-Member compaction ([pscustomobject]@{}) -Force }
   $cfg.compaction | Add-Member buffer $CompactionBuffer -Force
   Ok "대화 요약 여유: $CompactionBuffer 토큰"
+}
+
+if ($ContextLimit -gt 0) { Ok "모델 문맥 길이: $ContextLimit 토큰" }
+if (-not @($chatModels | Where-Object { $_ -like "*$DefaultModel*" }).Count) {
+  Warn "이 키의 모델 목록에 '$DefaultModel' 이 없어 다른 모델을 기본으로 잡았습니다. 관리자에게 키의 모델 권한을 확인해 달라고 하세요."
 }
 
 $json = $cfg | ConvertTo-Json -Depth 20
