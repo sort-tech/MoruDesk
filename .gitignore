@@ -1,7 +1,9 @@
 generated/
 *.bak*
 .env
-deploy/
+# 배포 폴더와 zip: config.json 에 실제 키가 들어 있다
+deploy*/
+/MoruDesk*.zip
 __pycache__/
 *.pyc
 docs/
