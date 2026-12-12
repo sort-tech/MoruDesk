@@ -21,11 +21,16 @@ description: CSV·TSV·엑셀·JSON·parquet 데이터 파일을 읽어 집계·
 ## 공용 함수 mc_data (먼저 이것을 쓴다)
 모든 분석 스크립트 맨 위:
 ```python
-import sys, os
-sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
 import mc_data as mc
 import pandas as pd
 ```
+`No module named 'mc_data'` 가 나오면(예전 mc-python) 그 앞에 두 줄을 더 넣는다:
+```python
+import sys, os
+sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
+```
+실행 결과에 `[알림]` 이 나오면(글자로 된 숫자, 소계 행, 안 읽은 시트) 그 말대로 고쳐 다시 실행한다.
+
 | 할 일 | 함수 |
 |---|---|
 | 파일 구조 보기 | `mc.preview(path)` |

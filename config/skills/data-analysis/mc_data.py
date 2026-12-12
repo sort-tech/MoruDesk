@@ -30,7 +30,8 @@ EXCEL = (".xlsx", ".xlsm", ".xls", ".xlsb", ".ods")
 
 def detect_encoding(path, sample=1_000_000):
     """CSV 의 인코딩. 한국 파일은 utf-8(BOM 포함) 아니면 cp949 가 대부분이라 그 둘을 먼저 확인한다."""
-    raw = Path(path).open("rb").read(sample)
+    with Path(path).open("rb") as f:
+        raw = f.read(sample)
     if raw.startswith(b"\xef\xbb\xbf"):
         return "utf-8-sig"
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
@@ -461,7 +462,8 @@ def duckdb_connect(path=":memory:"):
     con = duckdb.connect(path)
     ext = _runtime_dir() / "duckdb_extensions"
     if ext.is_dir():
-        con.execute(f"SET extension_directory = '{ext.as_posix()}'")
+        folder = ext.as_posix().replace("'", "''")   # C:\Users\O'Brien 같은 폴더
+        con.execute(f"SET extension_directory = '{folder}'")
         # 폐쇄망에서 내려받으려다 멈추지 않게 자동 설치를 끈다 (들어 있는 확장은 LOAD 로 바로 쓴다)
         con.execute("SET autoinstall_known_extensions = false")
     try:

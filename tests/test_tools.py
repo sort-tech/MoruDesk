@@ -2,7 +2,10 @@
 import contextlib
 import importlib.util
 import io
+import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -90,6 +93,14 @@ class Data(unittest.TestCase):
         sheets, _ = quiet(self.mc.read, self.file("tab2.xls", "지역\t금액\n서울\t1200\n"), sheet=None)
         self.assertEqual(list(sheets), ["Sheet1"])
 
+    def test_duckdb_folder_with_an_apostrophe(self):
+        folder = Path(self.dir.name) / "O'Brien 홍"
+        (folder / "duckdb_extensions").mkdir(parents=True)
+        connection = mock.MagicMock()
+        with mock.patch.dict(sys.modules, {"duckdb": mock.MagicMock(connect=lambda path: connection)}), mock.patch.object(self.mc, "_runtime_dir", return_value=folder):
+            self.mc.duckdb_connect()
+        self.assertIn("O''Brien 홍/duckdb_extensions'", connection.execute.call_args_list[0].args[0])
+
     def test_real_xlsx_and_broken_file(self):
         path = Path(self.dir.name) / "a.xlsx"
         self.pd.DataFrame({"지역": ["서울"], "금액": [7]}).to_excel(path, index=False)
@@ -123,6 +134,95 @@ class Media(unittest.TestCase):
             proxied.assert_not_called()
         with mock.patch.object(self.media.DIRECT, "open", side_effect=urllib.error.URLError("x")), mock.patch("urllib.request.urlopen", return_value=res):
             self.assertEqual(self.media.download("http://example.com/a.png"), b"png")
+
+
+    def test_image_tool_refuses_data_charts(self):
+        refused = [
+            "Line chart showing monthly sales from 매출.csv, months on x-axis", "bar graph of revenue by region", "월별 매출 추이 그래프",
+            "거래처별 원형 차트를 그려줘", "A clean histogram", "sales.xlsx 를 보기 좋은 그림으로",
+        ]
+        fine = ["a cat on a sofa", "회사 로고, 파란색", "graphic design poster", "office worker pointing at a whiteboard", "선 그림 고양이", "plot twist movie poster"]
+        with mock.patch.object(self.media, "gateway", return_value={"data": [{"b64_json": "aGk="}]}), mock.patch.object(self.media, "IMAGE_MODEL", "flux"), tempfile.TemporaryDirectory() as folder:
+            for prompt in refused:
+                with self.subTest(prompt), self.assertRaisesRegex(RuntimeError, "mc-python"):
+                    self.media.call("generate_image", {"prompt": prompt, "output_dir": folder})
+            for prompt in fine:
+                with self.subTest(prompt):
+                    self.assertIn("저장했습니다", self.media.call("generate_image", {"prompt": prompt, "output_dir": folder}))
+            poster = {"prompt": "a manager next to a wall with a bar chart", "output_dir": folder}
+            self.assertIn("저장했습니다", self.media.call("generate_image", {**poster, "decorative_chart": True}))
+            with self.assertRaises(RuntimeError):
+                self.media.call("generate_image", {"prompt": "chart from a.csv", "output_dir": folder, "decorative_chart": True})
+
+
+class Startup(unittest.TestCase):
+    """runtime/sitecustomize.py: mc-python 이 켜질 때 하는 일. 새 파이썬을 띄워 본다."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.home = Path(self.dir.name)
+        (self.home / "site").mkdir()
+        (self.home / "fonts").mkdir()
+        shutil.copy(ROOT / "runtime/sitecustomize.py", self.home / "site")
+        skills = self.home / "config/opencode/skills/data-analysis"
+        skills.mkdir(parents=True)
+        shutil.copy(ROOT / "config/skills/data-analysis/mc_data.py", skills)
+
+    def run_script(self, code, **env):
+        script = self.home / "s.py"
+        script.write_text(code, encoding="utf-8")
+        settings = {"PYTHONPATH": str(self.home / "site"), "XDG_CONFIG_HOME": str(self.home / "config"), "MULTICODE_FONTS": str(self.home / "fonts"),
+                    "PYTHONUTF8": "1", "MPLBACKEND": "Agg", "MPLCONFIGDIR": str(self.home / "mpl"), "PYTHONDONTWRITEBYTECODE": "1"}
+        done = subprocess.run([sys.executable, str(script)], cwd=self.home, env={**os.environ, **settings, **env}, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout, done.stderr
+
+    def test_plain_pandas_is_told_about_totals_and_text_numbers(self):
+        (self.home / "매출.csv").write_bytes('지역,금액\n서울,"1,000"\n부산,"(2,000)"\n서울 소계,"1,000"\n'.encode("cp949"))
+        out, err = self.run_script("import pandas as pd\nprint(len(pd.read_csv('매출.csv')))")
+        self.assertEqual(out.strip(), "3")   # 값은 그대로
+        for part in ("encoding='cp949'", "mc.to_number(df['금액'])", "(2,000) 은 음수", "mc.drop_total_rows(df)", "서울 소계"):
+            self.assertIn(part, err)
+        _, err = self.run_script("import mc_data as mc\nmc.read('매출.csv')")
+        self.assertNotIn("[알림]", err)   # mc_data 안에서 부른 pandas 에는 알리지 않는다
+        with self.assertRaises(AssertionError):   # 끄면 원래대로 오류
+            self.run_script("import pandas as pd\npd.read_csv('매출.csv')", MC_PYTHON_PLAIN="1")
+
+    def test_plain_table_stays_quiet(self):
+        (self.home / "a.csv").write_text("name,n\nx,1\ny,2\n", encoding="utf-8")
+        _, err = self.run_script("import pandas as pd\npd.read_csv('a.csv')")
+        self.assertEqual(err, "")
+
+    def test_fake_xls_and_other_sheets(self):
+        rows = "<tr><td>00123</td><td>1,000</td></tr><tr><td>00124</td><td>(300)</td></tr>"
+        (self.home / "erp.xls").write_bytes(f"<html><table><tr><th>코드</th><th>금액</th></tr>{rows}</table></html>".encode("cp949"))
+        out, err = self.run_script(
+            "import pandas as pd, openpyxl\ndf = pd.read_excel('erp.xls')\nprint(df['금액'].sum(), df['코드'][0])\n"
+            "pd.read_html('erp.xls', encoding='cp949')\n"
+            "with pd.ExcelWriter('b.xlsx') as w: df.to_excel(w, sheet_name='주문'); df.to_excel(w, sheet_name='품목 & 단가')\n"
+            "openpyxl.load_workbook('b.xlsx')\npd.read_excel('b.xlsx')"
+        )
+        self.assertIn("700 00123", out)
+        self.assertIn("앞의 0", err)
+        self.assertEqual(err.count("시트가 2개 있습니다: 주문, 품목 & 단가"), 1)
+
+    def test_missing_file_still_fails_as_usual(self):
+        out, _ = self.run_script("import pandas as pd\nfor f in (pd.read_csv, pd.read_excel):\n    try: f('none.xlsx')\n    except FileNotFoundError: print('ok')")
+        self.assertEqual(out.split(), ["ok", "ok"])
+
+    def test_bundled_font_backs_up_any_font(self):
+        import matplotlib
+        shutil.copy(Path(matplotlib.get_data_path()) / "fonts/ttf/STIXGeneral.ttf", self.home / "fonts")
+        out, _ = self.run_script(
+            "import matplotlib.pyplot as plt, seaborn as sns\nfrom matplotlib import font_manager as fm\n"
+            "print(plt.rcParams['font.sans-serif'][0])\n"
+            "sns.set_theme()\nprint([p.path if hasattr(p, 'path') else str(p) for p in fm.fontManager._find_fonts_by_props(fm.FontProperties())][-1])\n"
+            "fig, ax = plt.subplots(); ax.set_title('x'); fig.savefig('a.png'); fig.savefig('a.pdf'); fig.savefig('a.svg')"
+        )
+        first, last = out.split("\n")[:2]
+        self.assertEqual(first, "STIXGeneral")
+        self.assertIn("STIXGeneral", last)
 
 
 class Installer(unittest.TestCase):
