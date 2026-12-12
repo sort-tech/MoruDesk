@@ -74,20 +74,24 @@ KINDS = {
     "그림 읽기": _vision,
 }
 _served = None
+_served_error = None
 
 
 def served():
-    global _served
-    if _served is None:
-        try:
-            data = gateway("GET", "/model/info", timeout=20).get("data") or []
-        except Exception:
-            data = []
-        _served = [
-            (d["model_name"], f'{d["model_name"]} {(d.get("litellm_params") or {}).get("model") or ""}', d.get("model_info") or {})
-            for d in data
-            if d.get("model_name")
-        ]
+    """게이트웨이의 모델 목록. 읽었을 때만 기억한다: 터널이 막 열렸거나 게이트웨이가 다시 켜지는 중이면 다음에 다시 묻는다."""
+    global _served, _served_error
+    if _served:
+        return _served
+    try:
+        data = gateway("GET", "/model/info", timeout=20).get("data") or []
+        _served_error = None
+    except Exception as e:
+        data, _served_error = [], e
+    _served = [
+        (d["model_name"], f'{d["model_name"]} {(d.get("litellm_params") or {}).get("model") or ""}', d.get("model_info") or {})
+        for d in data
+        if d.get("model_name")
+    ]
     return _served
 
 
@@ -99,6 +103,8 @@ def discover(kind):
 
 def model(name, kind):
     name = name or discover(kind)
+    if not name and _served_error:
+        raise RuntimeError(f"게이트웨이에서 모델 목록을 읽지 못해 {kind} 모델을 고르지 못했습니다. 잠시 뒤 다시 해 보세요. ({_served_error})")
     if not name and kind == "그림 읽기":
         raise RuntimeError(
             "게이트웨이에 그림을 읽을 수 있는 채팅 모델(예: gemma, 이름에 -vl 이 있는 모델)이 없어 이미지를 읽지 못합니다. "
@@ -161,6 +167,18 @@ def gateway(method, path, body=None, timeout=120, save_to=None):
                     "잠시 뒤 다시 하거나 size 를 512x512 처럼 작게 해 보세요."
                 )
             raise RuntimeError(f"게이트웨이에 연결하지 못했습니다: {e}")
+
+
+def download(url, timeout=300):
+    """게이트웨이가 준 파일 주소. 사내 주소면 프록시 없이 바로, 바로 안 되는 바깥 주소면 PC 의 프록시 설정으로 받는다."""
+    try:
+        with DIRECT.open(url, timeout=30) as res:
+            return res.read()
+    except urllib.error.HTTPError:
+        raise
+    except (urllib.error.URLError, TimeoutError):
+        with urllib.request.urlopen(url, timeout=timeout) as res:
+            return res.read()
 
 
 def save_video(job_id, folder):
@@ -255,8 +273,7 @@ def call(name, a):
         if item.get("b64_json"):
             f.write_bytes(base64.b64decode(item["b64_json"]))
         elif item.get("url"):
-            with urllib.request.urlopen(item["url"], timeout=300) as res:
-                f.write_bytes(res.read())
+            f.write_bytes(download(item["url"]))
         else:
             raise RuntimeError("이미지 응답에 데이터가 없습니다.")
         return f"이미지를 저장했습니다: {f}"

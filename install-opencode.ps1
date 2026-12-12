@@ -267,10 +267,12 @@ function Read-OpenCodeConfig([string]$path) {
 }
 
 function Find-OpenCode {
+  # 공식 OpenCode(npm)가 같이 깔린 PC 에서도 MoruDesk 의 CLI 로 서버를 다시 켜고 시험한다.
+  $own = "$env:LOCALAPPDATA\Programs\MoruDesk\resources\opencode-cli.exe"
+  if (Test-Path -LiteralPath $own) { return $own }
   $c = Get-Command opencode -ErrorAction SilentlyContinue
   if ($c) { return $c.Source }
   foreach ($p in @(
-      "$env:LOCALAPPDATA\Programs\MoruDesk\resources\opencode-cli.exe",
       "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe",
       "$env:APPDATA\npm\opencode.cmd",
       "$env:USERPROFILE\.opencode\bin\opencode.exe")) {
@@ -444,6 +446,7 @@ if ($appManaged) {
   Step '이미지·영상·음성 도구 등록'
   $mcpPython = @(
     (Join-Path $env:LOCALAPPDATA 'MultiCode\python\python.exe'),
+    "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe",
     (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\python\python.exe') -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName)
   ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
   if (-not $mcpPython) { $mcpPython = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1).Source }

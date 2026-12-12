@@ -32,7 +32,10 @@ $Root    = Join-Path $env:LOCALAPPDATA 'MultiCode'
 $PyDir   = Join-Path $Root 'python'
 $BinDir  = Join-Path $Root 'bin'
 $Marker  = 'multicode-runtime.txt'
-$Libs    = @('pandas', 'duckdb', 'openpyxl', 'xlsxwriter', 'xlrd', 'python-docx', 'python-pptx', 'pypdf', 'matplotlib')
+# 묶음 없이 PC 의 Python 을 쓸 때 pip 로 넣는 것. runtime\requirements.txt 와 같은 목록 (pip 제외, CI 가 확인).
+# pip 는 하나만 실패해도 전부 안 넣으므로, 꼭 필요한 것과 나머지를 나눠 설치한다.
+$Libs    = @('pandas', 'pyarrow', 'python-calamine', 'charset-normalizer', 'duckdb', 'openpyxl', 'xlsxwriter', 'xlrd', 'python-docx', 'python-pptx', 'pypdf', 'matplotlib')
+$MoreLibs = @('pypdfium2', 'pdfplumber', 'python-hwpx', 'pywin32', 'seaborn', 'plotly', 'scipy', 'statsmodels', 'scikit-learn')
 $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Installed-Version {
@@ -51,7 +54,7 @@ function Zip-Version($path) {
 function Bytes-Text($c) { if ($c -is [byte[]]) { [Text.Encoding]::UTF8.GetString($c) } else { "$c" } }
 
 # MoruDesk 데스크톱 앱 setup 에는 파이썬이 들어 있고, 앱이 켜질 때 mc-python 을 등록한다. 그 경우 따로 설치하지 않는다.
-$appPython = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\python\python.exe') -ErrorAction SilentlyContinue | Select-Object -First 1
+$appPython = Get-ChildItem "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe", "$env:LOCALAPPDATA\Programs\*\resources\python\python.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($appPython) {
   Ok "MoruDesk 앱에 들어 있는 파이썬을 사용합니다: $($appPython.DirectoryName)"
   return
@@ -125,6 +128,10 @@ if (-not $pyExe) {
     Warn "휴대용 파이썬이 없어 PC 의 Python 을 씁니다: $($sys.Source)"
     & $sys.Source -m pip install --user --quiet --disable-pip-version-check @Libs
     if ($LASTEXITCODE -ne 0) { Warn 'pip 설치 실패. 인터넷 연결을 확인하세요.' }
+    foreach ($lib in $MoreLibs) {
+      & $sys.Source -m pip install --user --quiet --disable-pip-version-check $lib
+      if ($LASTEXITCODE -ne 0) { Warn "$lib 을(를) 설치하지 못했습니다. 이 라이브러리를 쓰는 기능만 빠집니다." }
+    }
     $pyExe = $sys.Source
   } else {
     Warn '파이썬을 설치하지 못했습니다. multicode-python-win64.zip 을 install.cmd 옆에 두고 다시 실행하세요.'

@@ -212,11 +212,22 @@ if (Test-Gateway) {
 $savedUrl = [Environment]::GetEnvironmentVariable('LITELLM_BASE_URL', 'User')
 $savedKey = [Environment]::GetEnvironmentVariable('LITELLM_API_KEY', 'User')
 $installed = $savedKey -and $savedUrl -and ($savedUrl.TrimEnd('/') -eq $GatewayUrl)
+$why = '처음 연결: 설치를 시작합니다'
+if ($installed) {
+  # 주소가 같아도 관리자가 키를 바꿔 새 config.json 을 줬거나, 설정 파일이 없거나 게이트웨이 항목이 없으면 다시 설치한다.
+  $siteKey = if ($json -and $json.apiKey -and "$($json.apiKey)" -notmatch '^sk-\.\.\.$') { "$($json.apiKey)" } else { '' }
+  $openCodeJson = Join-Path $env:USERPROFILE '.config\opencode\opencode.json'
+  $hasGateway = (Test-Path -LiteralPath $openCodeJson) -and ((Get-Content -LiteralPath $openCodeJson -Raw -Encoding UTF8) -match '"litellm"')
+  if ($siteKey -and $siteKey -cne $savedKey) { $installed = $false; $why = 'config.json 의 키가 바뀌어 다시 설정합니다' }
+  elseif (-not $hasGateway) { $installed = $false; $why = '설정 파일이 없거나 게이트웨이 설정이 빠져 다시 설정합니다' }
+}
 if (-not $installed -and -not $NoInstall) {
-  Step '처음 연결: 설치를 시작합니다'
+  Step $why
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptDir 'install-opencode.ps1') -GatewayUrl $GatewayUrl
   # install-opencode.ps1 이 이미 신고 링크를 보여 줬으므로 여기서는 다시 보이지 않는다.
   if ($LASTEXITCODE -ne 0) { $script:InstallFailed = $true; throw '설치에 실패했습니다. 위 메시지를 확인하세요.' }
+  # 아래에서 띄우는 앱이 이 창의 예전 값이 아니라 방금 저장한 키와 주소를 받게 한다.
+  foreach ($n in 'LITELLM_API_KEY', 'LITELLM_BASE_URL') { Set-Item "env:$n" ([Environment]::GetEnvironmentVariable($n, 'User')) }
 }
 
 # ---------------------------------------------------------------- 8. 프로그램 실행
