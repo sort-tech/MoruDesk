@@ -138,6 +138,27 @@ class Data(unittest.TestCase):
         self.assertEqual(ax.get_xticklabels()[0].get_rotation(), 45)   # 겹치던 달 이름은 기울인다
         self.assertEqual(ax.yaxis.get_major_formatter()(12_000_000), "12,000,000")
 
+    def test_chart_of_rows_not_added_up_is_refused(self):
+        # 월별 매출을 물었는데 첫 숫자 열(수량)을 200행 그대로 꺾은선으로 그린 일이 있다
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        days = list(self.pd.to_datetime([f"2026-01-{d:02}" for d in range(1, 11)] * 2))
+        for draw in (lambda ax: ax.plot(sorted(days), range(20)), lambda ax: ax.bar(["서울", "부산", "서울"], [1, 2, 3]),
+                     lambda ax: ax.barh(["서울", "부산", "서울"], [1, 2, 3])):
+            fig, ax = plt.subplots()
+            draw(ax)
+            with self.assertRaisesRegex(ValueError, "합치지 않은 원본 행"):
+                self.mc.save_chart(fig, Path(self.dir.name) / "x.png")
+        for draw in (lambda ax: [ax.bar(["서울", "부산"], [1, 2]), ax.bar(["서울", "부산"], [3, 4], bottom=[1, 2])],
+                     lambda ax: [ax.plot(days[:10], range(10)), ax.plot(days[:10], range(10)), ax.axvline(days[3])],
+                     lambda ax: ax.plot(days, range(20), "o", linestyle="None"), lambda ax: ax.hist([1, 1, 2, 3, 3, 3]),
+                     lambda ax: ax.pie([1, 2, 3])):
+            fig, ax = plt.subplots()
+            draw(ax)
+            quiet(self.mc.save_chart, fig, Path(self.dir.name) / "y.png")
+        plt.close("all")
+
     def test_show_keeps_the_numbers_readable(self):
         df = self.pd.DataFrame({"코드": ["00123", "00124"], "연도": [2026, 2026], "금액": [17556000, -300], "비율": [12.5, None]})
         _, said = quiet(self.mc.show, df)
@@ -346,6 +367,22 @@ class Startup(unittest.TestCase):
         self.assertIn("700 00123", out)
         self.assertIn("앞의 0", err)
         self.assertEqual(err.count("시트가 2개 있습니다: 주문, 품목 & 단가"), 1)
+
+    def test_plain_savefig_gets_the_same_chart_checks(self):
+        (self.home / "매출.csv").write_text("지역,수량,금액\n서울,1,20000000\n부산,2,30000000\n서울,3,40000000\n", encoding="utf-8")
+        out, _ = self.run_script(
+            "import mc_data as mc, matplotlib.pyplot as plt\ndf = mc.read('매출.csv')\n"
+            "for save in (lambda f: f.savefig('a.png'), lambda f: plt.savefig('a.png')):\n"
+            "    fig, ax = plt.subplots(); ax.bar(df['지역'], df['수량'])\n"
+            "    try: save(fig)\n"
+            "    except ValueError as e: print(e)\n"
+            "t = df.groupby('지역', as_index=False)['금액'].sum()\n"
+            "fig, ax = plt.subplots(); ax.bar(t['지역'], t['금액']); fig.savefig('b.png')\n"
+            "print(ax.yaxis.get_major_formatter()(12_000_000))")
+        self.assertEqual(out.count("매출.csv: 지역, 수량, 금액"), 2)
+        self.assertFalse((self.home / "a.png").exists())
+        self.assertTrue((self.home / "b.png").is_file())
+        self.assertIn("12,000,000", out)
 
     def test_missing_file_still_fails_as_usual(self):
         out, _ = self.run_script("import pandas as pd\nfor f in (pd.read_csv, pd.read_excel):\n    try: f('none.xlsx')\n    except FileNotFoundError: print('ok')")
