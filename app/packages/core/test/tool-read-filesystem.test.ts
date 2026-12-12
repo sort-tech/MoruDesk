@@ -380,6 +380,16 @@ describe("ReadToolFileSystem", () => {
     }),
   )
 
+  // MoruDesk: a small model pages through a whole table when told to continue at the next offset.
+  test("points a cut table at a script instead of the next page", () => {
+    const page = { type: "text", content: "a,b", offset: 1, lineCount: 1, next: 2 } as const
+    const table = ReadTool.toModelContent("C:\\data\\sales.CSV", undefined, page)
+    expect(table).toContain('df = mc.read("C:/data/sales.CSV")')
+    expect(table).not.toContain("Continue reading")
+    expect(ReadTool.toModelContent("notes.txt", undefined, page)).toContain("Continue reading with offset: 2")
+    expect(ReadTool.toModelContent("sales.csv", undefined, { ...page, next: undefined })).toBe("Read file sales.csv, lines 1-1\n1: a,b")
+  })
+
   test("keeps UTF-8 when the start is UTF-8 but the read cut a character", () => {
     const bytes = new TextEncoder().encode("서울")
     expect(ReadToolFileSystem.textEncoding(bytes.subarray(0, 4), false)).toBe("utf-8")

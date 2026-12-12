@@ -373,6 +373,10 @@ const tooLarge = (line: ReadToolFileSystem.OversizedLine, next: number | undefin
   `Line ${line.line} is ${size(line.bytes)}, more than the ${size(ReadToolFileSystem.MAX_READ_BYTES)} one read returns, so it isn't shown.` +
   (next === undefined ? "" : ` Continue reading with offset: ${next}.`)
 
+// MoruDesk: told to continue at the next offset, a small model pages through a table of any length 20 rows at a time and
+// runs out of room before it answers.
+const dataTable = /\.(csv|tsv)$/i
+
 const mediaKind = (mime: string) => {
   if (mime === "application/pdf") return "PDF"
   if (mime.startsWith("audio/")) return "Audio"
@@ -433,6 +437,11 @@ export const toModelContent = (
       (pastEnd ? ` (offset ${offset} is past the end; the file has ${total} ${total === 1 ? "line" : "lines"})` : ""),
   ]
   lines.forEach((line, index) => content.push(`${start + index}: ${line}`))
-  if (output.next !== undefined) content.push(`[Output truncated. Continue reading with offset: ${output.next}]`)
+  if (output.next !== undefined)
+    content.push(
+      dataTable.test(path)
+        ? `[Output truncated: more rows follow from line ${output.next}. This is a data file, so do not read it page by page. Write a script that reads the whole file (import mc_data as mc; df = mc.read("${path.replaceAll("\\", "/")}")) and run it with mc-python.]`
+        : `[Output truncated. Continue reading with offset: ${output.next}]`,
+    )
   return content.join("\n")
 }
