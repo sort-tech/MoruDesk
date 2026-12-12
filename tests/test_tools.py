@@ -93,6 +93,24 @@ class Data(unittest.TestCase):
         sheets, _ = quiet(self.mc.read, self.file("tab2.xls", "지역\t금액\n서울\t1200\n"), sheet=None)
         self.assertEqual(list(sheets), ["Sheet1"])
 
+    def test_show_keeps_the_numbers_readable(self):
+        df = self.pd.DataFrame({"코드": ["00123", "00124"], "연도": [2026, 2026], "금액": [17556000, -300], "비율": [12.5, None]})
+        _, said = quiet(self.mc.show, df)
+        self.assertEqual(said.splitlines(), ["| 코드 | 연도 | 금액 | 비율 |", "|---|---|---|---|", "| 00123 | 2026 | 17,556,000 | 12.5 |", "| 00124 | 2026 | -300 |  |"])
+
+    def test_save_puts_a_real_chart_in_the_workbook(self):
+        from openpyxl import load_workbook
+        df = self.pd.DataFrame({"지역": ["서울", "부산", "합계"], "금액": [10, 20, 30]})
+        for kind in ("bar", "line", "pie"):
+            path = Path(self.dir.name) / f"{kind}.xlsx"
+            quiet(self.mc.save, df, path, chart=kind)
+            sheet = load_workbook(path).active
+            self.assertEqual([c.value for c in sheet["B"]], ["금액", 10, 20, 30])
+            self.assertEqual(len(sheet._charts), 1)
+            self.assertEqual(sheet._charts[0].series[0].val.numRef.f, "'Sheet1'!$B$2:$B$3")   # 합계 행은 빠진다
+        _, said = quiet(self.mc.save, self.pd.DataFrame({"a": ["x"]}), Path(self.dir.name) / "n.xlsx", chart="bar")
+        self.assertIn("차트를 넣지 못했습니다", said)
+
     def test_duckdb_folder_with_an_apostrophe(self):
         folder = Path(self.dir.name) / "O'Brien 홍"
         (folder / "duckdb_extensions").mkdir(parents=True)
@@ -184,8 +202,11 @@ class Startup(unittest.TestCase):
         self.assertEqual(out.strip(), "3")   # 값은 그대로
         for part in ("encoding='cp949'", "mc.to_number(df['금액'])", "(2,000) 은 음수", "mc.drop_total_rows(df)", "서울 소계"):
             self.assertIn(part, err)
-        _, err = self.run_script("import mc_data as mc\nmc.read('매출.csv')")
+        out, err = self.run_script("import mc_data as mc\nmc.read('매출.csv'); print('끝')")
         self.assertNotIn("[알림]", err)   # mc_data 안에서 부른 pandas 에는 알리지 않는다
+        self.assertRegex(out, "끝\n.알림. 매출.csv 에 소계·합계 행이 있는데 빼지 않았습니다 .서울 소계")   # 안 빼고 끝나면 마지막에 알린다
+        out, _ = self.run_script("import mc_data as mc\nmc.preview('매출.csv'); mc.drop_total_rows(mc.read('매출.csv'))")
+        self.assertNotIn("빼지 않았습니다", out)
         with self.assertRaises(AssertionError):   # 끄면 원래대로 오류
             self.run_script("import pandas as pd\npd.read_csv('매출.csv')", MC_PYTHON_PLAIN="1")
 

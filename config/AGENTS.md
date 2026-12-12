@@ -27,8 +27,8 @@ df["금액"] = mc.to_number(df["금액"])                             # "1,200" 
 df["일자"] = mc.to_date(df["일자"])                               # 월별은 df["일자"].dt.strftime("%Y-%m") 로 묶는다
 결과 = df.groupby("지역", as_index=False)["금액"].sum()
 mc.check_total("금액", df["금액"].sum(), 결과["금액"].sum())       # 검산: 불일치면 고친다
-print(결과.to_string(index=False))
-mc.save(결과, "지역별.xlsx")
+mc.show(결과)                                                      # 결과 표. 답에는 이 출력을 그대로 옮긴다 (숫자를 다시 쓰지 않는다)
+mc.save(결과, "지역별.xlsx", chart="bar")                          # 엑셀 저장. chart="bar"/"line"/"pie" 를 주면 엑셀 안에 차트도 들어간다
 mc.chart_style(); fig, ax = plt.subplots(figsize=(8, 4))          # 차트: ax.bar / ax.plot / ax.pie
 ax.bar(결과["지역"], 결과["금액"]); mc.krw_axis(ax); ax.set_title("지역별 금액")
 mc.save_chart(fig, "지역별.png")
@@ -36,7 +36,7 @@ mc.save_chart(fig, "지역별.png")
 - 차트와 그래프는 반드시 이렇게 mc-python 으로 그린다. generate_image 로 만들면 값이 지어낸 그림이 된다.
 - 찾는 열(단가 등)이 없으면 없다고 답하기 전에 다른 시트를 확인한다. 시트끼리는 `df.merge(다른표, on="품목코드")` 로 합친다.
 - 실행 결과에 `[알림]` 이나 오류가 나오면 그 말대로 고쳐 다시 실행한다. 오류가 남은 채로 끝내지 않는다.
-- 엑셀 안에 넣는 차트의 범위에는 합계 행을 넣지 않는다.
+- "엑셀 안에 차트"는 그림 파일을 붙이지 말고 위의 `mc.save(..., chart=...)` 로 넣는다.
 - 끝나면 실제 숫자(지점별 합계 등)를 표로 보여준다. "(합계)" 같은 빈 칸으로 보고하지 않는다.
 - 통계·예측·큰 파일(수백 MB)·대시보드는 data-analysis 스킬을 불러 그 방법대로 한다.
 

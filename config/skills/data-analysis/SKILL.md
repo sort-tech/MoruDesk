@@ -42,7 +42,8 @@ sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.exp
 | 소계·합계·총계 행 빼기 (안 빼면 두 번 더해짐) | `df = mc.drop_total_rows(df)` |
 | 엑셀 병합 셀 채우기 | `df = mc.fill_merged(df, ["지역", "부서"])` |
 | 검산 | `mc.check_total("매출", 원본합계, 결과합계)` |
-| 저장 (CSV 는 엑셀에서 안 깨지는 utf-8-sig) | `mc.save(df, "결과.xlsx")` |
+| 결과 표 출력 (마크다운, 천 단위 쉼표. 답에 그대로 옮긴다) | `mc.show(df)` |
+| 저장 (CSV 는 엑셀에서 안 깨지는 utf-8-sig) | `mc.save(df, "결과.xlsx")` · 엑셀 안에 차트까지: `mc.save(df, "결과.xlsx", chart="bar")` (`"line"`, `"pie"`) |
 | 금액 표시 (`12.3억`, `4,560만`) | `mc.krw(값)` · 그래프 축: `mc.krw_axis(ax)` |
 | 그래프 준비 (한글 글꼴·모양) | `mc.chart_style()` → 그린 뒤 `mc.save_chart(fig, "이름.png")` |
 | 대화형 HTML 차트 | `mc.save_html(plotly그림, "이름.html", title="...")` |

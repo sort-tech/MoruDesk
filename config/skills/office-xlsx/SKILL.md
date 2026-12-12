@@ -36,6 +36,8 @@ openpyxl 로 머리글 굵게(`Font(bold=True)`), 열 너비(`ws.column_dimensio
 원본은 덮어쓰지 말고 `generated/` 에 저장한 뒤 경로와 핵심 숫자를 알려준다.
 
 ## 엑셀 안에 차트
+표 하나와 차트면 한 줄로 된다(합계 행은 차트에서 빠진다): `mc.save(summary, "집계결과.xlsx", chart="bar")` — `"line"`, `"pie"` 도 된다.
+시트가 여럿이거나 모양을 직접 정할 때만 openpyxl 로 만든다:
 ```python
 from openpyxl import load_workbook
 from openpyxl.chart import BarChart, Reference

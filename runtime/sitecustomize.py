@@ -84,7 +84,7 @@ def _check_table(df, name):
             + (f" {minus.iloc[0]} 은 음수입니다." if len(minus) else "")
             + f" import mc_data as mc 한 뒤 df['{c}'] = mc.to_number(df['{c}']) 로 바꾸세요."
         )
-    mask = mc.total_rows(part, words) if words else None
+    mask = getattr(mc, "_total_mask", mc.total_rows)(part, words) if words else None
     if mask is not None and mask.any() and not mask.all():
         found = [str(v).strip() for c in words for v in part.loc[mask, c].dropna() if mc.TOTAL.fullmatch(str(v)) or mc.TOTAL_OF.fullmatch(str(v))]
         _say(

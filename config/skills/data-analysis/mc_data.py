@@ -9,6 +9,7 @@
 # 들어 있다. 없는 라이브러리는 쓰는 함수에서만 필요하므로, 없으면 그 함수만 대신 방법으로 동작한다.
 from __future__ import annotations
 
+import atexit
 import codecs
 import csv
 import io
@@ -77,7 +78,29 @@ def count_rows(path):
 
 # ---------------------------------------------------------------- 읽기
 
+_unchecked = {}   # 스크립트가 읽은 표에 있는 합계 행 {파일 이름: [적힌 말]}. 빼거나 확인하면 비운다
+
+
+@atexit.register
+def _say_left_totals():
+    for name, words in _unchecked.items():
+        print(f"[알림] {name} 에 소계·합계 행이 있는데 빼지 않았습니다 ({', '.join(words[:4])}). 위 결과에 두 번 더해진 값이 있으니 "
+              "df = mc.drop_total_rows(df) 를 읽은 바로 다음에 넣고 다시 실행하세요.")
+
+
 def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
+    """CSV·엑셀·parquet·JSON 을 읽는다. 합계 행을 빼지 않고 스크립트가 끝나면 알려 준다."""
+    out = _read(path, sheet, header, usecols, nrows, **kw)
+    if sys._getframe(1).f_globals.get("__name__") == "__main__" and nrows is None:
+        for df in out.values() if isinstance(out, dict) else [out]:
+            part = df if len(df) <= 100_000 else pd.concat([df.head(50_000), df.tail(50_000)])
+            words = _total_words(part)
+            if words:
+                _unchecked[Path(path).name] = words
+    return out
+
+
+def _read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
     """CSV·TSV·엑셀을 빠르게 읽는다. CSV 는 인코딩·구분자를 알아서 찾고 pyarrow 로, 엑셀은 calamine 으로 읽는다.
     sheet=None 이면 엑셀의 모든 시트를 {시트이름: 표} 로 돌려준다."""
     p = Path(path)
@@ -284,8 +307,20 @@ TOTAL_OF = re.compile(r".*\S(?:\s*소계|\s+(?:소\s계|총?합\s?계|총\s?계|
 _NOTE_COLUMN = re.compile(r"비고|메모|적요|설명|내용|참고|note|memo|remark|comment|description", re.I)
 
 
+def _total_words(df, columns=None):
+    """합계 행에 적힌 말 (겹치지 않게)."""
+    cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    rows = df.loc[_total_mask(df, columns)]
+    return list(dict.fromkeys(str(v).strip() for c in cols for v in rows[c].dropna() if TOTAL.fullmatch(str(v)) or TOTAL_OF.fullmatch(str(v))))
+
+
 def total_rows(df: pd.DataFrame, columns=None) -> pd.Series:
     """'소계·합계·총계·계·Total' 이나 '서울 소계'·'합계(천원)' 이라고 적힌 행 (그대로 더하면 두 번 더해진다)."""
+    _unchecked.clear()
+    return _total_mask(df, columns)
+
+
+def _total_mask(df, columns=None):
     cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
     mask = pd.Series(False, index=df.index)
     for c in cols:
@@ -299,8 +334,7 @@ def total_rows(df: pd.DataFrame, columns=None) -> pd.Series:
 def drop_total_rows(df: pd.DataFrame, columns=None) -> pd.DataFrame:
     mask = total_rows(df, columns)
     if mask.any():
-        cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
-        names = list(dict.fromkeys(str(v).strip() for c in cols for v in df.loc[mask, c].dropna() if TOTAL.fullmatch(str(v)) or TOTAL_OF.fullmatch(str(v))))
+        names = _total_words(df, columns)
         print(f"[알림] 소계·합계 행 {int(mask.sum())}개를 빼고 계산합니다: {', '.join(names[:8])}{' …' if len(names) > 8 else ''}")
     return df.loc[~mask].copy()
 
@@ -344,8 +378,67 @@ def check_total(label, expected, actual, tolerance=None):
 
 # ---------------------------------------------------------------- 저장
 
-def save(df: pd.DataFrame, name, index=False) -> Path:
-    """generated/ 에 저장. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet."""
+def show(df: pd.DataFrame) -> None:
+    """결과 표를 마크다운으로 출력한다. 답에 그대로 옮기면 된다 (숫자에 천 단위 쉼표)."""
+    def cell(v, plain):
+        if pd.isna(v):
+            return ""
+        if isinstance(v, bool) or plain or not hasattr(v, "__round__"):
+            return str(v).replace("|", "\\|")
+        return f"{v:,.2f}".rstrip("0").rstrip(".") if v != round(v) else f"{int(v):,}"
+
+    plain = [bool(re.search(r"(코드|번호|연도|년도|년|월|일|id|no|year|month)$", str(c), re.I)) for c in df.columns]
+    print("| " + " | ".join(map(str, df.columns)) + " |")
+    print("|" + "---|" * len(df.columns))
+    for row in df.head(60).itertuples(index=False):
+        print("| " + " | ".join(cell(v, p) for v, p in zip(row, plain)) + " |")
+    if len(df) > 60:
+        print(f"(모두 {len(df):,}줄 가운데 앞 60줄. 전체는 mc.save 로 저장한다)")
+
+
+def _excel_chart(path, df, kind):
+    """저장한 엑셀의 표 옆에 엑셀 차트를 넣는다. 첫 글자 열이 이름, 숫자 열이 값. 합계 행은 범위에서 뺀다."""
+    from openpyxl import load_workbook
+    from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+
+    values = [i for i, c in enumerate(df.columns) if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
+    names = [i for i in range(df.shape[1]) if i not in values] or [0]
+    values = [i for i in values if i != names[0]]
+    rows = len(df)
+    mask = _total_mask(df)
+    while rows and mask.iloc[rows - 1]:
+        rows -= 1
+    if not values or not rows or kind not in ("bar", "line", "pie"):
+        print("[알림] 차트를 넣지 못했습니다: 숫자 열이 있어야 하고 chart 는 'bar', 'line', 'pie' 중 하나입니다.")
+        return
+    book = load_workbook(path)
+    ws = book.active
+    chart = {"bar": BarChart, "line": LineChart, "pie": PieChart}[kind]()
+    for i in values[:1] if kind == "pie" else values[:6]:
+        chart.add_data(Reference(ws, min_col=i + 1, min_row=1, max_row=rows + 1), titles_from_data=True)
+    chart.set_categories(Reference(ws, min_col=names[0] + 1, min_row=2, max_row=rows + 1))
+    chart.title = f"{df.columns[names[0]]}별 {df.columns[values[0]]}"
+    chart.width, chart.height = 18, 9
+    if kind == "pie":
+        from openpyxl.chart.label import DataLabelList
+        chart.dataLabels = DataLabelList(showPercent=True, showVal=False, showSerName=False, showCatName=False, showLeaderLines=False)
+    else:
+        chart.x_axis.delete = chart.y_axis.delete = False   # 없으면 새 엑셀에서 축 글자가 안 보인다
+        chart.y_axis.number_format = "#,##0"
+        if len(values) == 1:
+            chart.legend = None
+    for i in values:
+        for (c,) in ws.iter_rows(min_row=2, min_col=i + 1, max_col=i + 1):
+            c.number_format = "#,##0.##" if pd.api.types.is_float_dtype(df.iloc[:, i]) else "#,##0"
+    for i in range(1, df.shape[1] + 1):
+        ws.column_dimensions[ws.cell(1, i).column_letter].width = 16
+    ws.add_chart(chart, f"{ws.cell(1, df.shape[1] + 2).column_letter}2")
+    book.save(path)
+
+
+def save(df: pd.DataFrame, name, index=False, chart=None) -> Path:
+    """generated/ 에 저장. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet.
+    엑셀 안에 차트도 넣으려면 chart="bar" (또는 "line", "pie")."""
     p = Path(name)
     if not p.is_absolute() and p.parts[:1] != ("generated",):
         p = GENERATED / p
@@ -353,6 +446,8 @@ def save(df: pd.DataFrame, name, index=False) -> Path:
     ext = p.suffix.lower()
     if ext == ".xlsx":
         df.to_excel(p, index=index)
+        if chart:
+            _excel_chart(p, df if not index else df.reset_index(), chart)
     elif ext == ".parquet":
         df.to_parquet(p, index=index)
     else:
