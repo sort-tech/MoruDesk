@@ -62,6 +62,7 @@ import { isInterruptedError } from "../timeline/turn-phase-machine"
 import { attached, deduplicateAttached, typeLabel } from "../components/message-file"
 import { resolveAttachmentMediaTarget } from "./attachment-media-machine"
 import { createAttachmentMedia } from "./attachment-media"
+import { markDocumentPaths } from "./document-links"
 import {
   createCompactionEntranceState,
   DISPOSED_COMPACTION_ENTRANCE_EVENT,
@@ -245,7 +246,8 @@ function createPacedValue(getValue: () => string, live?: () => boolean) {
 
 export function PacedMarkdown(props: { text: string; cacheKey: string; streaming: boolean }) {
   const value = createPacedValue(
-    () => props.text,
+    // MultiCode: a finished answer's document paths become links.
+    () => (props.streaming ? props.text : markDocumentPaths(props.text)),
     () => props.streaming,
   )
 

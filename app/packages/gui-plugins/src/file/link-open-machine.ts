@@ -11,6 +11,8 @@ export type LinkResolution =
   | { readonly kind: "picker"; readonly query: string }
   /** An HTML file the browser pane can load. */
   | { readonly kind: "browser"; readonly path: string }
+  /** MultiCode: a document no viewer here can show; the computer's own program for it opens it. */
+  | { readonly kind: "program"; readonly path: string }
   | { readonly kind: "file"; readonly path: string; readonly selection?: LineRange }
 
 /**
@@ -109,6 +111,7 @@ export type LinkOpenEffect =
     }
   | { readonly type: "open-picker"; readonly query: string; readonly background: boolean }
   | { readonly type: "open-browser"; readonly path: string }
+  | { readonly type: "open-program"; readonly path: string }
   | { readonly type: "toast-failed"; readonly path: string; readonly error?: string }
   | { readonly type: "toast-timeout"; readonly path: string }
 
@@ -210,6 +213,8 @@ function resolved(state: Extract<LinkOpenState, { status: "resolving" }>, resolu
     return finish(state, [{ type: "open-picker", query: resolution.query, background: state.background }])
 
   if (resolution.kind === "browser") return finish(state, [{ type: "open-browser", path: resolution.path }])
+
+  if (resolution.kind === "program") return finish(state, [{ type: "open-program", path: resolution.path }])
 
   return {
     state: {

@@ -15,6 +15,10 @@ describe("inlineCodeKind", () => {
     "Makefile:12",
     "lnx:/home/me/out/video.mp4",
     "win:C:\\Users\\me\\a.png",
+    "C:\\Users\\me\\Documents\\기본 프로젝트\\generated\\개인정보동의서.hwpx",
+    "C:\\Program Files\\a b\\run.log",
+    "generated/지역별 매출.xlsx",
+    "2026년 보고서.pptx",
   ])("treats %s as a possible path", (text) => {
     expect(inlineCodeKind(text)).toBe("path")
   })
@@ -33,6 +37,11 @@ describe("inlineCodeKind", () => {
     "ftp://x/y",
     "\\\\host\\share\\x.ts",
     "//host/share/x.ts",
+    "\\\\host\\my share\\x.docx",
+    "npm run build",
+    "cat a.txt | sort",
+    "C:\\Program Files\\a b",
+    "const a = b.c",
   ])("leaves %s as code", (text) => {
     expect(inlineCodeKind(text)).toBeUndefined()
   })

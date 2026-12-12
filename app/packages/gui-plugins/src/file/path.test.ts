@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { openInAppParentPath, resolveOpenInAppPath } from "./path"
+import { openInAppParentPath, opensInProgram, resolveOpenInAppPath } from "./path"
 
 describe("resolveOpenInAppPath", () => {
   test("joins relative paths using the workspace separator", () => {
@@ -26,5 +26,28 @@ describe("openInAppParentPath", () => {
     expect(openInAppParentPath("C:\\file.ts")).toBe("C:\\")
     expect(openInAppParentPath("C:\\workspace\\file.ts")).toBe("C:\\workspace")
     expect(openInAppParentPath("\\\\server\\share\\file.ts")).toBe("\\\\server\\share")
+  })
+})
+
+describe("opensInProgram", () => {
+  test.each(["C:/Users/me/기본 프로젝트/동의서.hwpx", "generated/a.HWP", "/tmp/b.doc", "b.docx", "c.xls", "d.ppt"])(
+    "%s",
+    (path) => {
+      expect(opensInProgram(path)).toBe(true)
+    },
+  )
+
+  test.each([
+    "a.xlsx",
+    "a.pptx",
+    "a.pdf",
+    "a.exe",
+    "a.bat",
+    "a.hwpx.lnk",
+    "a.docm",
+    "//host/share/a.hwp",
+    "lnx:/home/me/a.hwp",
+  ])("not %s", (path) => {
+    expect(opensInProgram(path)).toBe(false)
   })
 })

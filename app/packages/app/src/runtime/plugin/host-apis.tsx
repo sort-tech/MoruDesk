@@ -602,12 +602,20 @@ export function createPluginAttachment(apis: HostApis) {
     return ref
   }
 
+  // MultiCode: the sidebar opens a session as a preview, which no stored tab holds until the person writes in it. Its
+  // panels and browser work as any open session's do: a file link in its answer opens beside it.
+  const shownTabs = createMemo((): readonly Tab[] => {
+    const shown = tabs.preview()
+
+    return shown && !tabs.store.some((tab) => tabKey(tab) === tabKey(shown)) ? [...tabs.store, shown] : [...tabs.store]
+  })
+
   const sessions = createMemo(() => {
-    const owned = new Set(tabs.store.filter((tab) => tab.type === "session").map(tabKey))
+    const owned = new Set(shownTabs().filter((tab) => tab.type === "session").map(tabKey))
     Array.from(refs).forEach(([key, ref]) => {
       if (!owned.has(ref.tab)) refs.delete(key)
     })
-    tabs.store.forEach((tab) => {
+    shownTabs().forEach((tab) => {
       if (tab.type !== "session") return
       const target = server(tab.server)
 
@@ -655,7 +663,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   // The ref outlives the route that made it, so its root comes from the tab that owns it rather than its routed ID.
   const panelSessionID = (session: SessionRef) => {
-    const tab = tabs.store.find((item) => tabKey(item) === session.tab)
+    const tab = shownTabs().find((item) => tabKey(item) === session.tab)
 
     return tab?.type === "session" ? tab.sessionId : session.id
   }
@@ -711,7 +719,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const shellTab = (session: SessionRef) =>
-    findSessionTab(tabs.store, ServerConnection.Key.make(session.server.id), session.id)
+    tabs.sessionTab(ServerConnection.Key.make(session.server.id), session.id)
 
   const sideOpened = (session: SessionRef) => !!tabs.region(shellTab(session), "side")
 
@@ -743,7 +751,7 @@ export function createPluginAttachment(apis: HostApis) {
     sideRegion.state = next.state
     next.effects.forEach((effect) =>
       tabs.setRegion(
-        tabs.store.find((tab) => tabSessions(tab).includes(effect.session)),
+        shownTabs().find((tab) => tabSessions(tab).includes(effect.session)),
         "side",
         false,
       ),
@@ -751,7 +759,7 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   createComputed(() => {
-    const opened = new Set(tabs.store.flatMap((tab) => (tabs.region(tab, "side") ? tabSessions(tab) : [])))
+    const opened = new Set(shownTabs().flatMap((tab) => (tabs.region(tab, "side") ? tabSessions(tab) : [])))
 
     untrack(() => dispatchSide({ type: "sync", opened }))
   })

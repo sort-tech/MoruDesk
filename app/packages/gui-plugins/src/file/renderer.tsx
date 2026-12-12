@@ -74,7 +74,14 @@ import {
   type OpenInAppEffect,
   type OpenInAppEvent,
 } from "./open-in-app-machine"
-import { fileTabId, fileTabPath, isFileTab, openInAppParentPath } from "./path"
+import {
+  fileTabId,
+  fileTabPath,
+  isFileTab,
+  openInAppParentPath,
+  opensInProgram,
+  resolveOpenInAppPath,
+} from "./path"
 import {
   createPickerState,
   pickerBrowsing,
@@ -939,6 +946,14 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     if (effect.type === "open-browser") return open(routed, effect.path)
 
+    if (effect.type === "open-program")
+      return dispatchOpenInApp({
+        type: "launch.requested",
+        app: "finder",
+        target: resolveOpenInAppPath(screen.file.root, effect.path),
+        reveal: false,
+      })
+
     batch(() => {
       applySelection(routed, screen.file, effect.path, effect.selection)
       layout.open(key(screen.file, effect.path), routed, { background: effect.background })
@@ -963,19 +978,26 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
 
     // Absolute paths, links written relative to a document, and agent previews name one exact file.
     if (isAbsoluteLink(parsed.path) || link.base !== undefined || link.background)
-      return fileOrPage(direct, parsed.selection)
+      return fileOrPage(direct, parsed.selection, link.background)
 
     const target = await findFileLink({ files: screen.file, path: parsed.path, signal })
 
     if (target?.kind === "picker") return { kind: "picker", query: target.query }
 
     // With no match, the literal path still covers files the search index skips, such as an ignored `.env`.
-    return fileOrPage(target?.path ?? direct, parsed.selection)
+    return fileOrPage(target?.path ?? direct, parsed.selection, link.background)
   }
 
   // Browser documents stream from their origin, not through the file viewer's full-content read.
-  const fileOrPage = (path: string, selection: LineRange | undefined): LinkResolution =>
-    desktop && artifactKind(path) === "html" ? { kind: "browser", path } : { kind: "file", path, selection }
+  const fileOrPage = (path: string, selection: LineRange | undefined, background: boolean): LinkResolution => {
+    if (desktop && artifactKind(path) === "html") return { kind: "browser", path }
+
+    // MultiCode: only a person's click starts a program, and only for a file on this computer.
+    if (desktop && !background && sessions.current()?.server.local && opensInProgram(path))
+      return { kind: "program", path }
+
+    return { kind: "file", path, selection }
+  }
 
   onCleanup(() => {
     dispatchLink({ type: "disposed" })

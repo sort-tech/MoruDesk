@@ -141,7 +141,8 @@ function make(
     }),
     openPath: Effect.fn("DesktopFiles.openPath")(function* (target: string, application?: string) {
       if (!application) {
-        const error = yield* Effect.promise(() => shell.openPath(target))
+        // A clicked link names the file with `/`; a Windows program gets its Windows path.
+        const error = yield* Effect.promise(() => shell.openPath(path.normalize(target)))
 
         if (error) return yield* Effect.fail(new Error(error))
 

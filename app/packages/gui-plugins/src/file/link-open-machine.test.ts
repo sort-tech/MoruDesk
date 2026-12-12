@@ -192,6 +192,18 @@ describe("transitionLinkOpen", () => {
     ])
   })
 
+  test("a document without a viewer opens in its program, with no tab", () => {
+    expect(
+      replay([
+        click,
+        { type: "link.resolved", attempt: 1, route: here, resolution: { kind: "program", path: "a.hwpx" } },
+      ]).effects,
+    ).toEqual([
+      { type: "abort", attempt: 1 },
+      { type: "open-program", path: "a.hwpx" },
+    ])
+  })
+
   test("a rejected import, search or reread reports its error only where the user still is", () => {
     const failed: LinkOpenEvent = { type: "link.failed", attempt: 1, route: here, error: "network" }
 
