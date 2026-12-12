@@ -16,6 +16,14 @@ export function riskyCommand(command: string) {
   return RISKY.test(command) || HIDDEN.test(command)
 }
 
+/** The same without deleting, for a command the user told the model to delete with. */
+const DELETE_VERB = /(^|[\s;&|(`"'\\/])(rm|rmdir|unlink|shred|del|erase|remove-item|rd|ri|rimraf)(\.exe)?(?=$|[\s;&|)`"'])/gi
+const ENCODED = /\b(powershell|pwsh)(\.exe)?\b[^;&|]*\s-e(nc(odedcommand)?)?\s/i
+
+function riskyBesidesDeleting(command: string) {
+  return RISKY.test(command.replace(DELETE_VERB, "$1")) || ENCODED.test(command)
+}
+
 type Request = Pick<PermissionRequest, "action" | "resources" | "metadata">
 
 /** Actions that only look: reading files, searching the project, loading a skill. */
@@ -28,8 +36,12 @@ function looks(request: Request) {
   return LOOK.has(request.action) && !request.resources.some((resource) => SECRET.test(resource) && !/\.env\.example$/i.test(resource))
 }
 
-/** A patch that removes a file. */
+/** The server marks a delete the user's own message told the model to do (core/src/permission/deletion.ts). */
+const ordered = (request: Request) => request.metadata?.ordered === true
+
+/** A patch that removes a file the user did not say to delete. */
 function deletes(request: Request) {
+  if (ordered(request)) return false
   const files = request.metadata?.files
 
   return Array.isArray(files) && files.some((file) => !!file && typeof file === "object" && "status" in file && file.status === "deleted")
@@ -41,6 +53,7 @@ function deletes(request: Request) {
  * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
  * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
  *   anything outside the project ask.
+ * A delete the user did not order never gets here: the server marks it `required`, which no mode answers.
  * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
  */
 export function modeApproves(mode: ApprovalMode, request: Request, agent?: string) {
@@ -54,7 +67,8 @@ export function modeApproves(mode: ApprovalMode, request: Request, agent?: strin
 
   if (request.action === "external_directory") return false
 
-  if (request.action === "shell") return !request.resources.some(riskyCommand)
+  if (request.action === "shell")
+    return !request.resources.some(ordered(request) ? riskyBesidesDeleting : riskyCommand)
 
   return true
 }

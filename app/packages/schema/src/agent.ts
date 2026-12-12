@@ -54,6 +54,11 @@ export const Info = Schema.Struct({
           hidden: false,
           permissions: [
             { action: "*", resource: "*", effect: "allow" },
+            // MoruDesk: the approval modes promise a question before these. The server has to ask, and the app answers
+            // for the user what the chosen mode runs on its own (app/src/session/requests/multicode-mode.ts).
+            { action: "edit", resource: "*", effect: "ask" },
+            { action: "shell", resource: "*", effect: "ask" },
+            { action: "external_directory", resource: "*", effect: "ask" },
             { action: "read", resource: "*.env", effect: "ask" },
             { action: "read", resource: "*.env.*", effect: "ask" },
             { action: "read", resource: "*.env.example", effect: "allow" },

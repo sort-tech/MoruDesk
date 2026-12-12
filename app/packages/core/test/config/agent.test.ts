@@ -30,7 +30,7 @@ function migrateV1(input: unknown) {
   if (result.type !== "normalized") throw new Error("expected normalized config")
   return result.encoded
 }
-const defaultPermissions = Agent.Info.default(Agent.ID.make("test")).permissions
+const defaultPermissions = [...Agent.Info.default(Agent.ID.make("test")).permissions, ...Agent.ownFolders]
 
 test("ignores named agent color tokens", () => {
   expect(decode({ agents: { reviewer: { description: "Reviews", color: "warning" } } }).agents?.reviewer).toEqual({

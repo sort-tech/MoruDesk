@@ -78,6 +78,17 @@ describe("multicode approval modes", () => {
     expect(modeApproves("auto", { action: "webfetch", resources: ["https://example.com"] })).toBe(true)
   })
 
+  test("a delete the user ordered runs on its own in auto, and only that", () => {
+    const ordered = (command: string) => ({ ...shell(command), metadata: { ordered: true } })
+    expect(modeApproves("auto", ordered("rm old.csv"))).toBe(true)
+    expect(modeApproves("auto", ordered("Remove-Item -Recurse old"))).toBe(true)
+    expect(modeApproves("auto", ordered("rm old.csv && git push"))).toBe(false)
+    expect(modeApproves("auto", ordered("powershell -enc SQBFAFgA"))).toBe(false)
+    expect(modeApproves("manual", ordered("rm old.csv"))).toBe(false)
+    const deleted = edit("a.html", "deleted")
+    expect(modeApproves("auto", { ...deleted, metadata: { ...deleted.metadata, ordered: true } })).toBe(true)
+  })
+
   test("plan agent only looks, whatever the mode", () => {
     expect(modeApproves("auto", read("a.ts"), "plan")).toBe(true)
     expect(modeApproves("auto", shell("ls"), "plan")).toBe(false)

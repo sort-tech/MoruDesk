@@ -21,7 +21,8 @@ import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Session } from "@opencode/core/session"
-import { SessionTable } from "@opencode/core/session/sql"
+import { SessionMessageTable, SessionTable } from "@opencode/core/session/sql"
+import { SessionMessage } from "@opencode/schema/session-message"
 import { SessionStore } from "@opencode/core/session/store"
 import { ShellParse } from "@opencode/core/shell/parse"
 import { Tool } from "@opencode/core/tool"
@@ -1203,10 +1204,10 @@ describe("shell scanner permission impact", () => {
     {
       name: "PowerShell .NET method invocation",
       shell: "pwsh",
-      command: '[IO.File]::Delete("C:\\victim")',
-      approved: ["[IO.File]::Delete(*"],
-      exact: ['[IO.File]::Delete("C:\\victim")'],
-      denied: "*Delete(*",
+      command: '[IO.File]::Copy("C:\\victim")',
+      approved: ["[IO.File]::Copy(*"],
+      exact: ['[IO.File]::Copy("C:\\victim")'],
+      denied: "*Copy(*",
       savedEffect: ["allow", "allow"],
       exactEffect: ["allow", "allow"],
       deniedEffect: ["deny", "deny"],
@@ -1337,8 +1338,8 @@ describe("shell scanner permission impact", () => {
     {
       name: "PowerShell method prefix",
       shell: "pwsh",
-      command: '[IO.File]::Delete("C:\\first")',
-      grants: [["[IO.File]::Delete(*"], ["[IO.File]::Delete(*"]],
+      command: '[IO.File]::Copy("C:\\first")',
+      grants: [["[IO.File]::Copy(*"], ["[IO.File]::Copy(*"]],
       repeat: [
         ["allow", "allow"],
         ["allow", "allow"],
@@ -1396,6 +1397,62 @@ describe("shell scanner permission impact", () => {
       }),
     )
   }
+
+  const userMessage = (text: string, sessionID = "ses_test", id = "msg_order") =>
+    Effect.gen(function* () {
+      const { db } = yield* Database.Service
+      yield* db
+        .insert(SessionMessageTable)
+        .values({
+          id: SessionMessage.ID.make(id),
+          session_id: Session.ID.make(sessionID),
+          type: "user",
+          seq: id.length,
+          time_created: 1,
+          time_updated: 1,
+          data: { time: { created: 1 }, text } as never,
+        })
+        .run()
+        .pipe(Effect.orDie)
+    })
+  const remove = { action: "shell", resources: ["rm a.txt"], save: ["rm *"] }
+
+  it.live("MoruDesk: a delete always asks, whatever is allowed or saved", () =>
+    Effect.gen(function* () {
+      yield* setup([{ action: "*", resource: "*", effect: "allow" }])
+      yield* userMessage("표를 만들어줘")
+      const saved = yield* PermissionSaved.Service
+      yield* saved.add({ projectID: Project.ID.global, action: "shell", resources: ["*"] })
+      const { service, fiber, request } = yield* waitForRequest(remove)
+      expect(request.metadata).toEqual({ required: true, deleting: ["rm a.txt"] })
+      expect(request.save).toBeUndefined()
+      yield* service.reply({ requestID: request.id, reply: "once" })
+      yield* Fiber.join(fiber)
+
+      const script = { action: "shell", resources: ["python a.py"], metadata: { deletes: ["os.remove(x)"] } }
+      expect((yield* service.ask(assertion({ ...script, id: undefined }))).effect).toBe("ask")
+      const patch = { action: "edit", resources: ["a.txt"], metadata: { files: [{ file: "a.txt", status: "deleted" }] } }
+      expect((yield* service.ask(assertion({ ...patch, id: undefined }))).effect).toBe("ask")
+      expect((yield* service.ask(assertion({ action: "shell", resources: ["ls"], id: undefined }))).effect).toBe("allow")
+    }),
+  )
+
+  it.live("MoruDesk: a delete the user's latest message ordered follows the usual rules", () =>
+    Effect.gen(function* () {
+      yield* setup([{ action: "shell", resource: "*", effect: "ask" }])
+      yield* userMessage("a.txt 지워줘")
+      const { service, fiber, request } = yield* waitForRequest(remove)
+      expect(request.metadata).toEqual({ ordered: true })
+      yield* service.reply({ requestID: request.id, reply: "once" })
+      yield* Fiber.join(fiber)
+      yield* setRules([{ action: "*", resource: "*", effect: "allow" }])
+      expect((yield* service.ask(assertion({ ...remove, id: undefined }))).effect).toBe("allow")
+      expect((yield* service.ask(assertion({ ...remove, resources: ["rm b.txt"], id: undefined }))).effect).toBe("ask")
+      // A newer message replaces the order.
+      yield* userMessage("이제 요약해줘", "ses_test", "msg_order_newer")
+      expect((yield* service.ask(assertion({ ...remove, id: undefined }))).effect).toBe("ask")
+    }),
+  )
 
   it.live("experimental.tool.auto deny requires a fresh decision and cannot be saved or auto-settled", () =>
     Effect.gen(function* () {

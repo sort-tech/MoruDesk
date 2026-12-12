@@ -379,7 +379,7 @@ export const defaultSettings: Settings = {
   },
   appearance: { fontSize: 14, mono: "", sans: "", terminal: "", tabLayout: "vertical", reduceMotion: "system" },
   keybinds: {},
-  permissions: { autoApprove: false, autoApproveProjects: {}, mode: "manual" },
+  permissions: { autoApprove: false, autoApproveProjects: {}, mode: "auto" },
   workspaces: { defaultDestination: "last-used", lastUsed: {} },
   notifications: { agent: false, permissions: true, questions: true, errors: false },
   sounds: {

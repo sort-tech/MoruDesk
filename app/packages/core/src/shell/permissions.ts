@@ -3,6 +3,7 @@ export * as ShellPermissions from "./permissions.js"
 import { Global } from "@opencode/util/global"
 import { Effect, Result, Schema } from "effect"
 import { FileAccess } from "../file-access.js"
+import { PermissionDeletion } from "../permission/deletion.js"
 import { PermissionPolicy } from "../permission/policy.js"
 import { ShellParse } from "./parse.js"
 
@@ -32,6 +33,15 @@ export const requests = Effect.fnUntraced(function* <E>(
       path: input.target.environment.path,
     }),
   )
+  // MoruDesk: a script that removes files asks like the command it stands for.
+  const deletes = yield* Effect.forEach(PermissionDeletion.scripts(input.command).slice(0, 5), (file) =>
+    Effect.gen(function* () {
+      const target = yield* access.resolve({ path: file, base: input.target, kind: "file" })
+      const read = yield* target.environment.files.read(target.absolute, { offset: 0, length: 512 * 1024 })
+      return PermissionDeletion.lines(file, new TextDecoder().decode(read.bytes))
+    }).pipe(Effect.orElseSucceed((): string[] => [])),
+  ).pipe(Effect.map((items) => items.flat()))
+  const deleting = deletes.length > 0 ? { deletes } : undefined
   if (Result.isFailure(scanned)) {
     // A deny pattern can't be matched against subcommands the scanner couldn't find.
     if (PermissionPolicy.hasDeny(yield* input.policy, "shell"))
@@ -40,7 +50,7 @@ export const requests = Effect.fnUntraced(function* <E>(
     // is never saved as a pattern.
     return [
       { action: "external_directory", resources: ["*"], save: undefined },
-      { action: "shell", resources: [input.command], save: undefined, metadata: { reason: scanned.failure.reason } },
+      { action: "shell", resources: [input.command], save: undefined, metadata: { reason: scanned.failure.reason, ...deleting } },
     ]
   }
   const parsed = scanned.success
@@ -55,6 +65,7 @@ export const requests = Effect.fnUntraced(function* <E>(
           action: "shell",
           resources: parsed.commands.length > 0 ? parsed.commands.map((command) => command.resource) : [input.command],
           save: parsed.commands.map((command) => command.save),
+          metadata: deleting,
         }
       : undefined
   return [external, command].flatMap((request) =>

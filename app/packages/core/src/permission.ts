@@ -18,6 +18,7 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 import { SessionSchema } from "./session/schema.js"
 import { SessionStore } from "./session/store.js"
+import { PermissionDeletion } from "./permission/deletion.js"
 import { PermissionPolicy } from "./permission/policy.js"
 import { PermissionSaved } from "./permission/saved.js"
 import { PluginHooks } from "./plugin/hooks.js"
@@ -245,6 +246,21 @@ const layer = Layer.effect(
       return parent ? { ...source, id: parent } : source
     }
 
+    // MoruDesk: the latest message the user typed. A subagent's own first message is the model's, so a child asks its
+    // topmost parent.
+    const typed = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      let root = sessionID
+      for (let depth = 0; depth < 20; depth++) {
+        const parent = (yield* sessions.get(root))?.parentID
+        if (!parent) break
+        root = parent
+      }
+      const [message] = yield* sessions
+        .messages({ sessionID: root, type: "user", limit: 1, order: "desc" })
+        .pipe(Effect.orElseSucceed(() => []))
+      return message?.type === "user" ? message.text : ""
+    })
+
     const evaluateInput = Effect.fnUntraced(function* (input: AssertInput) {
       const statements = ManagedPolicy.statements(yield* config.entries())
       const base = yield* configured(input.sessionID, input.agent)
@@ -265,9 +281,18 @@ const layer = Layer.effect(
         effect,
       })
       const unattended = yield* Unattended
-      if (event.effect !== "deny" && policy?.effect === "ask") {
+      // MoruDesk: see permission/deletion.ts. `required` keeps every mode and saved approval from answering it.
+      const deleted = PermissionDeletion.subjects(input)
+      const ordered = deleted.length > 0 && PermissionDeletion.ordered(yield* typed(input.sessionID), deleted)
+      if (event.effect !== "deny" && (policy?.effect === "ask" || (deleted.length > 0 && !ordered))) {
         if (unattended === undefined)
-          return { effect: "ask" as const, message: event.message, policy: effective, required: true }
+          return {
+            effect: "ask" as const,
+            message: event.message,
+            policy: effective,
+            required: true,
+            deleting: ordered ? [] : deleted,
+          }
         return {
           effect: "deny" as const,
           message: `Permission ${input.action} needs approval, and nobody is present to give it`,
@@ -276,7 +301,7 @@ const layer = Layer.effect(
       }
       const save = saveDenied ? undefined : input.save
       if (event.effect !== "ask" || unattended === undefined)
-        return { effect: event.effect, message: event.message, policy: effective, save }
+        return { effect: event.effect, message: event.message, policy: effective, save, ordered }
       // When an evaluate hook downgraded `allow` to `ask`, unattended rules must explicitly allow the request
       // rather than inheriting the pre-hook `allow` from `effective`.
       const settled =
@@ -306,10 +331,20 @@ const layer = Layer.effect(
 
     function request(
       input: AssertInput,
-      result: { readonly message?: string; readonly required?: boolean; readonly save?: readonly string[] },
+      result: {
+        readonly message?: string
+        readonly required?: boolean
+        readonly save?: readonly string[]
+        readonly ordered?: boolean
+        readonly deleting?: readonly string[]
+      },
     ): Request {
       const base = input.metadata && withoutUndefined(input.metadata)
-      const metadata = result.required ? { ...base, required: true } : base
+      const metadata = result.required
+        ? { ...base, required: true, ...(result.deleting?.length ? { deleting: result.deleting } : {}) }
+        : result.ordered
+          ? { ...base, ordered: true }
+          : base
       return {
         id: input.id ?? ID.create(),
         sessionID: input.sessionID,

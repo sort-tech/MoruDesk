@@ -34,6 +34,15 @@ export function SessionPermissionDock(props: {
         Object.entries(value).map(([key, item]) => `${key}: ${isString(item) ? item : JSON.stringify(item)}`),
     })
 
+  // MoruDesk: what the server says this deletes without the user having asked for it (core/src/permission/deletion.ts).
+  const deleting = () => {
+    const value = props.request.metadata?.deleting
+
+    return Array.isArray(value) ? value.filter(isString) : []
+  }
+
+  const unseen = () => deleting().filter((item) => !props.request.resources.includes(item))
+
   return (
     <DockPrompt
       kind="permission"
@@ -76,6 +85,15 @@ export function SessionPermissionDock(props: {
         </Show>
       </div>
 
+      <Show when={deleting().length > 0}>
+        <div data-slot="permission-row">
+          <span data-slot="permission-spacer" aria-hidden="true" />
+          <div data-slot="permission-hint" class="text-text-strong">
+            {language.t("multicode.permission.deleting")}
+          </div>
+        </div>
+      </Show>
+
       <Show when={props.request.message}>
         {(message) => (
           <div data-slot="permission-row">
@@ -102,6 +120,7 @@ export function SessionPermissionDock(props: {
             <For each={props.request.resources}>
               {(pattern) => <code class="text-text-base break-all">{pattern}</code>}
             </For>
+            <For each={unseen()}>{(line) => <code class="text-text-base break-all">{line}</code>}</For>
           </div>
         </div>
       </Show>

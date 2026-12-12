@@ -1,8 +1,11 @@
 export * as Agent from "./agent.js"
 
 import { makeLocationNode } from "@opencode/util/effect/app-node"
+import { Global } from "@opencode/util/global"
 import { Array, Context, Effect, Layer, Types } from "effect"
 import { Agent } from "@opencode/schema/agent"
+import type { Permission } from "@opencode/schema/permission"
+import path from "node:path"
 import { Bus } from "./bus.js"
 import { State } from "./state.js"
 
@@ -46,6 +49,21 @@ export interface Interface extends State.Transformable<Editor> {
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/Agent") {}
 
+// MoruDesk: folders outside the project are asked about, except the ones the app itself works in: the installed
+// skills, saved tool output, command output and scratch files.
+export const ownFolders = [
+  path.join(Global.Path.config, "skills", "*"),
+  path.join(Global.Path.data, "shell", "*"),
+  path.join(Global.Path.data, "tool-output", "*"),
+  path.join(Global.Path.tmp, "*"),
+].map(
+  (resource): Permission.Rule => ({
+    action: "external_directory",
+    resource: process.platform === "win32" ? resource.replaceAll("\\", "/") : resource,
+    effect: "allow",
+  }),
+)
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -68,6 +86,10 @@ const layer = Layer.effect(
       if (!selected) return agents
       return [selected, ...agents.filter((agent) => agent.id !== selected.id)]
     }
+    const created = (id: ID) => {
+      const info = Info.default(id) as Types.DeepMutable<Info>
+      return { ...info, permissions: [...info.permissions, ...ownFolders] }
+    }
     const state = State.create<Data, Editor>({
       name: "agent",
       initial: () => ({ agents: new Map() }),
@@ -78,7 +100,7 @@ const layer = Layer.effect(
           editor.default = id
         },
         update: (id, fn) => {
-          const current = editor.agents.get(id) ?? (Info.default(id) as Types.DeepMutable<Info>)
+          const current = editor.agents.get(id) ?? created(id)
           if (!editor.agents.has(id)) editor.agents.set(id, current)
           fn(current)
           current.id = id
