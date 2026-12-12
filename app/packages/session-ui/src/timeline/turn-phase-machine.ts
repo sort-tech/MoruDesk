@@ -1,3 +1,4 @@
+import type { ProviderProblem } from "./provider-problem"
 import type { PartRef } from "./timeline-row"
 
 export type TurnLimitKind = "free-limit" | "go-limit" | "budget-limit" | "model-budget-limit"
@@ -6,6 +7,7 @@ export type TurnErrorInfo = {
   readonly text: string
   readonly kind?: TurnLimitKind
   readonly resetAt?: number
+  readonly problem?: ProviderProblem
 }
 
 export type TurnThinkingPlacement = "separate" | "grouped" | "hidden"
@@ -19,7 +21,13 @@ export type TurnPhase =
   | { readonly status: "idle" }
   | { readonly status: "working" }
   | { readonly status: "thinking"; readonly ref: PartRef; readonly placement: "separate" | "grouped" }
-  | { readonly status: "retrying"; readonly attempt: number; readonly message: string; readonly next: number }
+  | {
+      readonly status: "retrying"
+      readonly attempt: number
+      readonly message: string
+      readonly next: number
+      readonly problem?: ProviderProblem
+    }
   | { readonly status: "failed"; readonly error: TurnErrorInfo }
   | { readonly status: "interrupted" }
 
@@ -32,7 +40,12 @@ export type TurnPhaseEvent =
       readonly session: "idle" | "busy" | "retry"
       readonly completed: boolean
       readonly reasoning?: { readonly ref: PartRef; readonly placement: TurnThinkingPlacement }
-      readonly retry?: { readonly attempt: number; readonly message: string; readonly next: number }
+      readonly retry?: {
+        readonly attempt: number
+        readonly message: string
+        readonly next: number
+        readonly problem?: ProviderProblem
+      }
       readonly error?: { readonly interrupted: true } | { readonly interrupted: false; readonly info: TurnErrorInfo }
     }
   | { readonly type: "idle.failed"; readonly error: TurnErrorInfo }

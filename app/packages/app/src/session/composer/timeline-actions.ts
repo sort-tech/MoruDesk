@@ -17,7 +17,9 @@ export type TimelinePendingActions = Omit<PendingActions, "status"> & {
 /** A timeline's message actions. A child session's timeline only opens attachments. */
 export function createTimelineActions(
   view: TimelineActionsView,
-  actions: Required<Pick<SessionUserActions, "revert" | "fork" | "chooseModel" | "openAttachment">> & {
+  actions: Required<
+    Pick<SessionUserActions, "revert" | "fork" | "chooseModel" | "explainProblem" | "openAttachment">
+  > & {
     pending: TimelinePendingActions
   },
 ): SessionUserActions {
@@ -44,6 +46,7 @@ export function createTimelineActions(
     get chooseModel() {
       return view.isChild() ? undefined : actions.chooseModel
     },
+    explainProblem: actions.explainProblem,
     openAttachment: actions.openAttachment,
   }
 }

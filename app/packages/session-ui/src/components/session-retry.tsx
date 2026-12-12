@@ -5,9 +5,10 @@ import { Card } from "@opencode/ui/card"
 import { Icon } from "@opencode/ui/icon"
 import { TextShimmer } from "@opencode/ui/text-shimmer"
 import { Tooltip } from "@opencode/ui/tooltip"
-import { SessionErrorMessage } from "./session-error"
+import type { SessionProblemHelp } from "../actions"
+import { SessionErrorMessage, SessionProblemAction } from "./session-error"
 
-export function SessionRetry(props: { status: SessionStatus; show?: boolean }) {
+export function SessionRetry(props: { status: SessionStatus; show?: boolean; help?: SessionProblemHelp }) {
   const i18n = useI18n()
 
   const retry = createMemo(() => {
@@ -72,8 +73,18 @@ export function SessionRetry(props: { status: SessionStatus; show?: boolean }) {
                 value={retry()?.message ?? ""}
                 placement="top"
               >
-                <div data-slot="session-turn-retry-message" class="cursor-help truncate">
-                  <SessionErrorMessage message={message()} />
+                <div
+                  data-slot="session-turn-retry-message"
+                  class="cursor-help truncate"
+                  style={props.help ? { "white-space": "normal" } : undefined}
+                >
+                  <Show when={props.help} fallback={<SessionErrorMessage message={message()} />}>
+                    {(help) => (
+                      <>
+                        <strong class="font-[530]">{help().title}</strong> {help().hint}
+                      </>
+                    )}
+                  </Show>
                 </div>
               </Tooltip>
               <Show when={info()}>
@@ -83,6 +94,7 @@ export function SessionRetry(props: { status: SessionStatus; show?: boolean }) {
                   </div>
                 )}
               </Show>
+              <SessionProblemAction help={props.help} />
             </div>
           </div>
         </Card>

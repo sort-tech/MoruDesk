@@ -85,7 +85,7 @@ describe("turn phase", () => {
     expect(viewTurnPhase(between).live).toBe(true)
     expect(interrupted).toBe(INTERRUPTED_TURN_PHASE)
     expect(viewTurnPhase(interrupted)).toMatchObject({ live: false, hideCopy: false, settled: true })
-    expect(idle).toEqual({ status: "failed", error: { text: "Session failed" } })
+    expect(idle).toEqual({ status: "failed", error: { text: "Session failed", problem: "other" } })
     expect(viewTurnPhase(idle).streamingReasoningRef).toBeUndefined()
   })
 

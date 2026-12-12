@@ -34,6 +34,7 @@ import {
   type PlaceFactOf,
 } from "../timeline/place"
 import { placeFacts } from "../timeline/projection"
+import { problemOf } from "../timeline/provider-problem"
 import {
   executeFlattenedSignature,
   flattenExecuteParts,
@@ -684,6 +685,7 @@ function turnRows(
           attempt: view.retry.attempt,
           message: view.retry.message,
           next: view.retry.next,
+          ...(view.retry.problem ? { problem: view.retry.problem } : {}),
         }),
       )
 
@@ -771,7 +773,12 @@ function stepEvent(
         ? { ref: { messageID: message.id, partID: last.id }, placement }
         : undefined,
     retry: message.retry
-      ? { attempt: message.retry.attempt, message: message.retry.error.message, next: message.retry.at }
+      ? {
+          attempt: message.retry.attempt,
+          message: message.retry.error.message,
+          next: message.retry.at,
+          ...problemOf(message.retry.error),
+        }
       : undefined,
     error: !message.error
       ? undefined

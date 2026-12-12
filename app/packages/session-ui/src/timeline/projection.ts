@@ -14,6 +14,7 @@ import { turnCommentary } from "./commentary"
 import { TimelineRow, type PartGroup, type PartRef, type TimelineRowMap } from "./timeline-row"
 import { timelineNoticeRequired, type TimelineDetail } from "./detail"
 import { placeFactOf, type PlaceFact } from "./facts"
+import { problemOf } from "./provider-problem"
 import {
   placeContent,
   placeNotice,
@@ -623,6 +624,7 @@ export namespace Timeline {
             attempt: view.retry.attempt,
             message: view.retry.message,
             next: view.retry.next,
+            ...(view.retry.problem ? { problem: view.retry.problem } : {}),
           }),
         )
 
@@ -763,7 +765,12 @@ function stepEvent(
         ? { ref: { messageID: message.id, partID: last.id }, placement }
         : undefined,
     retry: message.retry
-      ? { attempt: message.retry.attempt, message: message.retry.error.message, next: message.retry.at }
+      ? {
+          attempt: message.retry.attempt,
+          message: message.retry.error.message,
+          next: message.retry.at,
+          ...problemOf(message.retry.error),
+        }
       : undefined,
     error: !message.error
       ? undefined
@@ -778,6 +785,7 @@ function errorInfo(message: Parameters<typeof usageLimit>[0]): TurnErrorInfo {
     text: unwrapErrorMessage(message.error?.message ?? ""),
     ...usageLimit(message),
     ...budgetLimit(message),
+    ...problemOf(message.error),
   }
 }
 

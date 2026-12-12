@@ -15,6 +15,7 @@ import { setCursorPosition } from "@/composer/editor/dom"
 import { promptLength } from "@/composer/prompt-parts"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { useProblemHelp } from "@/providers/connect/problem"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { showToast } from "@/shell/notifications/toast"
@@ -79,6 +80,7 @@ export function createActiveSessionRegion(input: {
   const navigate = useNavigate()
   const platform = usePlatform()
   const prompt = useComposerState()
+  const explainProblem = useProblemHelp()
   const state = createSessionRequestModel()
   const controls = createComposerControls({ sessionID: () => input.session.identity.params.id })
   let promptRef: HTMLDivElement | undefined
@@ -424,6 +426,7 @@ export function createActiveSessionRegion(input: {
           fork: forkMessage,
           pending: pendingSteer,
           chooseModel: () => command.trigger("model.choose"),
+          explainProblem,
           openAttachment,
         }),
     },

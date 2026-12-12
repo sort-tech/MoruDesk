@@ -1,4 +1,5 @@
 import type { PromptAttachment } from "@opencode/client/promise"
+import type { ProviderProblem } from "./timeline/provider-problem"
 
 export type SessionUserComment =
   | {
@@ -35,10 +36,19 @@ export type SessionUserAttachmentReference = {
   mentions?: ReadonlyArray<{ start: number; end: number; text: string }>
 }
 
+/** MoruDesk: a model call's failure in the reader's own language, and the button that leads to the fix if they can make it. */
+export type SessionProblemHelp = {
+  title: string
+  hint: string
+  action?: { label: string; run: () => void }
+}
+
 export type SessionUserActions = {
   openAttachment?: (file: PromptAttachment) => void
   /** Opens the model picker, which a budget notice offers when a budget pauses the model in use. */
   chooseModel?: () => void
+  /** Says what a failed model call means; without it the error's own text shows alone. */
+  explainProblem?: (problem: ProviderProblem) => SessionProblemHelp
   revert?: (input: { sessionID: string; messageID: string }) => Promise<void> | void
   /** Starts a new session with the history before this message and its prompt in the composer. */
   fork?: (input: { sessionID: string; messageID: string }) => Promise<void> | void

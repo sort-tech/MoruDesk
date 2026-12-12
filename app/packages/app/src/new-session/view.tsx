@@ -41,6 +41,7 @@ import { BaseBranchPicker } from "./workspace/selector"
 import { NewSessionBrickBreaker } from "./brick-breaker"
 import { NewSessionPinBoard } from "./pin-board"
 import { MultiCodeWordmark } from "./multicode-wordmark"
+import { NewSessionConnectNotice } from "./connect-notice"
 import { NewSessionTaskCards } from "./task-cards"
 import {
   createWordmarkState,
@@ -88,6 +89,7 @@ export function NewSessionView(props: {
       },
     })
 
+  const sdk = useWorkspaceLocation()
   let panel!: HTMLDivElement
 
   return (
@@ -126,6 +128,10 @@ export function NewSessionView(props: {
               <Show when={props.project.empty()}>
                 <PromptProjectAddButton controller={props.project} />
               </Show>
+              <NewSessionConnectNotice
+                directory={sdk().directory}
+                providerID={props.composer.model.selection.current()?.provider.id}
+              />
               <NewSessionTaskCards composer={props.composer} />
             </div>
           </div>

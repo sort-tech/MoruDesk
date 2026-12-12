@@ -59,6 +59,7 @@ import {
 import { GenericTool } from "../components/basic-tool"
 import { SessionRetry } from "../components/session-retry"
 import { SessionError } from "../components/session-error"
+import type { ProviderProblem } from "./provider-problem"
 import type { TimelineDetail } from "./detail"
 import { scriptFileFact, type FileFact } from "./facts"
 import { scriptOutputLayout } from "./script-output"
@@ -1175,6 +1176,9 @@ export function createSessionTimelineRowRenderer(input: {
     )
   }
 
+  const explain = (problem: ProviderProblem | undefined) =>
+    problem ? input.actions?.explainProblem?.(problem) : undefined
+
   const render = (row: Accessor<TimelineRow.TimelineRow>, onSizeChange?: () => void) => {
     if (Predicate.isTagged(row(), "TurnGap")) return <TurnGap messageID={row().userMessageID} />
 
@@ -1419,6 +1423,7 @@ export function createSessionTimelineRowRenderer(input: {
             <SessionRetry
               status={{ type: "retry", attempt: current().attempt, message: current().message, next: current().next }}
               show={input.projection.activeMessageID() === current().userMessageID}
+              help={explain(current().problem)}
             />
           </div>
         </Frame>
@@ -1495,7 +1500,7 @@ export function createSessionTimelineRowRenderer(input: {
     return (
       <Frame row={current()}>
         <div data-slot="session-turn-message-container" class={`w-full ${padding()}`}>
-          <Switch fallback={<SessionError message={current().text} />}>
+          <Switch fallback={<SessionError message={current().text} help={explain(current().problem)} />}>
             <Match when={budgetLimit()}>
               {(notice) => (
                 <div

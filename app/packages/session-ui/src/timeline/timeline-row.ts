@@ -1,5 +1,6 @@
 import { Data, Match, Predicate } from "effect"
 import { isScriptFilePartID } from "./facts"
+import type { ProviderProblem } from "./provider-problem"
 
 export type PartRef = {
   messageID: string
@@ -78,6 +79,7 @@ export namespace TimelineRow {
     text: string
     kind?: "free-limit" | "go-limit" | "budget-limit" | "model-budget-limit"
     resetAt?: number
+    problem?: ProviderProblem
   }> {}
 
   /** The active turn waits to retry its step: `attempt` counts tries, `next` is when the next one starts. */
@@ -86,6 +88,7 @@ export namespace TimelineRow {
     attempt: number
     message: string
     next: number
+    problem?: ProviderProblem
   }> {}
 
   /** A compaction the server has admitted but not started. */
@@ -179,12 +182,14 @@ export namespace TimelineRow {
       Predicate.isTagged(other, "Error") &&
       other.text === row.text &&
       other.kind === row.kind &&
-      other.resetAt === row.resetAt,
+      other.resetAt === row.resetAt &&
+      other.problem === row.problem,
     Retry: (row) => (other: TimelineRow) =>
       Predicate.isTagged(other, "Retry") &&
       other.attempt === row.attempt &&
       other.message === row.message &&
-      other.next === row.next,
+      other.next === row.next &&
+      other.problem === row.problem,
     CompactionQueued: (row) => (other: TimelineRow) =>
       Predicate.isTagged(other, "CompactionQueued") && other.inboxID === row.inboxID,
     TurnDiff: (row) => (other: TimelineRow) =>
@@ -246,12 +251,13 @@ export type TimelineRowMap = {
     spacing?: "tool" | "content"
   }
   Thinking: { userMessageID: string; ref: PartRef; before?: readonly PartRef[] }
-  Retry: { userMessageID: string; attempt: number; message: string; next: number }
+  Retry: { userMessageID: string; attempt: number; message: string; next: number; problem?: ProviderProblem }
   Error: {
     userMessageID: string
     text: string
     kind?: "free-limit" | "go-limit" | "budget-limit" | "model-budget-limit"
     resetAt?: number
+    problem?: ProviderProblem
   }
   CompactionQueued: { userMessageID: string; inboxID: string }
   TurnDiff: { userMessageID: string; messageID: string; from: string; files: readonly string[] }
