@@ -571,6 +571,14 @@
     transition: none;
   }
 }
+
+/* MultiCode: sessions read a step stronger than the project name above them. */
+[data-slot="sidebar-customized"]
+  [data-titlebar-tab][data-avatar="hidden"]:not([data-active="true"], [data-editing="true"])
+  [data-slot="tab-link"] {
+  color: var(--v2-text-text-muted);
+}
+
 [data-slot="sidebar-project-row"]:has(> button:first-child:focus-visible) {
   outline: 2px solid var(--v2-border-border-focus);
   outline-offset: -2px;

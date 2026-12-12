@@ -16,7 +16,6 @@ import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import type { Project } from "@/runtime/server/types"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { sessionStatus } from "@/shell/layout/project-avatar-state"
-import { ProjectIcon } from "@/shell/layout/project-icon"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { tabKey, useTabs, type SessionTab, type Tab } from "@/shell/tabs/tabs"
 import { ProjectSessionRow } from "./project-session-row"
@@ -392,6 +391,7 @@ export function SidebarCustomized(props: {
             active={value().row.active}
             label={showLabel(value().row, group())}
             depth={rowProps.flat ? 0 : depthOf(value().row, rowByKey())}
+            flush={group()?.kind === "project"}
             project={avatarOf(value().row, group())}
             onOpen={() => openSession(value().row)}
           />
@@ -442,7 +442,8 @@ export function SidebarCustomized(props: {
           <Button
             variant="ghost-muted"
             size="small"
-            class="ms-[23px] self-start"
+            class="self-start"
+            classList={{ "ms-[23px]": groupByKey().get(footerProps.groupKey)?.kind !== "project" }}
             onClick={() => setLocal("limits", footerProps.groupKey, footer().limit + footer().step)}
           >
             {language.t("sidebar.organize.showMore")}
@@ -597,19 +598,20 @@ export function SidebarCustomized(props: {
     return (
       <div
         data-slot="sidebar-project-row"
-        class="group/sidebar-group relative flex min-w-0 shrink-0 items-center rounded-[6px] pe-1"
+        class="group/sidebar-group relative mt-2 flex min-w-0 shrink-0 items-center rounded-[6px] pe-1 first:mt-0"
         classList={{
           "h-7 hover:bg-v2-overlay-simple-overlay-hover has-[:focus-visible]:bg-v2-overlay-simple-overlay-hover":
             !section(),
-          "h-6 mt-2 first:mt-0": section(),
+          "h-6": section(),
         }}
         data-sidebar-group={group().key}
       >
         <button
           type="button"
-          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
+          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-1 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
           classList={{
-            "text-[13px] text-v2-text-text-muted [font-weight:440] group-hover/sidebar-group:text-v2-text-text-base focus-visible:text-v2-text-text-base":
+            // MultiCode: a project reads as a small, quiet label, so it stands apart from the sessions below it.
+            "text-[12px] text-v2-text-text-faint [font-weight:440] group-hover/sidebar-group:text-v2-text-text-muted focus-visible:text-v2-text-text-muted":
               !section(),
             "text-[12px] font-medium text-v2-text-text-faint hover:text-v2-text-text-muted focus-visible:text-v2-text-text-muted":
               section(),
@@ -617,19 +619,19 @@ export function SidebarCustomized(props: {
           aria-expanded={!group().collapsed}
           onClick={() => setView("collapsed", group().key, !view.collapsed[group().key])}
         >
-          <span class="flex size-4 shrink-0 items-center justify-center">
-            <Show
-              when={project()}
-              fallback={
-                <Icon name={group().kind === "server" ? "server" : "outline-dots"} class="text-v2-icon-icon-muted" />
-              }
-            >
-              {(value) => <ProjectIcon project={value()} />}
-            </Show>
-          </span>
-          <span class="min-w-0 flex-1 truncate" dir="auto">
+          <Show when={group().kind === "server"}>
+            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
+          </Show>
+          <span class="min-w-0 truncate" dir="auto">
             {label()}
           </span>
+          {/* MultiCode: always shown, so it is clear that the group folds. */}
+          <Icon
+            name="chevron-down"
+            size="small"
+            class="shrink-0 text-v2-icon-icon-muted transition-transform duration-[120ms] ease-out motion-reduce:transition-none"
+            classList={{ "-rotate-90 rtl:rotate-90": group().collapsed }}
+          />
         </button>
         <span class="relative flex size-5 shrink-0 items-center justify-center">
           <Show when={group().collapsed && group().open > 0}>
@@ -677,7 +679,7 @@ export function SidebarCustomized(props: {
   const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.project.length
 
   return (
-    <div class="flex min-h-0 flex-1 flex-col [app-region:no-drag]">
+    <div data-slot="sidebar-customized" class="flex min-h-0 flex-1 flex-col [app-region:no-drag]">
       <div class="flex h-7 shrink-0 items-center gap-1.5 ps-2 pe-1">
         <span class="min-w-0 flex-1 truncate text-[13px] leading-[var(--line-height-compact)] font-medium text-v2-text-text-muted">
           {language.t("sidebar.view.sessions")}

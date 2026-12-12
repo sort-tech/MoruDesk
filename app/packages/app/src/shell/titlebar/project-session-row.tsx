@@ -43,6 +43,8 @@ export function ProjectSessionRow(props: {
   label?: string
   /** Extra nesting steps of 14px, for subagent sessions and nested groups. */
   depth?: number
+  /** MultiCode: no leading slot, so the title starts where the project name above it does. */
+  flush?: boolean
   /** Shows the project avatar in the leading slot, where no project header names it. */
   project?: Project
   /** Marks a session whose notifications are muted, in place of its unread dot. */
@@ -138,11 +140,21 @@ export function ProjectSessionRow(props: {
         type="button"
         data-titlebar-tab-action
         data-state={props.active ? "pressed" : undefined}
-        class="relative flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] ps-8 pe-2 text-start text-[13px] leading-[var(--line-height-compact)] font-medium"
-        classList={{ "text-v2-text-text-base": props.active, "text-v2-text-text-faint": !props.active }}
+        class="relative flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] pe-2 text-start text-[13px] leading-[var(--line-height-compact)] font-medium"
+        classList={{
+          "text-v2-text-text-base": props.active,
+          "text-v2-text-text-faint": !props.active && !props.flush,
+          "text-v2-text-text-muted": !props.active && props.flush,
+          "ps-8": !props.flush,
+          "ps-2": props.flush,
+        }}
         aria-current={props.active ? "page" : undefined}
         title={sessionLabel(props.session)}
-        style={props.depth ? { "padding-inline-start": `calc(2rem + ${props.depth * 14}px)` } : undefined}
+        style={
+          props.depth
+            ? { "padding-inline-start": `calc(${props.flush ? "0.5rem" : "2rem"} + ${props.depth * 14}px)` }
+            : undefined
+        }
         onClick={props.onOpen}
       >
         <Show when={props.project && !props.openTab ? props.project : undefined}>
