@@ -1,10 +1,26 @@
-# MoruDesk: OpenCode + 사내 LiteLLM 게이트웨이
+# MoruDesk
 
 [English](README.md) | **한국어**
 
-[OpenCode](https://opencode.ai) 를 사내 LiteLLM 게이트웨이에 연결하고, 일반 사용자용 명령·스킬·이미지/영상 도구를 함께 넣은 Windows 데스크톱 앱입니다.
+**내 LiteLLM 게이트웨이에 연결해 쓰는 Windows용 오픈소스 AI 데스크톱 앱.** 한글(HWPX·HWP)·워드·엑셀·파워포인트·PDF 문서 작업과 데이터 분석·차트를 채팅으로 합니다. [OpenCode](https://opencode.ai) 를 바탕으로 만들었습니다.
 
-전체 구축 과정(수동 적용 방법, 커스텀 앱 패치 포함)은 [GUIDE.md](GUIDE.md) 를 보세요.
+**[⬇ Windows용 내려받기](https://github.com/sort-tech/MoruDesk/releases/latest)** · [내 LiteLLM에 연결하기](#내-litellm에-연결하기) · [앱 기능](#앱-기능) · [오류 신고](#오류-신고)
+
+![MoruDesk 새 세션 화면: 한글 공문·보고서, 문서 요약, 문장 다듬기, 엑셀·차트, 문서 비교, 영문 번역 카드](images/new-session.ko.png)
+
+- **한글 문서**: 공문·보고서를 `.hwpx` 로 쓰고, `.hwp`·`.hwpx` 를 읽고, 두 문서의 신구대조표를 만듭니다.
+- **엑셀·데이터**: CSV·엑셀을 파이썬으로 집계하고 차트를 그립니다. 파이썬은 앱에 들어 있어 따로 설치하지 않습니다.
+- **내 서버의 모델**: 채팅·이미지·영상·음성 모델을 내 LiteLLM 게이트웨이에서 읽어 옵니다.
+- **확인 후 실행**: 승인 모드로 파일 편집과 명령 실행을 어디까지 맡길지 정합니다.
+
+## 내 LiteLLM에 연결하기
+준비물: Windows PC, 실행 중인 [LiteLLM 프록시](https://docs.litellm.ai/docs/simple_proxy), 그 프록시의 API 키.
+
+1. [최신 릴리스](https://github.com/sort-tech/MoruDesk/releases/latest)에서 `MoruDesk-Setup-x.y.z.exe` 를 받아 설치합니다.
+2. 앱에서 **설정 → 프로바이더 → LiteLLM 게이트웨이** 를 열고 주소(예: `http://litellm.example.com:4000`)와 API 키를 저장합니다.
+3. 모델 목록이 자동으로 채워지면 새 세션에서 카드를 고르거나 바로 질문합니다.
+
+이미지·영상·음성 기능은 게이트웨이에 해당 모델이 있을 때만 동작합니다. 여러 PC 에 주소와 키까지 넣어 나눠 주려면 아래 [배포 폴더](#설치)를 쓰세요. 설정을 손으로 하나씩 적용하는 방법과 앱 패치 설명은 [GUIDE.md](GUIDE.md) 에 있습니다.
 
 ## 설치
 **[최신 릴리스](https://github.com/sort-tech/MoruDesk/releases/latest)의 `MoruDesk-Setup-x.y.z.exe` 하나만 설치하면 됩니다 (Windows).** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
