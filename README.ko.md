@@ -7,8 +7,10 @@
 전체 구축 과정(수동 적용 방법, 커스텀 앱 패치 포함)은 [GUIDE.md](GUIDE.md) 를 보세요.
 
 ## 설치
-**앱으로 쓰는 경우: `MoruDesk-Setup-x.y.z.exe` 하나만 설치하면 됩니다.** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
+**앱으로 쓰는 경우: [최신 릴리스](https://github.com/sort-tech/MoruDesk/releases/latest)의 `MoruDesk-Setup-x.y.z.exe` 하나만 설치하면 됩니다 (Windows).** 앱이 켜질 때 지침·명령·스킬·이미지/영상/음성 도구(`config\`)를 `%USERPROFILE%\.config\opencode` 에 넣고 `opencode.json` 에 `media` 도구를 등록합니다. 그다음 설정 → 프로바이더 → LiteLLM 게이트웨이 에 주소와 키를 저장하면 채팅 모델과 이미지·영상·음성 모델을 게이트웨이에서 자동으로 읽어 옵니다.
 - 사용자가 고친 파일은 덮어쓰지 않고, 앱이 넣은 그대로인 파일만 앱 업데이트 때 바뀝니다. 앱이 처음 들어가기 전에 있던 파일은 `.multicode-backup\날짜\` 에 남기고 바꿉니다.
+- 코드 서명이 없어 처음 설치할 때 Windows SmartScreen 경고가 뜨면 **추가 정보 → 실행**을 누릅니다.
+- 예전 이름인 MultiCode 1.0.x 가 깔린 PC 는 설치할 때 앱 설정을 옮기고 예전 앱을 지웁니다. 대화 기록과 게이트웨이 키는 그대로입니다.
 - 앱이 설정을 관리하는 PC 에서는 매일 업데이트 작업(`update-config.ps1`)이 config 를 건너뜁니다.
 
 **주소와 키까지 한 번에 (배포 폴더):** 폴더에 `MoruDesk-Setup*.exe`, `install.cmd`, `install-opencode.ps1`, `config.json` 을 함께 두고 `install.cmd` 를 더블클릭하면, 그 폴더의 setup 버전으로 앱을 설치(이미 있으면 다시 설치·업데이트, 더 새 버전이 깔려 있으면 건너뜀)하고 `config.json` 의 게이트웨이 주소와 키로 연결한 뒤 앱을 띄웁니다. 키를 묻지 않습니다.
@@ -33,7 +35,7 @@
 사내망 밖에서는 `connect.cmd` 를 더블클릭합니다. 처음 한 번만 아래처럼 진행되고, 다음부터는 더블클릭하면 연결 후 바로 프로그램이 뜹니다.
 1. 브라우저가 열리면 등록된 이메일 입력 → 메일로 온 1회용 번호 입력 (24시간 유지)
 2. 처음이면 설치가 이어서 시작됩니다. `config.json` 에 `apiKey` 가 있으면 그 키를 쓰고, 없으면 키를 묻습니다 (관리자에게 따로 받은 키)
-3. OpenCode 가 실행됩니다
+3. MoruDesk 가 실행됩니다
 
 - 작업 표시줄에 최소화된 `MoruDesk tunnel` 창이 연결입니다. 닫으면 끊기고, 다시 `connect.cmd` 를 누르면 됩니다.
 - 접속할 터널은 기본 `llm-test.opsora.dev`, 이 PC 포트 4100 입니다. 사이트가 다르면 `config.json` 에 `tunnel.hostname`, `tunnel.localport` 를 넣어 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
@@ -51,7 +53,8 @@
 - 앱의 오류 화면 **GitHub 이슈로 신고**, 도움말 > **버그 신고**·**피드백 보내기**, `install.cmd`·`connect.cmd` 가 실패했을 때 창에 나오는 링크는 이 저장소의 [이슈 양식](.github/ISSUE_TEMPLATE)을 엽니다 (GitHub 계정 필요).
 - 오류 내용·단계·버전·OS 가 채워져 열립니다. **이 저장소는 공개**라 API 키·토큰·서버 주소·IP·이메일·사용자 이름은 가려서 채우지만, 올리기 전에 한 번 더 확인하세요. 로그는 자동으로 붙이지 않습니다.
 
-## 하는 일
+## 설치 스크립트가 하는 일
+`install.cmd` 는 옆에 `MoruDesk-Setup*.exe` 가 있으면 앱부터 설치합니다. 앱이 있는 PC 에서는 5·6번을 앱이 대신 합니다.
 1. 게이트웨이(기본 `http://192.168.0.3:4000`) 접속 확인
 2. API 키를 묻고(화면에 표시 안 됨. 같은 게이트웨이에 다시 설치할 때는 저장된 키를 재사용하고, 주소가 바뀌면 다시 물음) 사용자 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 로 등록
 3. OpenCode 가 없으면 `npm install -g opencode-ai` 로 설치 (Node.js 필요. 없으면 데스크톱 앱 설치 안내)
@@ -68,13 +71,32 @@
    - 묶음은 `install.cmd` 옆의 zip → GitHub 릴리즈 `python-runtime` 순으로 찾음
 7. OpenCode 백그라운드 서버 재시작 후 테스트 질문 1회
 
-## 기본으로 들어가는 기능
+## 앱 기능
+- **작업 카드**: 새 세션 화면에 한글 공문·보고서, 문서 요약, 문장 다듬기, 엑셀·차트, 문서 비교, 영문 번역 카드가 나옵니다.
+- **승인 모드** (입력창 아래, 새로 쓰는 PC 의 기본은 자동)
+
+  | 모드 | 동작 |
+  |---|---|
+  | 수동 | 읽기·검색만 바로 하고, 파일 편집과 명령 실행은 매번 확인 |
+  | 편집 수락 | 프로젝트 안 파일 만들기·수정은 바로 하고, 명령 실행은 확인 |
+  | 자동 | 대부분 바로 실행. 설치·옮기기, `git push`, 프로젝트 밖 파일은 확인 |
+  | 계획 | 파일을 바꾸지 않고 읽기만 한 뒤 계획을 제시 |
+
+  삭제는 "항상 허용"을 눌렀어도 확인을 받습니다. 자동 모드에서 사용자가 방금 쓴 글로 삭제를 시켰을 때만 바로 지웁니다.
+- **미리보기**: 다 만든 문서·이미지는 대화 옆에 열리고, 음성·영상은 대화 안에서 재생됩니다.
+- **첨부 파일**: 작업 폴더 밖에서 끌어다 놓은 파일은 작업 폴더의 `첨부` 폴더로 복사해서 씁니다. 원본은 그대로 둡니다.
+- **한글 파일**: CP949 로 저장된 텍스트·CSV 와 한글 파일 이름을 깨지지 않게 읽습니다.
+- **오류 안내**: 연결 안 됨, 키 없음, 모델 없음 같은 모델 오류를 한글로 알려 주고, 설정에서 고칠 수 있으면 **연결 설정 열기** 버튼을 보여 줍니다.
+
+패치별 자세한 내용은 [app/README.md](app/README.md) 에 있습니다.
+
+## 기본으로 들어가는 명령·스킬·도구
 | 종류 | 이름 | 하는 일 |
 |---|---|---|
 | 명령 | `/hwp` | 한글 공문·보고서(.hwpx) 작성 |
 | 명령 | `/summarize` | 파일(한글 포함)·붙여넣은 글 요약 |
 | 명령 | `/polish` | 공문체 교정·문장 다듬기·회신 초안 |
-| 명령 | `/compare` | 두 문서 비교·신구대조표 |
+| 명령 | `/compare` | 두 문서(한글·워드·PDF·엑셀) 비교·신구대조표. 비교 도구 `mc_compare` 가 바뀐 곳을 찾고, 원하면 .docx·.xlsx·.hwpx 로 저장 |
 | 명령 | `/translate` | 한↔영 번역 |
 | 명령 | `/email` | 업무 메일 초안 |
 | 명령 | `/minutes` | 회의 메모 → 회의록 워드 파일 |
@@ -91,6 +113,7 @@
 install.cmd -ApiKey sk-xxxx                 # 키를 묻지 않고 바로 사용
 install.cmd -GatewayUrl http://10.0.0.5:4000
 install.cmd -DefaultModel gemma              # 기본 모델: 이름에 이 글자가 들어간 모델 (기본값 gpt-oss)
+install.cmd -SmallModel gemma                # 보조 모델, 고르는 방식은 위와 같음 (기본값 gemma)
 install.cmd -ModelPrefix sy                  # 같은 모델이 gb-·sy- 로 둘 다 있을 때 고를 앞글자 (기본값 gb)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip

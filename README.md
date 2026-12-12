@@ -7,8 +7,10 @@ This package connects [OpenCode](https://opencode.ai) to an in-house LiteLLM gat
 For the full build-out (how to apply it by hand, custom app patches included), see [GUIDE.md](GUIDE.md) (Korean).
 
 ## Install
-**With the app: installing `MoruDesk-Setup-x.y.z.exe` is all it takes.** When the app starts, it puts the instructions, commands, skills and image/video/speech tools (`config\`) into `%USERPROFILE%\.config\opencode` and registers the `media` tool in `opencode.json`. Then save the address and key under Settings → Providers → LiteLLM gateway, and the app reads the chat models and the image, video and speech models from the gateway.
+**With the app: installing `MoruDesk-Setup-x.y.z.exe` from the [latest release](https://github.com/sort-tech/MoruDesk/releases/latest) is all it takes (Windows).** When the app starts, it puts the instructions, commands, skills and image/video/speech tools (`config\`) into `%USERPROFILE%\.config\opencode` and registers the `media` tool in `opencode.json`. Then save the address and key under Settings → Providers → LiteLLM gateway, and the app reads the chat models and the image, video and speech models from the gateway.
 - Files the user changed are never overwritten; only files still exactly as the app put them change with an app update. Files that were there before the app's first run are kept in `.multicode-backup\<date>\` before being replaced.
+- The setup is not code-signed. If Windows SmartScreen warns on the first install, choose **More info → Run anyway**.
+- On a PC with MultiCode 1.0.x (the old name), the setup moves the app's settings over and removes the old app. Conversations and the gateway key stay as they are.
 - On a PC where the app manages the config, the daily update task (`update-config.ps1`) skips the config.
 
 **Address and key in one go (deploy folder):** put `MoruDesk-Setup*.exe`, `install.cmd`, `install-opencode.ps1` and `config.json` in one folder and double-click `install.cmd`. It installs the app from that folder's setup (reinstalls or updates an existing one, and skips it when a newer version is installed), connects with the gateway address and key in `config.json`, and starts the app. It does not ask for a key.
@@ -33,7 +35,7 @@ For the full build-out (how to apply it by hand, custom app patches included), s
 Outside the office network, double-click `connect.cmd`. The steps below happen only the first time; after that, a double-click connects and starts the program right away.
 1. When the browser opens, enter your registered email, then the one-time code sent to it (valid for 24 hours)
 2. The first time, the install continues. It uses `apiKey` from `config.json` if present, otherwise it asks for a key (one you got from the administrator)
-3. OpenCode starts
+3. MoruDesk starts
 
 - The minimized `MoruDesk tunnel` window on the taskbar is the connection. Closing it disconnects; run `connect.cmd` again to reconnect.
 - The default tunnel is `llm-test.opsora.dev` on local port 4100. For another site, ship `tunnel.hostname` and `tunnel.localport` in `config.json`. (The older packages' `site.txt` is still read.)
@@ -51,7 +53,8 @@ Outside the office network, double-click `connect.cmd`. The steps below happen o
 - The app's error screen (**Report on GitHub**), Help > **Report a bug** / **Send feedback**, and the link printed when `install.cmd` or `connect.cmd` fails all open this repository's [issue forms](.github/ISSUE_TEMPLATE) (a GitHub account is needed).
 - The form opens with the error, step, version and OS filled in. **This repository is public**, so API keys, tokens, server addresses, IPs, emails and user names are masked, but check once more before posting. Logs are never attached automatically.
 
-## What the install does
+## What the install script does
+When `MoruDesk-Setup*.exe` sits next to it, `install.cmd` installs the app first. On a PC with the app, the app takes care of steps 5 and 6.
 1. Checks the gateway (default `http://192.168.0.3:4000`) answers
 2. Asks for the API key (not shown on screen; a reinstall against the same gateway reuses the saved key, a new address asks again) and registers it as the user environment variables `LITELLM_API_KEY` and `LITELLM_BASE_URL`
 3. Installs OpenCode with `npm install -g opencode-ai` when it is missing (needs Node.js; without it, points you to the desktop app)
@@ -68,13 +71,32 @@ Outside the office network, double-click `connect.cmd`. The steps below happen o
    - The bundle is looked for as a zip next to `install.cmd`, then in the GitHub release `python-runtime`
 7. Restarts the OpenCode background server and asks one test question
 
-## Built-in features
+## App features
+- **Task cards:** the new-session screen offers Hangul document, Summarize, Polish writing, Excel and charts, Compare documents and Translate.
+- **Approval modes** (under the composer; Auto is the default on a new PC)
+
+  | Mode | What it does |
+  |---|---|
+  | Ask first | Reads and searches on its own; asks before every file edit and command |
+  | Accept edits | Creates and changes project files on its own; asks before commands |
+  | Auto | Runs most actions; asks before installing, moving, `git push` and files outside the project |
+  | Plan | Only reads, without changing files, then proposes a plan |
+
+  Deletes ask even after "always allow". The one exception is Auto mode when the message you just wrote ordered the delete.
+- **Previews:** finished documents and images open beside the conversation; audio and video play inside it.
+- **Attachments:** a file dropped from outside the working folder is copied into its `첨부` (attachments) folder. The original is left alone.
+- **Korean files:** text and CSV files saved as CP949, and Korean file names, are read without garbling.
+- **Error help:** model errors such as no connection, missing key or missing model are explained in plain Korean, with a button that opens the connection settings when they can be fixed there.
+
+For the details of each patch, see [app/README.md](app/README.md) (Korean).
+
+## Built-in commands, skills and tools
 | Kind | Name | What it does |
 |---|---|---|
 | Command | `/hwp` | Writes Hangul documents and reports (.hwpx) |
 | Command | `/summarize` | Summarizes a file (Hangul included) or pasted text |
 | Command | `/polish` | Polishes wording in an official tone, drafts replies |
-| Command | `/compare` | Compares two documents and lists what changed, old against new |
+| Command | `/compare` | Compares two documents (Hangul, Word, PDF, Excel), old against new. The `mc_compare` tool finds the changes and can save them as .docx, .xlsx or .hwpx |
 | Command | `/translate` | Korean ↔ English translation |
 | Command | `/email` | Drafts a work email |
 | Command | `/minutes` | Meeting notes → minutes as a Word file |
@@ -91,6 +113,7 @@ Outside the office network, double-click `connect.cmd`. The steps below happen o
 install.cmd -ApiKey sk-xxxx                 # use this key without asking
 install.cmd -GatewayUrl http://10.0.0.5:4000
 install.cmd -DefaultModel gemma              # default model: the one whose name contains this (default gpt-oss)
+install.cmd -SmallModel gemma                # helper model, picked the same way (default gemma)
 install.cmd -ModelPrefix sy                  # prefix to pick when a model exists as both gb- and sy- (default gb)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip
