@@ -23,8 +23,18 @@ const fixture = Effect.gen(function* () {
 const absolute = (value: string) => AbsolutePath.make(value)
 // Bun has no CP949 encoder; these Hangul syllables and ASCII are enough for the tests.
 const CP949: Record<string, number[]> = {
-  일: [0xc0, 0xcf], 자: [0xc0, 0xda], 지: [0xc1, 0xf6], 역: [0xbf, 0xaa], 금: [0xb1, 0xdd], 액: [0xbe, 0xd7],
-  서: [0xbc, 0xad], 울: [0xbf, 0xef], 똠: [0x8c, 0x63], 방: [0xb9, 0xe6], 각: [0xb0, 0xa2], 하: [0xc7, 0xcf],
+  일: [0xc0, 0xcf],
+  자: [0xc0, 0xda],
+  지: [0xc1, 0xf6],
+  역: [0xbf, 0xaa],
+  금: [0xb1, 0xdd],
+  액: [0xbe, 0xd7],
+  서: [0xbc, 0xad],
+  울: [0xbf, 0xef],
+  똠: [0x8c, 0x63],
+  방: [0xb9, 0xe6],
+  각: [0xb0, 0xa2],
+  하: [0xc7, 0xcf],
   뷁: [0x94, 0xee],
 }
 const encodeCp949 = (text: string) =>
@@ -387,7 +397,16 @@ describe("ReadToolFileSystem", () => {
     expect(table).toContain('df = mc.read("C:/data/sales.CSV")')
     expect(table).not.toContain("Continue reading")
     expect(ReadTool.toModelContent("notes.txt", undefined, page)).toContain("Continue reading with offset: 2")
-    expect(ReadTool.toModelContent("sales.csv", undefined, { ...page, next: undefined })).toBe("Read file sales.csv, lines 1-1\n1: a,b")
+    expect(ReadTool.toModelContent("sales.csv", undefined, { ...page, next: undefined })).toBe(
+      "Read file sales.csv, lines 1-1\n1: a,b",
+    )
+  })
+
+  // MoruDesk: ERP exports are web pages named .xls, and a model that sees the markup parses them by hand.
+  test("points a web page named .xls at the data tool", () => {
+    const page = { type: "text", content: "<table>", offset: 1, lineCount: 1 } as const
+    expect(ReadTool.toModelContent("D:\\erp\\a.xls", undefined, page)).toContain('mc.read("D:/erp/a.xls")')
+    expect(ReadTool.toModelContent("a.html", undefined, page)).toBe("Read file a.html, lines 1-1\n1: <table>")
   })
 
   test("keeps UTF-8 when the start is UTF-8 but the read cut a character", () => {

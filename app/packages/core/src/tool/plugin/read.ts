@@ -376,6 +376,9 @@ const tooLarge = (line: ReadToolFileSystem.OversizedLine, next: number | undefin
 // MoruDesk: told to continue at the next offset, a small model pages through a table of any length 20 rows at a time and
 // runs out of room before it answers.
 const dataTable = /\.(csv|tsv)$/i
+// Korean ERP and bank exports: a web page or tab-separated text named .xls. A model that sees the markup parses it by hand,
+// and loses leading zeros and adds up text.
+const namedExcel = /\.xls$/i
 
 const mediaKind = (mime: string) => {
   if (mime === "application/pdf") return "PDF"
@@ -442,6 +445,10 @@ export const toModelContent = (
       dataTable.test(path)
         ? `[Output truncated: more rows follow from line ${output.next}. This is a data file, so do not read it page by page. Write a script that reads the whole file (import mc_data as mc; df = mc.read("${path.replaceAll("\\", "/")}")) and run it with mc-python.]`
         : `[Output truncated. Continue reading with offset: ${output.next}]`,
+    )
+  if (namedExcel.test(path))
+    content.push(
+      `[This .xls file is really a web page or plain text. Do not parse it yourself and do not use pd.read_html. Read it in a script with import mc_data as mc; df = mc.drop_total_rows(mc.read("${path.replaceAll("\\", "/")}")) and run it with mc-python: that keeps codes such as 00123 and turns "1,200" and "(1,200)" into numbers.]`,
     )
   return content.join("\n")
 }
