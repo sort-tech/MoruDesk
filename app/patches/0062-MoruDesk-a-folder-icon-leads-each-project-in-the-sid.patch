@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 00:12:45 +0900
+Subject: [PATCH 62/62] MoruDesk: a folder icon leads each project in the side bar,
+ in line with the menu above
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../src/shell/titlebar/sidebar-customized.tsx | 31 +++++++++++++------
+ packages/ui/src/icons/catalog.ts              |  5 +++
+ packages/ui/src/icons/icon/icon-audit-data.ts |  1 +
+ 3 files changed, 27 insertions(+), 10 deletions(-)
+
+diff --git a/packages/app/src/shell/titlebar/sidebar-customized.tsx b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+index 7e286117..38d4881f 100644
+--- a/packages/app/src/shell/titlebar/sidebar-customized.tsx
++++ b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+@@ -575,6 +575,14 @@ export function SidebarCustomized(props: {
+       return value ? displayName(value) : language.t("sidebar.view.other")
+     }
+ 
++    const groupIcon = () => {
++      if (group().kind === "server") return "server"
++
++      if (!project()) return "outline-dots"
++
++      return group().collapsed ? "folder" : "folder-open"
++    }
++
+     // A new session starts in the project on this group's server, or on the current server when it spans several.
+     const newSession = () => {
+       const value = project()
+@@ -608,7 +616,7 @@ export function SidebarCustomized(props: {
+       >
+         <button
+           type="button"
+-          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-1 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
++          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
+           classList={{
+             // MultiCode: a project reads as a small, quiet label, so it stands apart from the sessions below it.
+             "text-[12px] text-v2-text-text-faint [font-weight:440] group-hover/sidebar-group:text-v2-text-text-muted focus-visible:text-v2-text-text-muted":
+@@ -619,19 +627,22 @@ export function SidebarCustomized(props: {
+           aria-expanded={!group().collapsed}
+           onClick={() => setView("collapsed", group().key, !view.collapsed[group().key])}
+         >
+-          {/* MultiCode: always shown, so it is clear that the group folds. */}
++          {/* MultiCode: the folder fills the menu's icon column, so names line up with the menu's labels above. */}
++          <Icon name={groupIcon()} class="shrink-0" />
++          <span class="min-w-0 truncate" dir="auto">
++            {label()}
++          </span>
++          {/* MultiCode: a folded group always shows its arrow; an unfolded one shows it under the pointer. */}
+           <Icon
+             name="chevron-down"
+             size="small"
+-            class="shrink-0 text-v2-icon-icon-muted transition-transform duration-[120ms] ease-out motion-reduce:transition-none"
+-            classList={{ "-rotate-90 rtl:rotate-90": group().collapsed }}
++            class="-ms-1 shrink-0 transition-[transform,opacity] duration-[120ms] ease-out motion-reduce:transition-none"
++            classList={{
++              "-rotate-90 rtl:rotate-90": group().collapsed,
++              "opacity-0 group-hover/sidebar-group:opacity-100 group-has-[:focus-visible]/sidebar-group:opacity-100 [@media(hover:none)]:opacity-100":
++                !group().collapsed,
++            }}
+           />
+-          <Show when={group().kind === "server"}>
+-            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
+-          </Show>
+-          <span class="min-w-0 truncate" dir="auto">
+-            {label()}
+-          </span>
+         </button>
+         <span class="relative flex size-5 shrink-0 items-center justify-center">
+           <Show when={group().collapsed && group().open > 0}>
+diff --git a/packages/ui/src/icons/catalog.ts b/packages/ui/src/icons/catalog.ts
+index 75c6bf7c..cb0915bc 100644
+--- a/packages/ui/src/icons/catalog.ts
++++ b/packages/ui/src/icons/catalog.ts
+@@ -127,6 +127,11 @@ const icons = {
+     viewBox: "0 0 16 16",
+     body: `<path d="M1.5 13.5V2.5H5.5L8.5 5.5H14.5V13.5H1.5Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,
+   },
++  // MultiCode: the pair of "folder", for an unfolded group.
++  "folder-open": {
++    viewBox: "0 0 16 16",
++    body: `<path d="M1.5 13.5V2.5H5.5L8.5 5.5H13.5V7.5M1.5 13.5L3.5 7.5H15.5L13.5 13.5H1.5Z" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>`,
++  },
+   "file-tree-active": {
+     viewBox: "0 0 20 20",
+     body: `<path d="M2 2L2 18H5L6.5 8.5H18V5H9.5L7.5 2H2Z" fill="currentColor" fill-opacity="0.1"/>
+diff --git a/packages/ui/src/icons/icon/icon-audit-data.ts b/packages/ui/src/icons/icon/icon-audit-data.ts
+index 2d487e03..b50ae847 100644
+--- a/packages/ui/src/icons/icon/icon-audit-data.ts
++++ b/packages/ui/src/icons/icon/icon-audit-data.ts
+@@ -51,6 +51,7 @@ export const iconOrigins: Partial<Record<ArtworkName, [date: string, author: str
+   flask: ["2026-09-03", "David Hill"],
+   folder: ["2025-12-10", "Adam"],
+   "folder-add-left": ["2025-12-10", "Adam"],
++  "folder-open": ["2026-12-13", "MultiCode"],
+   fork: ["2026-03-11", "Adam"],
+   github: ["2025-12-10", "Adam"],
+   glasses: ["2025-12-10", "Adam"],
