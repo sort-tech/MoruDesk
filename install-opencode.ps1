@@ -11,6 +11,10 @@
   5) OpenCode 백그라운드 서버 재시작 후 테스트 호출
 
   게이트웨이 주소와 키는 인자 → 같은 폴더의 config.json(gateway, apiKey) → 저장된 키 → 입력 순서로 정합니다.
+  config.json 에는 기관에 맞춘 값도 넣을 수 있습니다 (없으면 기본값):
+    defaultModel, smallModel  -DefaultModel, -SmallModel 과 같음
+    compactionBuffer          대화를 요약하기 전에 비워 둘 토큰 수. 게이트웨이가 문맥 길이를 알려 주지 않으면 앱은
+                              20만으로 보므로, 서버 한도가 6만4천이면 150000 (5만에서 요약)
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
@@ -86,12 +90,20 @@ $ConfigFile = Join-Path $ConfigDir 'opencode.json'
 $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # 같은 폴더의 config.json: { "gateway": "http://...:4100", "apiKey": "sk-..." }. 인자로 준 값이 먼저다.
+$CompactionBuffer = 0
 $siteConfig = Join-Path $ScriptDir 'config.json'
 if (Test-Path -LiteralPath $siteConfig) {
   try { $site = Get-Content -LiteralPath $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
   catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
   if (-not $PSBoundParameters.ContainsKey('GatewayUrl') -and $site.gateway) { $GatewayUrl = "$($site.gateway)" }
   if (-not $ApiKey -and $site.apiKey -and "$($site.apiKey)" -notmatch '^sk-\.\.\.$') { $ApiKey = "$($site.apiKey)"; $keyFromFile = $true }
+  if (-not $PSBoundParameters.ContainsKey('DefaultModel') -and $site.defaultModel) { $DefaultModel = "$($site.defaultModel)" }
+  if (-not $PSBoundParameters.ContainsKey('SmallModel') -and $site.smallModel) { $SmallModel = "$($site.smallModel)" }
+  if ($site.compactionBuffer) {
+    if (-not [int]::TryParse("$($site.compactionBuffer)", [ref]$CompactionBuffer) -or $CompactionBuffer -le 0) {
+      throw "config.json 의 compactionBuffer 는 숫자여야 합니다 (예: 150000)."
+    }
+  }
 }
 
 $GatewayUrl = $GatewayUrl.TrimEnd('/')
@@ -339,6 +351,13 @@ $pick = {
 $cfg | Add-Member enabled_providers @($ProviderId) -Force
 $cfg | Add-Member model       ("$ProviderId/" + (& $pick $DefaultModel)) -Force
 $cfg | Add-Member small_model ("$ProviderId/" + (& $pick $SmallModel))   -Force
+
+if ($CompactionBuffer -gt 0) {
+  # compaction 의 다른 값(auto 등)은 그대로 둔다.
+  if (-not ($cfg.compaction -is [pscustomobject])) { $cfg | Add-Member compaction ([pscustomobject]@{}) -Force }
+  $cfg.compaction | Add-Member buffer $CompactionBuffer -Force
+  Ok "대화 요약 여유: $CompactionBuffer 토큰"
+}
 
 $json = $cfg | ConvertTo-Json -Depth 20
 [IO.File]::WriteAllText($ConfigFile, $json, (New-Object Text.UTF8Encoding $false))
