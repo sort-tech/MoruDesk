@@ -123,6 +123,15 @@ class Data(unittest.TestCase):
         _, said = quiet(self.mc.show, df)
         self.assertEqual(said.splitlines(), ["| 코드 | 연도 | 금액 | 비율 |", "|---|---|---|---|", "| 00123 | 2026 | 17,556,000 | 12.5 |", "| 00124 | 2026 | -300 |  |"])
 
+    def test_save_prints_what_it_saved_once(self):
+        df = self.pd.DataFrame({"코드": ["00123"], "금액": [2697000]})
+        _, said = quiet(self.mc.save, df, Path(self.dir.name) / "a.xlsx")
+        self.assertIn("| 00123 | 2,697,000 |", said)
+        _, said = quiet(self.mc.save, df, Path(self.dir.name) / "a.csv")
+        self.assertNotIn("00123", said)   # 방금 출력한 표는 또 출력하지 않는다
+        _, said = quiet(self.mc.save, self.pd.DataFrame({"n": range(1000)}), Path(self.dir.name) / "b.csv")
+        self.assertIn("모두 1,000줄 가운데 앞 20줄", said)
+
     def test_save_puts_a_real_chart_in_the_workbook(self):
         from openpyxl import load_workbook
         df = self.pd.DataFrame({"지역": ["서울", "부산", "합계"], "금액": [10, 20, 30]})

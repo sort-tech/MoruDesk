@@ -85,7 +85,7 @@ _unchecked = {}   # 스크립트가 읽은 표에 있는 합계 행 {파일 이�
 def _say_left_totals():
     for name, words in _unchecked.items():
         print(f"[알림] {name} 에 소계·합계 행이 있는데 빼지 않았습니다 ({', '.join(words[:4])}). 위 결과에 두 번 더해진 값이 있을 수 있으니 "
-              "df = mc.drop_total_rows(df) 를 읽은 바로 다음에 넣고 다시 실행하세요.")
+              "df = mc.drop_total_rows(df) 를 읽은 바로 다음에 넣고 다시 실행하세요. 사용자에게 맡기지 말고 지금 직접 합니다.")
 
 
 def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFrame:
@@ -409,8 +409,13 @@ def check_total(label, expected, actual, tolerance=None):
 
 # ---------------------------------------------------------------- 저장
 
-def show(df: pd.DataFrame) -> None:
+_shown = None   # 마지막으로 출력한 표. save 가 같은 표를 또 출력하지 않게
+
+
+def show(df: pd.DataFrame, rows=60) -> None:
     """결과 표를 마크다운으로 출력한다. 답에 그대로 옮기면 된다 (숫자에 천 단위 쉼표)."""
+    global _shown
+    _shown = df.copy()
     def cell(v, plain):
         if pd.isna(v):
             return ""
@@ -421,10 +426,10 @@ def show(df: pd.DataFrame) -> None:
     plain = [bool(re.search(r"(코드|번호|연도|년도|년|월|일|id|no|year|month)$", str(c), re.I)) for c in df.columns]
     print("| " + " | ".join(map(str, df.columns)) + " |")
     print("|" + "---|" * len(df.columns))
-    for row in df.head(60).itertuples(index=False):
+    for row in df.head(rows).itertuples(index=False):
         print("| " + " | ".join(cell(v, p) for v, p in zip(row, plain)) + " |")
-    if len(df) > 60:
-        print(f"(모두 {len(df):,}줄 가운데 앞 60줄. 전체는 mc.save 로 저장한다)")
+    if len(df) > rows:
+        print(f"(모두 {len(df):,}줄 가운데 앞 {rows}줄. 전체는 mc.save 로 저장한다)")
 
 
 def _excel_chart(path, df, kind):
@@ -468,7 +473,7 @@ def _excel_chart(path, df, kind):
 
 
 def save(df: pd.DataFrame, name, index=False, chart=None) -> Path:
-    """generated/ 에 저장. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet.
+    """generated/ 에 저장하고 저장한 표의 앞부분을 출력한다. .csv 는 엑셀에서 한글이 안 깨지게 utf-8-sig, .xlsx 는 엑셀, .parquet 은 parquet.
     엑셀 안에 차트도 넣으려면 chart="bar" (또는 "line", "pie")."""
     p = Path(name)
     if not p.is_absolute() and p.parts[:1] != ("generated",):
@@ -484,6 +489,11 @@ def save(df: pd.DataFrame, name, index=False, chart=None) -> Path:
     else:
         df.to_csv(p, index=index, encoding="utf-8-sig")
     print(f"저장: {p.resolve()}")
+    # 결과를 출력하지 않은 스크립트 뒤에는 모델이 본 적 없는 숫자를 답에 지어낸다.
+    table = df.reset_index() if index else df
+    if _shown is None or not _shown.equals(table):
+        print("저장한 내용 (답에는 이 숫자만 쓴다):")
+        show(table, rows=20)
     return p
 
 
