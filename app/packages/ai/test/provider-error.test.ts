@@ -205,6 +205,17 @@ describe("provider error classification", () => {
     ).toEqual(["ProviderInternal", "ProviderInternal", "ProviderInternal"])
   })
 
+  test("classifies a model's malformed tool call as provider internal, not a rejected request", () => {
+    const message = String.raw`litellm.BadRequestError: Ollama_chatException - KeyError: 'message', Got unexpected response from Ollama: {'error': 'error parsing tool call: raw=\'{"limit":20,"path":"C:\ai\cost.csv"}\', err=invalid character \'c\' in string escape code'}`
+    const rawBody = JSON.stringify({ error: { message, type: "invalid_request_error", param: null, code: "400" } })
+
+    expect(classifyProviderFailure({ message, rawBody })._tag).toBe("ProviderInternal")
+    expect(classifyProviderFailure({ message, rawBody, status: 400 })._tag).toBe("ProviderInternal")
+    expect(classifyProviderFailure({ message: "Invalid tool schema", rawBody, status: 400 })._tag).toBe(
+      "InvalidRequest",
+    )
+  })
+
   test("classifies retryable server messages as provider internal", () => {
     const message =
       "The model is currently at capacity due to high demand. Please try again in a few minutes, or use a higher service tier for priority processing."

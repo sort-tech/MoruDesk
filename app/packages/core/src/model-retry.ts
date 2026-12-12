@@ -69,12 +69,19 @@ const MAX_TIMEOUT_RETRIES = 3
 // cover a quick restart; after that the error says what is wrong and the user can send again.
 const MAX_REFUSED_RETRIES = 3
 
+// MoruDesk: a tool call the gateway could not parse is the model's slip, and a new attempt usually writes it correctly.
+// A model that keeps making the same one would not stop in ten either.
+const MAX_BROKEN_TOOL_CALL_RETRIES = 3
+const isBrokenToolCall = (error: AIError) =>
+  error.reason._tag === "ProviderInternal" && /error parsing tool call/i.test(error.reason.message)
+
 export const policy = Effect.gen(function* () {
   const step = yield* Schedule.toStep(schedule)
   const unreachable = yield* Schedule.toStep(unreachableSchedule)
   let attempt = 1
   let timeouts = 0
   let refused = 0
+  let broken = 0
   return (input: Input) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis
@@ -87,10 +94,15 @@ export const policy = Effect.gen(function* () {
       attempt++
       if (input.cause.reason._tag === "Transport" && input.cause.reason.code === "Timeout") timeouts++
       if (input.cause.reason._tag === "Transport" && input.cause.reason.code === "ECONNREFUSED") refused++
+      if (isBrokenToolCall(input.cause)) broken++
       return {
         attempt,
         delay: Math.ceil(Duration.toMillis(duration)),
-        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES && refused <= MAX_REFUSED_RETRIES,
+        retry:
+          input.retry &&
+          timeouts <= MAX_TIMEOUT_RETRIES &&
+          refused <= MAX_REFUSED_RETRIES &&
+          broken <= MAX_BROKEN_TOOL_CALL_RETRIES,
       }
     })
 })

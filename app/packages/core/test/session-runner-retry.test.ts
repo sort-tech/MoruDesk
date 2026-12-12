@@ -91,6 +91,16 @@ describe("SessionRunnerRetry.policy", () => {
     }),
   )
 
+  // MoruDesk: a tool call Ollama could not parse; three retries, then the error.
+  it.effect("retries a tool call the gateway could not parse three times", () =>
+    Effect.gen(function* () {
+      const broken = new AIError({
+        reason: new ProviderInternalError({ message: "Ollama: error parsing tool call: raw='{...}'" }),
+      })
+      expect(yield* decisions(broken, 5)).toEqual([true, true, true, false, false])
+    }),
+  )
+
   it.effect("doesn't spend the general allowance on an unreachable host", () =>
     Effect.gen(function* () {
       const policy = yield* SessionRunnerRetry.policy(SessionSchema.ID.make("ses_retry"))

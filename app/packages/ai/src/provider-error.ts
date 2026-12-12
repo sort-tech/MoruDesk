@@ -184,6 +184,11 @@ const THINKING_SIGNATURE_TEXT = /invalid \W?signature\W? in \W?thinking\W? block
 const SERVER_ERROR_TEXT =
   /\b(?:try again|(?:please |you can )?retry (?:the |this |your )?request|try (?:the |this |your )?request again|(?:currently |temporarily )?at capacity|overloaded|temporarily unavailable|service[-_\s]?unavailable|(?:server|internal)[-_\s]?error|server (?:is )?busy|provider returned (?:an )?error|resource[-_\s]?exhausted|upstream (?:connect|connection|request)|request buffer limit while retrying upstream)\b/i
 
+// MoruDesk: Ollama rejects the model's own output when a tool call is not valid JSON, such as a Windows path with single
+// backslashes ("C:\ai\cost.csv" has no \c escape). LiteLLM passes it on as a 400 invalid request, but the request was
+// fine: asking again usually gets a well-formed call.
+const BROKEN_TOOL_CALL_TEXT = /error parsing tool call/i
+
 const Message = Schema.String.check(Schema.isPattern(/\S/))
 
 const messageAt = <Fields extends Schema.Struct.Fields>(
@@ -325,6 +330,7 @@ export function classifyProviderFailure(input: ProviderFailure): AIError["reason
       ...details,
       retryAfterMs: input.retryAfterMs,
     })
+  if (BROKEN_TOOL_CALL_TEXT.test(input.message)) return new ProviderInternalError(details)
   if (codes.some((code) => INVALID_REQUEST_CODES.has(code))) return new InvalidRequestError(details)
   // Any remaining 4xx is a deterministic rejection of this request.
   if (input.status !== undefined && input.status >= 400 && input.status < 500) return new InvalidRequestError(details)
