@@ -84,6 +84,7 @@ def _patch_figure(module):
             try:
                 if check:
                     check(self)
+                    kw.setdefault("bbox_inches", "tight")   # 눈금 글자가 길어지거나 기울면 정해 둔 여백에서 잘린다
             except ValueError as error:
                 if "값이" in str(error):
                     raise

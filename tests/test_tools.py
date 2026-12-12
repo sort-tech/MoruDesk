@@ -377,12 +377,14 @@ class Startup(unittest.TestCase):
             "    try: save(fig)\n"
             "    except ValueError as e: print(e)\n"
             "t = df.groupby('지역', as_index=False)['금액'].sum()\n"
-            "fig, ax = plt.subplots(); ax.bar(t['지역'], t['금액']); fig.savefig('b.png')\n"
+            "fig, ax = plt.subplots(); ax.bar(t['지역'], t['금액']); fig.subplots_adjust(left=0.01); fig.savefig('b.png')\n"
+            "print('왼쪽', plt.imread('b.png')[:, :3, :3].min())\n"
             "print(ax.yaxis.get_major_formatter()(12_000_000))")
         self.assertEqual(out.count("매출.csv: 지역, 수량, 금액"), 2)
         self.assertFalse((self.home / "a.png").exists())
         self.assertTrue((self.home / "b.png").is_file())
         self.assertIn("12,000,000", out)
+        self.assertIn("왼쪽 1.0", out)   # 길어진 눈금 글자가 왼쪽 끝에서 잘리지 않는다
 
     def test_missing_file_still_fails_as_usual(self):
         out, _ = self.run_script("import pandas as pd\nfor f in (pd.read_csv, pd.read_excel):\n    try: f('none.xlsx')\n    except FileNotFoundError: print('ok')")
