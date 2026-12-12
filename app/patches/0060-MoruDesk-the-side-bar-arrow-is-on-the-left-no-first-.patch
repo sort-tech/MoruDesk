@@ -1,0 +1,442 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sat, 12 Dec 2026 23:46:10 +0900
+Subject: [PATCH 60/60] MoruDesk: the side bar arrow is on the left, no first-letter
+ icons, and a right click shows a linked file in its folder
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/new-session/view.tsx         | 17 +++--
+ .../app/src/runtime/plugin/file-link-menu.tsx | 75 +++++++++++++++++++
+ packages/app/src/runtime/plugin/render.tsx    | 12 +++
+ .../src/session/session-identity-header.tsx   | 23 +++---
+ .../src/shell/titlebar/sidebar-customized.tsx | 12 +--
+ packages/desktop/src/main/files/index.ts      |  3 +-
+ packages/gui-plugins/src/file/renderer.tsx    | 41 ++++++++++
+ packages/plugin/src/gui/registries.ts         |  2 +
+ .../session-ui/src/components/markdown.tsx    | 28 ++++++-
+ packages/session-ui/src/context/markdown.tsx  |  8 ++
+ 10 files changed, 195 insertions(+), 26 deletions(-)
+ create mode 100644 packages/app/src/runtime/plugin/file-link-menu.tsx
+
+diff --git a/packages/app/src/new-session/view.tsx b/packages/app/src/new-session/view.tsx
+index 558e6745..c3463a1b 100644
+--- a/packages/app/src/new-session/view.tsx
++++ b/packages/app/src/new-session/view.tsx
+@@ -297,13 +297,16 @@ function NewSessionLocation(props: {
+               class={`${TRIGGER} min-w-0`}
+               onClick={props.onProjects}
+             >
+-              <ProjectAvatar
+-                class="shrink-0"
+-                fallback={displayName(props.project)}
+-                src={getProjectAvatarSource(props.project.id, props.project.icon)}
+-                variant={getProjectAvatarVariant(props.project.icon?.color)}
+-                generated={getProjectAvatarGenerated(props.project)}
+-              />
++              {/* MultiCode: only a picture someone chose; no generated first letter beside the name. */}
++              <Show when={getProjectAvatarSource(props.project.id, props.project.icon)}>
++                <ProjectAvatar
++                  class="shrink-0"
++                  fallback={displayName(props.project)}
++                  src={getProjectAvatarSource(props.project.id, props.project.icon)}
++                  variant={getProjectAvatarVariant(props.project.icon?.color)}
++                  generated={getProjectAvatarGenerated(props.project)}
++                />
++              </Show>
+               <span class="min-w-0 truncate">{displayName(props.project)}</span>
+               <Icon name="chevron-down" class="shrink-0 text-v2-icon-icon-muted" />
+             </button>
+diff --git a/packages/app/src/runtime/plugin/file-link-menu.tsx b/packages/app/src/runtime/plugin/file-link-menu.tsx
+new file mode 100644
+index 00000000..78d9e2d9
+--- /dev/null
++++ b/packages/app/src/runtime/plugin/file-link-menu.tsx
+@@ -0,0 +1,75 @@
++// MultiCode: the right-click menu of a file path in an answer.
++import { Show } from "solid-js"
++import { Portal } from "solid-js/web"
++import { Menu } from "@opencode/ui/menu"
++import { writeClipboard } from "@opencode/session-ui/copy"
++import { useLanguage } from "@/runtime/i18n/language"
++import { usePlatform } from "@/runtime/platform/platform"
++import { showToast } from "@/shell/notifications/toast"
++
++export type FileLinkMenuTarget = { path: string; x: number; y: number }
++
++export function FileLinkMenu(props: {
++  target: FileLinkMenuTarget | undefined
++  /** The file is on this computer, so its folder can open. */
++  local: boolean
++  onOpen: (path: string) => void
++  onReveal: (path: string) => void
++  onClose: () => void
++}) {
++  const language = useLanguage()
++  const platform = usePlatform()
++
++  const reveal = () =>
++    language.t(platform.os === "macos" ? "session.header.reveal.finder" : "session.header.reveal.fileExplorer")
++
++  const copy = async (path: string) => {
++    const written = await (
++      platform.writeClipboardText ? platform.writeClipboardText(path).then(() => true) : writeClipboard(path)
++    ).catch(() => false)
++
++    showToast(
++      written
++        ? { variant: "success", icon: "circle-check", title: language.t("common.copied"), description: path }
++        : { variant: "error", title: language.t("common.requestFailed") },
++    )
++  }
++
++  return (
++    <Menu
++      modal={false}
++      placement="bottom-start"
++      gutter={2}
++      open={!!props.target}
++      onOpenChange={(open) => {
++        if (!open) props.onClose()
++      }}
++    >
++      {/* Portaled so a transformed ancestor never offsets the fixed trigger. */}
++      <Portal>
++        <Menu.Trigger
++          as="span"
++          aria-hidden="true"
++          disabled
++          class="pointer-events-none fixed size-px"
++          style={{ left: `${props.target?.x ?? 0}px`, top: `${props.target?.y ?? 0}px` }}
++        />
++      </Portal>
++      <Menu.Portal>
++        <Menu.Content onCloseAutoFocus={(event) => event.preventDefault()}>
++          <Show when={props.target?.path}>
++            {(path) => (
++              <>
++                <Menu.Item onSelect={() => props.onOpen(path())}>{language.t("common.open")}</Menu.Item>
++                <Show when={props.local}>
++                  <Menu.Item onSelect={() => props.onReveal(path())}>{reveal()}</Menu.Item>
++                </Show>
++                <Menu.Item onSelect={() => void copy(path())}>{language.t("session.location.copyPath")}</Menu.Item>
++              </>
++            )}
++          </Show>
++        </Menu.Content>
++      </Menu.Portal>
++    </Menu>
++  )
++}
+diff --git a/packages/app/src/runtime/plugin/render.tsx b/packages/app/src/runtime/plugin/render.tsx
+index 575bb102..a8080403 100644
+--- a/packages/app/src/runtime/plugin/render.tsx
++++ b/packages/app/src/runtime/plugin/render.tsx
+@@ -1,6 +1,7 @@
+ import {
+   createEffect,
+   createMemo,
++  createSignal,
+   ErrorBoundary,
+   For,
+   getOwner,
+@@ -41,6 +42,7 @@ import { showToast } from "@/shell/notifications/toast"
+ import { appLinkRoute, createAppLinks } from "./app-links"
+ import { PluginContext } from "@opencode/plugin/gui/host"
+ import { usePluginHost, type Item } from "./host"
++import { FileLinkMenu, type FileLinkMenuTarget } from "./file-link-menu"
+ import { createLinkCheck } from "./link-check"
+ import { webHref } from "./web-href"
+ 
+@@ -168,11 +170,14 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
+     (href) => host.links.exists({ href, session: props.session }),
+   )
+ 
++  const [fileMenu, setFileMenu] = createSignal<FileLinkMenuTarget>()
++
+   const Links = (inner: ParentProps<{ codeBlocks: MarkdownCodeBlocks | false }>) => (
+     <MarkdownProvider
+       appLinks={desktop}
+       readImage={markdown?.readImage}
+       openLocalFile={(href) => void host.links.open({ href, session: props.session })}
++      localFileMenu={(target) => setFileMenu({ ...target })}
+       localFileExists={localFileExists}
+       codeBlocks={inner.codeBlocks}
+     >
+@@ -191,6 +196,13 @@ export function PluginLinks(props: ParentProps<{ session: MountedSession; active
+       >
+         {props.children}
+       </SourcesProvider>
++      <FileLinkMenu
++        target={fileMenu()}
++        local={desktop && props.session.server.local}
++        onOpen={(href) => void host.links.open({ href, session: props.session })}
++        onReveal={(href) => void host.links.open({ href, reveal: true, session: props.session })}
++        onClose={() => setFileMenu()}
++      />
+     </Links>
+   )
+ }
+diff --git a/packages/app/src/session/session-identity-header.tsx b/packages/app/src/session/session-identity-header.tsx
+index ce82d380..b4f43846 100644
+--- a/packages/app/src/session/session-identity-header.tsx
++++ b/packages/app/src/session/session-identity-header.tsx
+@@ -247,16 +247,19 @@ export function SessionLocation(props: {
+             aria-label={label()}
+             class="relative flex h-7 min-w-0 max-w-full shrink items-center gap-2 overflow-hidden rounded-[6px] px-1.5 text-start text-[13px] font-normal leading-[var(--line-height-compact)] tracking-[-0.04px] text-v2-text-text-muted transition-[background-color,color] hover:bg-v2-overlay-simple-overlay-hover hover:text-v2-text-text-base data-[expanded]:bg-v2-overlay-simple-overlay-hover data-[expanded]:text-v2-text-text-base"
+           >
+-            <ProjectAvatar
+-              class="shrink-0"
+-              aria-hidden="true"
+-              fallback={projectName()}
+-              src={getProjectAvatarSource(project()?.id, project()?.icon)}
+-              variant={getProjectAvatarVariant(project()?.icon?.color)}
+-              generated={getProjectAvatarGenerated(
+-                project() ?? (props.directory ? { worktree: props.directory } : undefined),
+-              )}
+-            />
++            {/* MultiCode: only a picture someone chose; no generated first letter beside the name. */}
++            <Show when={getProjectAvatarSource(project()?.id, project()?.icon)}>
++              <ProjectAvatar
++                class="shrink-0"
++                aria-hidden="true"
++                fallback={projectName()}
++                src={getProjectAvatarSource(project()?.id, project()?.icon)}
++                variant={getProjectAvatarVariant(project()?.icon?.color)}
++                generated={getProjectAvatarGenerated(
++                  project() ?? (props.directory ? { worktree: props.directory } : undefined),
++                )}
++              />
++            </Show>
+             <bdi dir="auto" data-slot="session-location-project" class="session-location-label min-w-0 truncate">
+               {projectName()}
+             </bdi>
+diff --git a/packages/app/src/shell/titlebar/sidebar-customized.tsx b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+index cbc32c61..7e286117 100644
+--- a/packages/app/src/shell/titlebar/sidebar-customized.tsx
++++ b/packages/app/src/shell/titlebar/sidebar-customized.tsx
+@@ -619,12 +619,6 @@ export function SidebarCustomized(props: {
+           aria-expanded={!group().collapsed}
+           onClick={() => setView("collapsed", group().key, !view.collapsed[group().key])}
+         >
+-          <Show when={group().kind === "server"}>
+-            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
+-          </Show>
+-          <span class="min-w-0 truncate" dir="auto">
+-            {label()}
+-          </span>
+           {/* MultiCode: always shown, so it is clear that the group folds. */}
+           <Icon
+             name="chevron-down"
+@@ -632,6 +626,12 @@ export function SidebarCustomized(props: {
+             class="shrink-0 text-v2-icon-icon-muted transition-transform duration-[120ms] ease-out motion-reduce:transition-none"
+             classList={{ "-rotate-90 rtl:rotate-90": group().collapsed }}
+           />
++          <Show when={group().kind === "server"}>
++            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
++          </Show>
++          <span class="min-w-0 truncate" dir="auto">
++            {label()}
++          </span>
+         </button>
+         <span class="relative flex size-5 shrink-0 items-center justify-center">
+           <Show when={group().collapsed && group().open > 0}>
+diff --git a/packages/desktop/src/main/files/index.ts b/packages/desktop/src/main/files/index.ts
+index 95313ba3..96dbaeb3 100644
+--- a/packages/desktop/src/main/files/index.ts
++++ b/packages/desktop/src/main/files/index.ts
+@@ -201,7 +201,8 @@ function make(
+       const exists = yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))
+ 
+       if (!exists) return false
+-      shell.showItemInFolder(target)
++      // Windows Explorer selects the file only when its path has `\`.
++      shell.showItemInFolder(path.normalize(target))
+ 
+       return true
+     }),
+diff --git a/packages/gui-plugins/src/file/renderer.tsx b/packages/gui-plugins/src/file/renderer.tsx
+index 11f61385..1bb03a41 100644
+--- a/packages/gui-plugins/src/file/renderer.tsx
++++ b/packages/gui-plugins/src/file/renderer.tsx
+@@ -60,6 +60,7 @@ import {
+ } from "./link-exists-machine"
+ import {
+   createLinkOpenState,
++  LINK_OPEN_TIMEOUT_MS,
+   transitionLinkOpen,
+   type LinkOpenEffect,
+   type LinkOpenEvent,
+@@ -999,6 +1000,44 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+     return { kind: "file", path, selection }
+   }
+ 
++  // MultiCode: finds the link's file as a click does, and shows it in its folder.
++  const revealLink = (screen: SessionScreen, sessionKey: string, link: Link) => {
++    const failed = () =>
++      ctx.toast.show({
++        variant: "error",
++        title: ctx.t("load.failed"),
++        description: ctx.t("tab.notFound", { name: getFilename(link.href) || link.href }),
++      })
++
++    void resolveLink(
++      screen,
++      { href: link.href, base: link.base, background: false },
++      AbortSignal.any([ctx.signal, AbortSignal.timeout(LINK_OPEN_TIMEOUT_MS)]),
++    ).then(
++      (found) => {
++        const session = sessions.current()
++
++        if (ctx.signal.aborted || session?.key !== sessionKey || ctx.screen.current() !== screen) return
++
++        if (found.kind === "missing") return failed()
++
++        if (found.kind === "picker") return openPicker(session, found.query)
++
++        // A network share would make the computer connect to its host.
++        if (!session.server.local || /^[\\/]{2}/.test(found.path)) return failed()
++        dispatchOpenInApp({
++          type: "launch.requested",
++          app: "finder",
++          target: resolveOpenInAppPath(screen.file.root, found.path),
++          reveal: true,
++        })
++      },
++      () => {
++        if (!ctx.signal.aborted) failed()
++      },
++    )
++  }
++
+   onCleanup(() => {
+     dispatchLink({ type: "disposed" })
+     dispatchPicker({ type: "disposed" })
+@@ -1016,6 +1055,8 @@ const setup: Plugin.Setup<typeof File> = (ctx) => {
+ 
+       if (!session || !screen || !files || (link.session && link.session.key !== session.key)) return
+ 
++      if (link.reveal) return revealLink(screen, session.key, link)
++
+       // A known workspace file (the palette, a file comment) opens at once with every file listed.
+       if (link.exact || link.origin === "file")
+         return dispatchLink({
+diff --git a/packages/plugin/src/gui/registries.ts b/packages/plugin/src/gui/registries.ts
+index 322a79f2..5a61a516 100644
+--- a/packages/plugin/src/gui/registries.ts
++++ b/packages/plugin/src/gui/registries.ts
+@@ -565,6 +565,8 @@ export interface Link {
+   readonly background?: boolean
+   /** Workspace-relative directory the link was written in. */
+   readonly base?: string
++  /** MultiCode: show the file in the computer's file manager instead of opening it. */
++  readonly reveal?: boolean
+   /** The session the link belongs to. */
+   readonly session?: SessionRef
+ }
+diff --git a/packages/session-ui/src/components/markdown.tsx b/packages/session-ui/src/components/markdown.tsx
+index af756b21..e517010b 100644
+--- a/packages/session-ui/src/components/markdown.tsx
++++ b/packages/session-ui/src/components/markdown.tsx
+@@ -68,6 +68,7 @@ import {
+   type OpenMarkdownLocalFile,
+   type ReadMarkdownImage,
+   type MarkdownLocalFileExists,
++  type MarkdownLocalFileMenu,
+ } from "../context/markdown"
+ import { createMarkdownImages } from "./markdown-image"
+ import { createImagePreview } from "./image-preview"
+@@ -808,7 +809,11 @@ function localLinkTarget(target: EventTarget | null) {
+   if (code instanceof HTMLElement && !code.closest("a")) return code.textContent?.trim() || undefined
+ }
+ 
+-function setupLocalLinks(root: HTMLDivElement, open: () => OpenMarkdownLocalFile | undefined) {
++function setupLocalLinks(
++  root: HTMLDivElement,
++  open: () => OpenMarkdownLocalFile | undefined,
++  menu: () => MarkdownLocalFileMenu | undefined,
++) {
+   const handleClick = (event: MouseEvent) => {
+     if (event.defaultPrevented || event.button !== 0) return
+     const path = localLinkTarget(event.target)
+@@ -833,12 +838,26 @@ function setupLocalLinks(root: HTMLDivElement, open: () => OpenMarkdownLocalFile
+     handler(path)
+   }
+ 
++  // MultiCode: preventing the default also keeps the desktop's own text menu away.
++  const handleContextMenu = (event: MouseEvent) => {
++    if (event.defaultPrevented) return
++    const path = localLinkTarget(event.target)
++    const handler = menu()
++
++    if (!path || !handler) return
++    event.preventDefault()
++    event.stopPropagation()
++    handler({ path, x: event.clientX, y: event.clientY })
++  }
++
+   root.addEventListener("click", handleClick)
+   root.addEventListener("keydown", handleKeyDown)
++  root.addEventListener("contextmenu", handleContextMenu)
+ 
+   return () => {
+     root.removeEventListener("click", handleClick)
+     root.removeEventListener("keydown", handleKeyDown)
++    root.removeEventListener("contextmenu", handleContextMenu)
+   }
+ }
+ 
+@@ -1339,7 +1358,12 @@ export function Markdown(
+ 
+     if (!overflowCleanup) overflowCleanup = setupCodeOverflow(container)
+ 
+-    if (!linkCleanup) linkCleanup = setupLocalLinks(container, () => markdown?.openLocalFile)
++    if (!linkCleanup)
++      linkCleanup = setupLocalLinks(
++        container,
++        () => markdown?.openLocalFile,
++        () => markdown?.localFileMenu,
++      )
+ 
+     if (!diagramCleanup) diagramCleanup = previewDiagrams(container)
+ 
+diff --git a/packages/session-ui/src/context/markdown.tsx b/packages/session-ui/src/context/markdown.tsx
+index 8d17cb61..2921192a 100644
+--- a/packages/session-ui/src/context/markdown.tsx
++++ b/packages/session-ui/src/context/markdown.tsx
+@@ -7,6 +7,9 @@ export type ReadMarkdownImage = (path: string, signal: AbortSignal) => Promise<B
+ /** Open a local file path linked from markdown. The path is decoded and may be relative or absolute. */
+ export type OpenMarkdownLocalFile = (path: string) => void
+ 
++/** MultiCode: opens the menu of a local file link at a point in the window. */
++export type MarkdownLocalFileMenu = (input: { path: string; x: number; y: number }) => void
++
+ /**
+  * Whether an inline-code path names a file that exists. Inline code is styled as a file link only when this says yes;
+  * without it, inline code stays plain.
+@@ -59,6 +62,7 @@ const context = createContext<{
+   readonly appLinks?: boolean
+   readonly readImage?: ReadMarkdownImage
+   readonly openLocalFile?: OpenMarkdownLocalFile
++  readonly localFileMenu?: MarkdownLocalFileMenu
+   readonly localFileExists?: MarkdownLocalFileExists
+   readonly openSession?: (sessionID: string) => void
+   readonly sessionTitle?: (sessionID: string) => string | undefined
+@@ -72,6 +76,7 @@ export function MarkdownProvider(
+     appLinks?: boolean
+     readImage?: ReadMarkdownImage
+     openLocalFile?: OpenMarkdownLocalFile
++    localFileMenu?: MarkdownLocalFileMenu
+     localFileExists?: MarkdownLocalFileExists
+     openSession?: (id: string) => void
+     sessionTitle?: (id: string) => string | undefined
+@@ -96,6 +101,9 @@ export function MarkdownProvider(
+         get openLocalFile() {
+           return props.openLocalFile
+         },
++        get localFileMenu() {
++          return props.localFileMenu
++        },
+         get localFileExists() {
+           return props.localFileExists ?? parent?.localFileExists
+         },
