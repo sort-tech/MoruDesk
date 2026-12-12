@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import codecs
 import csv
+import io
+import math
 import os
 import re
 import sys
@@ -84,10 +86,25 @@ def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFram
             return pd.read_excel(p, sheet_name=sheet, header=header, usecols=usecols, nrows=nrows, engine="calamine", **kw)
         except ImportError:  # python-calamine 이 없으면 기본(openpyxl)
             return pd.read_excel(p, sheet_name=sheet, header=header, usecols=usecols, nrows=nrows, **kw)
+        except Exception as first:
+            # 파일 앞부분이 진짜 엑셀(zip 또는 OLE)이면 기본 엔진으로 한 번 더. 아니면 ERP·국세청·은행에서 받은
+            # "확장자만 .xls" 인 HTML 표나 글자 파일이다.
+            with p.open("rb") as f:
+                head = f.read(8)
+            if head.startswith((b"PK", b"\xd0\xcf\x11\xe0")):
+                try:
+                    return pd.read_excel(p, sheet_name=sheet, header=header, usecols=usecols, nrows=nrows, **kw)
+                except Exception:
+                    raise first from None
+            return _read_fake_excel(p, sheet, header, usecols, nrows, first, kw)
     if ext == ".parquet":
         return pd.read_parquet(p, columns=usecols)
     if ext == ".json":
         return pd.read_json(p)
+    return _read_text(p, header, usecols, nrows, kw)
+
+
+def _read_text(p, header, usecols, nrows, kw):
     enc = kw.pop("encoding", None) or detect_encoding(p)
     sep = kw.pop("sep", None) or detect_separator(p, enc)
     if nrows is None and header == 0:
@@ -96,6 +113,52 @@ def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFram
         except Exception:
             pass  # pyarrow 가 못 읽는 모양(따옴표가 엉킨 줄 등)은 기본 엔진으로
     return pd.read_csv(p, encoding=enc, sep=sep, header=header, usecols=usecols, nrows=nrows, low_memory=False, **kw)
+
+
+def _read_fake_excel(p, sheet, header, usecols, nrows, error, kw):
+    """확장자만 엑셀인 파일: HTML 표, 또는 탭·쉼표로 나눈 글자."""
+    raw = p.read_bytes()
+    enc = detect_encoding(p)
+    if enc != "utf-16" and b"\0" in raw:
+        raise error   # 글자 파일이 아니다
+    text = raw.decode(enc, "replace")
+    if "urn:schemas-microsoft-com:office:spreadsheet" in text[:5000]:
+        raise ValueError(f"{p.name} 은 예전 XML 형식 엑셀이라 읽지 못합니다. 엑셀에서 열어 .xlsx 로 다시 저장해 주세요.") from error
+    if not re.search(r"<\s*(!doctype\s+html|html|head|meta|body|table|style)\b", text[:5000], re.I):
+        print(f"[알림] {p.name} 은 확장자만 엑셀인 글자 파일이라 CSV 처럼 읽습니다.")
+        df = _read_text(p, header, usecols, nrows, {"encoding": enc, **kw})
+        return {"Sheet1": df} if sheet is None else df
+    print(f"[알림] {p.name} 은 확장자만 엑셀인 HTML 표입니다.")
+    try:
+        width = max(t.shape[1] for t in pd.read_html(io.StringIO(text), header=None))
+    except ValueError:
+        raise ValueError(f"{p.name} 에서 표를 찾지 못했습니다.") from error
+    # 그냥 읽으면 "00123" 같은 코드가 123 이 된다. 모두 글자로 읽고, 숫자만 있는 열을 숫자로 바꾼다.
+    tables = pd.read_html(io.StringIO(text), header=header, converters={i: str for i in range(width)})
+    tables = [t for t in tables if t.shape[1] > 1] or tables   # 제목만 든 한 칸짜리 표는 뺀다
+    tables = [_html_table(t, usecols, nrows) for t in tables]
+    if sheet is None:
+        return {f"표{i + 1}": t for i, t in enumerate(tables)}
+    return tables[sheet] if isinstance(sheet, int) else tables[0]
+
+
+def _html_table(df, usecols, nrows):
+    df = df.replace(r"^\s*$", None, regex=True)
+    if callable(usecols):
+        df = df[[c for c in df.columns if usecols(c)]]
+    elif isinstance(usecols, str):
+        raise ValueError("HTML 표에서는 usecols 를 열 이름이나 번호의 목록으로 주세요.")
+    elif usecols is not None:
+        df = df[[df.columns[c] if isinstance(c, int) and c not in df.columns else c for c in usecols]]
+    if nrows is not None:
+        df = df.head(nrows)
+    df = df.copy()
+    for i in range(df.shape[1]):
+        cells = df.iloc[:, i].dropna().astype(str).str.strip()
+        cells = cells[cells != "-"]
+        if len(cells) and cells.str.match(_NUMBER_CELL).all() and not cells.str.match(r"^[-+]?0\d").any():
+            df.isetitem(i, to_number(df.iloc[:, i]))
+    return df
 
 
 def preview(path, rows=5):
@@ -211,22 +274,33 @@ def to_date(s: pd.Series) -> pd.Series:
     return out
 
 
-TOTAL = re.compile(r"^\s*(소\s*계|합\s*계|총\s*계|누\s*계|계|total|sub\s*-?total|grand\s*total)\s*$", re.I)
+# 뒤에 붙는 "(천원)" "[단위: 원]" ":" 까지 허용한다.
+_TOTAL_TAIL = r"\s*(?:[(\[（][^)\]）]*[)\]）])?\s*:?\s*"
+TOTAL = re.compile(r"\s*(?:소\s*계|총?\s*합\s*계|총\s*계|누\s*계|계|total|sub\s*-?total|grand\s*total)" + _TOTAL_TAIL, re.I)
+# "서울 소계" "1분기 합계" "서울소계" "Seoul Total". "통계·회계" 와 "복합계" 같은 낱말은 아니다: 합계·총계·누계는 앞에 빈칸이 있어야 한다.
+TOTAL_OF = re.compile(r".*\S(?:\s*소계|\s+(?:소\s계|총?합\s?계|총\s?계|누\s?계|total|sub-?total))" + _TOTAL_TAIL, re.I | re.S)
+# "부가세 포함 합계" 같은 설명이 적히는 열. 여기서는 앞말이 붙은 합계를 합계 행으로 보지 않는다.
+_NOTE_COLUMN = re.compile(r"비고|메모|적요|설명|내용|참고|note|memo|remark|comment|description", re.I)
 
 
 def total_rows(df: pd.DataFrame, columns=None) -> pd.Series:
-    """'소계·합계·총계·계·Total' 이라고 적힌 행 (그대로 더하면 두 번 더해진다)."""
+    """'소계·합계·총계·계·Total' 이나 '서울 소계'·'합계(천원)' 이라고 적힌 행 (그대로 더하면 두 번 더해진다)."""
     cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
     mask = pd.Series(False, index=df.index)
     for c in cols:
-        mask |= df[c].astype("string").str.fullmatch(TOTAL.pattern, case=False, na=False)
+        text = df[c].astype("string")
+        note = columns is None and _NOTE_COLUMN.search(str(c))
+        # 같은 값이 수없이 반복되는 열이 많아 서로 다른 값만 확인한다.
+        mask |= text.isin([v for v in text.dropna().unique() if TOTAL.fullmatch(v) or (not note and TOTAL_OF.fullmatch(v))])
     return mask
 
 
 def drop_total_rows(df: pd.DataFrame, columns=None) -> pd.DataFrame:
     mask = total_rows(df, columns)
     if mask.any():
-        print(f"[알림] 소계·합계 행 {int(mask.sum())}개를 빼고 계산합니다.")
+        cols = columns or [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+        names = list(dict.fromkeys(str(v).strip() for c in cols for v in df.loc[mask, c].dropna() if TOTAL.fullmatch(str(v)) or TOTAL_OF.fullmatch(str(v))))
+        print(f"[알림] 소계·합계 행 {int(mask.sum())}개를 빼고 계산합니다: {', '.join(names[:8])}{' …' if len(names) > 8 else ''}")
     return df.loc[~mask].copy()
 
 
@@ -247,10 +321,23 @@ def clean_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- 검산
 
-def check_total(label, expected, actual, tolerance=0.5):
-    """두 합계가 같은지 확인해 출력한다. 집계 뒤에 원본 합계와 결과 합계를 꼭 비교한다."""
-    ok = abs(float(expected) - float(actual)) <= tolerance
-    print(f"[검산] {label}: 원본 {expected:,.0f} / 결과 {actual:,.0f} → {'일치' if ok else '불일치! 다시 확인'}")
+def _decimals(v):
+    return len(f"{v:.6f}".rstrip("0").split(".")[1]) if math.isfinite(v) else 0
+
+
+def check_total(label, expected, actual, tolerance=None):
+    """두 합계가 같은지 확인해 출력한다. 집계 뒤에 원본 합계와 결과 합계를 꼭 비교한다.
+    허용 오차를 안 주면 소수 자릿수가 적은 쪽으로 반올림한 차이까지만 같다고 본다 (12.5 와 12.8 은 다르다)."""
+    e, a = float(expected), float(actual)
+    places = (_decimals(e), _decimals(a))
+    if tolerance is None:
+        # 1,000 보다 작은 정수와 소수(12 와 12.3)는 반올림인지 틀린 것인지 알 수 없어 다르다고 본다.
+        tolerance = 1e-6 if min(places) == 0 and max(abs(e), abs(a)) < 1000 else 0.5 * 10 ** -min(places) + 1e-9
+    gap = abs(e - a)
+    ok = gap <= tolerance
+    p = max(places)
+    note = f" (차이 {gap:,.{max(p, 1)}f})" if round(gap, 6) and math.isfinite(gap) else ""
+    print(f"[검산] {label}: 원본 {e:,.{p}f} / 결과 {a:,.{p}f} → {'일치' if ok else '불일치! 다시 확인'}{note}")
     return ok
 
 
