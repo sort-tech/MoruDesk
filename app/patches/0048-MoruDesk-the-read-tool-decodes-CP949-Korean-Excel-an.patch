@@ -1,0 +1,116 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sat, 12 Dec 2026 00:57:07 +0900
+Subject: [PATCH 48/49] MoruDesk: the read tool decodes CP949 (Korean Excel and
+ Notepad) text files as Korean
+
+---
+ packages/core/src/tool/read-filesystem.ts     | 22 ++++++++++--
+ .../core/test/tool-read-filesystem.test.ts    | 36 ++++++++++++++++++-
+ 2 files changed, 55 insertions(+), 3 deletions(-)
+
+diff --git a/packages/core/src/tool/read-filesystem.ts b/packages/core/src/tool/read-filesystem.ts
+index b8e02d2b..ff28288c 100644
+--- a/packages/core/src/tool/read-filesystem.ts
++++ b/packages/core/src/tool/read-filesystem.ts
+@@ -148,7 +148,7 @@ export const read = Effect.fn("ReadTool.read")(function* (
+   const paged = first.info.size > MAX_READ_BYTES || page.offset !== undefined || page.limit !== undefined
+   if (!paged) {
+     if (first.bytes.includes(0)) return yield* new BinaryFileError({ resource })
+-    const content = new TextDecoder().decode(first.bytes)
++    const content = new TextDecoder(textEncoding(first.bytes, first.bytes.length >= first.info.size)).decode(first.bytes)
+     const lines = content.split("\n")
+     // A final separator ends the last physical line; keep it in whole-file content.
+     const count = lines.at(-1) === "" ? lines.length - 1 : lines.length
+@@ -159,6 +159,24 @@ export const read = Effect.fn("ReadTool.read")(function* (
+   return yield* textPage(files, input, resource, first, page)
+ })
+ 
++// MoruDesk: Korean office files (CSV and text saved by Excel or Notepad) are often CP949. Read as UTF-8 they turn
++// into replacement characters and the model cannot see the Korean. A file that is not UTF-8 but is valid CP949 is
++// decoded as CP949 ("euc-kr" in TextDecoder is Windows-949). Line feeds never occur inside a CP949 character, so line
++// paging works the same. `complete` is false when only the start of the file was read: its last character may be cut.
++export function textEncoding(bytes: Uint8Array, complete: boolean): "utf-8" | "euc-kr" {
++  const valid = (encoding: "utf-8" | "euc-kr") => {
++    try {
++      new TextDecoder(encoding, { fatal: true }).decode(bytes, { stream: !complete })
++      return true
++    } catch {
++      return false
++    }
++  }
++  if (valid("utf-8")) return "utf-8"
++  if (valid("euc-kr")) return "euc-kr"
++  return "utf-8"
++}
++
+ const readFile = (
+   files: Files,
+   input: AbsolutePath,
+@@ -192,7 +210,7 @@ const textPage = Effect.fnUntraced(function* (
+   let next: number | undefined
+   let firstNul = Infinity
+   let oversized: OversizedLine | undefined
+-  const decoder = new TextDecoder("utf-8", { ignoreBOM: true })
++  const decoder = new TextDecoder(textEncoding(first.bytes, first.bytes.length >= first.info.size), { ignoreBOM: true })
+ 
+   const range = (offset: number, length: number) => readFile(files, input, resource, { offset, length })
+   const reread = Effect.fnUntraced(function* (offset: number, length: number) {
+diff --git a/packages/core/test/tool-read-filesystem.test.ts b/packages/core/test/tool-read-filesystem.test.ts
+index f0c2b903..08c3510c 100644
+--- a/packages/core/test/tool-read-filesystem.test.ts
++++ b/packages/core/test/tool-read-filesystem.test.ts
+@@ -1,4 +1,4 @@
+-import { describe, expect } from "bun:test"
++import { describe, expect, test } from "bun:test"
+ import fs from "fs/promises"
+ import path from "path"
+ import { pathToFileURL } from "url"
+@@ -21,6 +21,14 @@ const fixture = Effect.gen(function* () {
+   return { environment: Environment.makeFiles(Environment.makeLocalDriver(spawner)), files, directory }
+ })
+ const absolute = (value: string) => AbsolutePath.make(value)
++// Bun has no CP949 encoder; these Hangul syllables and ASCII are enough for the tests.
++const CP949: Record<string, number[]> = {
++  일: [0xc0, 0xcf], 자: [0xc0, 0xda], 지: [0xc1, 0xf6], 역: [0xbf, 0xaa], 금: [0xb1, 0xdd], 액: [0xbe, 0xd7],
++  서: [0xbc, 0xad], 울: [0xbf, 0xef], 똠: [0x8c, 0x63], 방: [0xb9, 0xe6], 각: [0xb0, 0xa2], 하: [0xc7, 0xcf],
++  뷁: [0x94, 0xee],
++}
++const encodeCp949 = (text: string) =>
++  [...text].flatMap((char) => (char.charCodeAt(0) < 0x80 ? [char.charCodeAt(0)] : CP949[char]!))
+ 
+ const synthetic = (size: number, slice: (offset: number, length: number) => Uint8Array, maximum = Infinity) => {
+   const calls: { readonly offset: number; readonly length: number }[] = []
+@@ -353,6 +361,32 @@ describe("ReadToolFileSystem", () => {
+     }),
+   )
+ 
++  // MoruDesk: CSV and text saved by Korean Excel or Notepad.
++  it.effect("reads CP949 text as Korean, whole and by page", () =>
++    Effect.gen(function* () {
++      const { environment, files, directory } = yield* fixture
++      const file = path.join(directory, "sales.csv")
++      const text = "일자,지역,금액\r\n2026-01-01,서울,100\r\n2026-01-02,똠방각하,뷁\r\n"
++      yield* files.writeFile(file, Uint8Array.from(encodeCp949(text)))
++
++      expect(yield* ReadToolFileSystem.read(environment, absolute(file), "sales.csv")).toEqual({
++        type: "text",
++        content: text,
++        offset: 1,
++        lineCount: 3,
++      })
++      const page = yield* ReadToolFileSystem.read(environment, absolute(file), "sales.csv", { offset: 3, limit: 1 })
++      expect(page).toMatchObject({ type: "text", content: "2026-01-02,똠방각하,뷁", offset: 3 })
++    }),
++  )
++
++  test("keeps UTF-8 when the start is UTF-8 but the read cut a character", () => {
++    const bytes = new TextEncoder().encode("서울")
++    expect(ReadToolFileSystem.textEncoding(bytes.subarray(0, 4), false)).toBe("utf-8")
++    expect(ReadToolFileSystem.textEncoding(Uint8Array.from(encodeCp949("서울")), true)).toBe("euc-kr")
++    expect(ReadToolFileSystem.textEncoding(Uint8Array.of(0x68, 0x69, 0x80), true)).toBe("utf-8")
++  })
++
+   it.effect("reads text despite a binary-associated extension", () =>
+     Effect.gen(function* () {
+       const { environment, files, directory } = yield* fixture

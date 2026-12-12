@@ -37,7 +37,7 @@ $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 function Installed-Version {
   $f = Join-Path $PyDir $Marker
-  if ((Test-Path $f) -and (Test-Path (Join-Path $PyDir 'python.exe'))) { return (Get-Content $f -Raw).Trim() }
+  if ((Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath (Join-Path $PyDir 'python.exe'))) { return (Get-Content -LiteralPath $f -Raw).Trim() }
   return ''
 }
 function Zip-Version($path) {
@@ -64,7 +64,7 @@ if ($UpdateOnly -and -not $installed) { return }
 $tmp = $null
 if (-not $Zip) {
   $side = Join-Path $Here 'multicode-python-win64.zip'
-  if (Test-Path $side) { $Zip = $side }
+  if (Test-Path -LiteralPath $side) { $Zip = $side }
 }
 if ($Zip) {
   $want = Zip-Version $Zip
@@ -99,22 +99,22 @@ if ($Zip) {
 try {
   if ($Zip -and $want -ne $installed) {
     $new = "$PyDir.new"; $bak = "$PyDir.old"
-    foreach ($d in @($new, $bak)) { if (Test-Path $d) { Remove-Item $d -Recurse -Force } }
+    foreach ($d in @($new, $bak)) { if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force } }
     New-Item -ItemType Directory -Force $Root | Out-Null
     Write-Host '    압축 푸는 중 ...'
     [IO.Compression.ZipFile]::ExtractToDirectory($Zip, $new)
-    if (Test-Path $PyDir) {
-      try { Rename-Item $PyDir 'python.old' } catch { Remove-Item $new -Recurse -Force; throw '파이썬이 실행 중이라 바꿀 수 없습니다. MoruDesk 를 종료하고 다시 실행하세요.' }
+    if (Test-Path -LiteralPath $PyDir) {
+      try { Rename-Item -LiteralPath $PyDir 'python.old' } catch { Remove-Item -LiteralPath $new -Recurse -Force; throw '파이썬이 실행 중이라 바꿀 수 없습니다. MoruDesk 를 종료하고 다시 실행하세요.' }
     }
-    Rename-Item $new 'python'
-    if (Test-Path $bak) { Remove-Item $bak -Recurse -Force -ErrorAction SilentlyContinue }
+    Rename-Item -LiteralPath $new 'python'
+    if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force -ErrorAction SilentlyContinue }
     $installed = Installed-Version
     Ok "설치 완료: $PyDir ($installed)"
   } elseif ($installed) {
     Ok "설치되어 있음: $PyDir ($installed)"
   }
 } finally {
-  if ($tmp) { Remove-Item $tmp -Force -ErrorAction SilentlyContinue }
+  if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
 }
 
 # ------------------------------------------------ 3. 묶음이 없으면 PC 의 Python 사용
@@ -160,5 +160,6 @@ $key.Close()
 [Environment]::SetEnvironmentVariable('MULTICODE_HOME', $Root, 'User')
 if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = "$env:Path;$BinDir" }
 
-$check = & (Join-Path $BinDir 'mc-python.cmd') -c "import pandas, duckdb, docx, pptx, openpyxl, pypdf; print('ok')" 2>&1
+# 파이썬이 stderr 에 경고 한 줄만 써도 Windows PowerShell 은 ErrorActionPreference=Stop 에서 설치 실패로 멈춘다.
+$check = & { $ErrorActionPreference = 'Continue'; & (Join-Path $BinDir 'mc-python.cmd') -c "import pandas, duckdb, docx, pptx, openpyxl, pypdf; print('ok')" 2>&1 | ForEach-Object { "$_" } }
 if ("$check" -match 'ok') { Ok 'mc-python 확인 완료' } else { Warn "mc-python 확인 실패: $check" }

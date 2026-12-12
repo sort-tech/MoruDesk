@@ -87,8 +87,8 @@ $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 # 같은 폴더의 config.json: { "gateway": "http://...:4100", "apiKey": "sk-..." }. 인자로 준 값이 먼저다.
 $siteConfig = Join-Path $ScriptDir 'config.json'
-if (Test-Path $siteConfig) {
-  try { $site = Get-Content $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
+if (Test-Path -LiteralPath $siteConfig) {
+  try { $site = Get-Content -LiteralPath $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
   catch { throw "config.json 을 읽지 못했습니다 (JSON 형식 확인): $($_.Exception.Message)" }
   if (-not $PSBoundParameters.ContainsKey('GatewayUrl') -and $site.gateway) { $GatewayUrl = "$($site.gateway)" }
   if (-not $ApiKey -and $site.apiKey -and "$($site.apiKey)" -notmatch '^sk-\.\.\.$') { $ApiKey = "$($site.apiKey)"; $keyFromFile = $true }
@@ -100,8 +100,8 @@ $BaseUrl    = "$GatewayUrl/v1"
 function Find-App {
   # MoruDesk 는 Programs\MoruDesk, 예전 MultiCode 1.0.x 는 Programs\ai.opencode.desktop (공식 OpenCode 와 같은 폴더라 exe 이름으로 구분)
   foreach ($d in @("$env:LOCALAPPDATA\Programs\MoruDesk", "$env:LOCALAPPDATA\Programs\ai.opencode.desktop", "$env:LOCALAPPDATA\Programs\MultiCode")) {
-    if (-not (Test-Path $d)) { continue }
-    $exe = Get-ChildItem $d -Filter *.exe -File | Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } | Select-Object -First 1
+    if (-not (Test-Path -LiteralPath $d)) { continue }
+    $exe = Get-ChildItem -LiteralPath $d -Filter *.exe -File | Where-Object { $_.Name -in 'MoruDesk.exe', 'MultiCode.exe' } | Select-Object -First 1
     if ($exe) { return $exe }
   }
   return $null
@@ -110,10 +110,10 @@ function Find-App {
 # ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
 # 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 MoruDesk 가 더 새 버전이면 낮추지 않는다.
 # 예전 MultiCode 만 있으면 늘 설치한다 (설치 파일이 예전 앱을 지우고 설정을 옮긴다).
-$setup = Get-ChildItem $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
 function Get-Version($file) {
   # setup 은 1.0.3, 깔린 앱은 1.0.3.0 처럼 자릿수가 달라 네 자리로 맞춰 비교한다.
-  $v = "$((Get-Item $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''
+  $v = "$((Get-Item -LiteralPath $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''
   $parts = @($v.Split('.') | Where-Object { $_ -ne '' }) + @('0', '0', '0', '0')
   try { [version](($parts[0..3]) -join '.') } catch { $null }
 }
@@ -196,6 +196,64 @@ Ok '사용자 환경변수 LITELLM_API_KEY, LITELLM_BASE_URL 등록 (이미지/�
 
 # ---------------------------------------------------------------- 3. OpenCode 설치
 Step 'OpenCode CLI 확인'
+# opencode.json 은 앱처럼 주석(// ..., /* ... */)과 끝의 쉼표를 허용해서 읽는다. ConvertFrom-Json 은 둘 다 못 읽는다.
+# 문자열 안의 내용(주소의 //, "[1, ]" 같은 글)은 건드리지 않는다. 주석이 있었으면 $script:JsonHadComments 가 참.
+function Remove-JsonComments([string]$text) {
+  $script:JsonHadComments = $false
+  $sb = New-Object Text.StringBuilder $text.Length
+  $i = 0; $n = $text.Length
+  # 주석과 공백을 건너뛴 다음 글자의 위치
+  $skip = {
+    param($j)
+    while ($j -lt $n) {
+      if ([char]::IsWhiteSpace($text[$j])) { $j++; continue }
+      if ($text[$j] -eq '/' -and $j + 1 -lt $n -and $text[$j + 1] -eq '/') { while ($j -lt $n -and $text[$j] -ne "`n") { $j++ }; continue }
+      if ($text[$j] -eq '/' -and $j + 1 -lt $n -and $text[$j + 1] -eq '*') { $e = $text.IndexOf('*/', $j + 2); $j = if ($e -lt 0) { $n } else { $e + 2 }; continue }
+      break
+    }
+    $j
+  }
+  while ($i -lt $n) {
+    $c = $text[$i]
+    if ($c -eq '"') {
+      # 문자열은 닫는 따옴표까지 그대로 옮긴다
+      $j = $i + 1
+      while ($j -lt $n -and $text[$j] -ne '"') { if ($text[$j] -eq '\') { $j++ }; $j++ }
+      [void]$sb.Append($text, $i, [Math]::Min($j + 1, $n) - $i)
+      $i = $j + 1; continue
+    }
+    if ($c -eq '/' -and $i + 1 -lt $n -and ($text[$i + 1] -eq '/' -or $text[$i + 1] -eq '*')) {
+      $script:JsonHadComments = $true
+      $j = & $skip $i
+      [void]$sb.Append(' ')
+      $i = $j; continue
+    }
+    if ($c -eq ',') {
+      $j = & $skip ($i + 1)
+      if ($j -lt $n -and ($text[$j] -eq '}' -or $text[$j] -eq ']')) { $i++; continue }   # 끝 쉼표
+    }
+    [void]$sb.Append($c); $i++
+  }
+  $sb.ToString()
+}
+
+# 읽지 못하면(형식이 깨짐) $null. 원본은 호출한 쪽이 백업한다.
+function Read-OpenCodeConfig([string]$path) {
+  $text = Get-Content -LiteralPath $path -Raw -Encoding UTF8
+  if (-not "$text".Trim()) { return [pscustomobject]@{} }
+  $clean = Remove-JsonComments $text
+  try { return ($clean | ConvertFrom-Json -ErrorAction Stop) } catch { }
+  # Windows PowerShell 은 대소문자만 다른 이름(Path 와 PATH 등)이 있는 JSON 도 못 읽는다. 그건 깨진 파일이 아니므로
+  # 새 설정으로 바꾸지 않고 멈춘다.
+  try {
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $js.MaxJsonLength = [int]::MaxValue
+    $null = $js.DeserializeObject($clean)
+  } catch { return $null }
+  throw "설정 파일에 대소문자만 다른 이름이 같은 곳에 있어 읽을 수 없습니다 (예: Path 와 PATH). 하나로 합친 뒤 다시 실행하세요. 파일은 바꾸지 않았습니다: $path"
+}
+
 function Find-OpenCode {
   $c = Get-Command opencode -ErrorAction SilentlyContinue
   if ($c) { return $c.Source }
@@ -204,7 +262,7 @@ function Find-OpenCode {
       "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe",
       "$env:APPDATA\npm\opencode.cmd",
       "$env:USERPROFILE\.opencode\bin\opencode.exe")) {
-    if (Test-Path $p) { return $p }
+    if (Test-Path -LiteralPath $p) { return $p }
   }
   return $null
 }
@@ -236,11 +294,19 @@ $provider = [ordered]@{
   models  = $modelsObj
 }
 
-if (Test-Path $ConfigFile) {
+if (Test-Path -LiteralPath $ConfigFile) {
   $backup = "$ConfigFile.bak-" + (Get-Date -Format 'yyyyMMdd-HHmmss')
-  Copy-Item $ConfigFile $backup
+  Copy-Item -LiteralPath $ConfigFile -Destination $backup
   Ok "기존 설정 백업: $backup"
-  $cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+  $cfg = Read-OpenCodeConfig $ConfigFile
+  if ($null -eq $cfg) {
+    # 깨진 파일 그대로는 앱이 모델을 못 찾아 "Model unavailable" 만 보인다. 새 설정으로 시작하고 원본은 백업에 둔다.
+    Warn "기존 설정 파일의 형식이 잘못되어 읽을 수 없습니다. 새 설정으로 바꿉니다."
+    Warn "직접 넣었던 다른 설정이 있었다면 백업 파일에서 옮겨 주세요: $backup"
+    $cfg = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' }
+  } elseif ($script:JsonHadComments) {
+    Warn "기존 설정 파일의 주석은 새 파일에 남지 않습니다 (백업 파일에 있습니다)."
+  }
 } else {
   $cfg = [pscustomobject]@{ '$schema' = 'https://opencode.ai/config.json' }
 }
@@ -281,15 +347,15 @@ Ok "기본 모델 $($cfg.model), 보조 모델 $($cfg.small_model)"
 # ---------------------------------------------------------------- 5. 공통 지침/에이전트/명령 배포
 # MoruDesk 앱이 config 를 관리하는 PC(.multicode-config.json 이 있음)는 앱이 켜질 때 넣고 앱 업데이트로 갱신한다.
 # 여기서 덮어쓰면 앱이 그 파일을 사용자가 고친 것으로 보고 다시는 갱신하지 않으므로 건너뛴다.
-$appManaged = Test-Path (Join-Path $ConfigDir '.multicode-config.json')
+$appManaged = Test-Path -LiteralPath (Join-Path $ConfigDir '.multicode-config.json')
 $extra = Join-Path $ScriptDir 'config'
 if ($appManaged) {
   Step '공통 지침/에이전트/명령'
   Ok 'MoruDesk 앱이 관리합니다 (앱이 켜질 때 넣고 앱 업데이트로 갱신)'
-} elseif (Test-Path $extra) {
+} elseif (Test-Path -LiteralPath $extra) {
   Step '공통 지침/에이전트/명령 복사'
-  foreach ($item in Get-ChildItem $extra) {
-    Copy-Item $item.FullName $ConfigDir -Recurse -Force
+  foreach ($item in Get-ChildItem -LiteralPath $extra) {
+    Copy-Item -LiteralPath $item.FullName -Destination $ConfigDir -Recurse -Force
     Ok $item.Name
   }
 }
@@ -307,20 +373,22 @@ if ($appBundle -or $appManaged) {
     & { $ErrorActionPreference = 'Continue'; & schtasks /Delete /F /TN 'MultiCode-ConfigUpdate' 2>&1 | Out-Null }
     Ok 'MoruDesk 앱이 업데이트하므로 예전 매일 작업(MultiCode-ConfigUpdate)을 지웠습니다'
   }
-} elseif (-not $NoAutoUpdate -and (Test-Path $updater)) {
+} elseif (-not $NoAutoUpdate -and (Test-Path -LiteralPath $updater)) {
   Step '설정 자동 업데이트 등록 (매일 1회)'
   $dst = Join-Path $ConfigDir 'update-config.ps1'
-  Copy-Item $updater $dst -Force
-  $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$dst`""
+  Copy-Item -LiteralPath $updater -Destination $dst -Force
+  # Windows PowerShell 은 공백이 있는 인수를 따옴표로 감싸기만 하고 안의 따옴표는 그대로 넘긴다. 사용자 폴더에
+  # 공백이 있으면(C:\Users\Hong Gildong) schtasks 가 /TR 을 잘못 나누므로, 안의 따옴표는 \" 로 넘긴다.
+  $tr = "powershell -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \`"$dst\`""
   & { $ErrorActionPreference = 'Continue'; & schtasks /Create /F /SC DAILY /ST 09:00 /TN 'MultiCode-ConfigUpdate' /TR $tr 2>&1 | Out-Null }
   if ($LASTEXITCODE -eq 0) { Ok '작업 스케줄러에 MultiCode-ConfigUpdate 등록' } else { Warn '작업 스케줄러 등록 실패 (수동 업데이트: update-config.ps1 실행)' }
 }
 
 # ---------------------------------------------------------------- 5-1. 휴대용 파이썬 (문서·데이터 스킬용)
 $pyInstaller = Join-Path $ScriptDir 'install-python.ps1'
-if (-not $SkipPython -and -not $appBundle -and (Test-Path $pyInstaller)) {   # 앱이 있으면 앱의 파이썬을 쓴다
+if (-not $SkipPython -and -not $appBundle -and (Test-Path -LiteralPath $pyInstaller)) {   # 앱이 있으면 앱의 파이썬을 쓴다
   Step '휴대용 파이썬 (워드/엑셀/파워포인트/PDF/데이터 분석)'
-  Copy-Item $pyInstaller (Join-Path $ConfigDir 'install-python.ps1') -Force   # 자동 업데이트가 사용
+  Copy-Item -LiteralPath $pyInstaller -Destination (Join-Path $ConfigDir 'install-python.ps1') -Force   # 자동 업데이트가 사용
   try { & $pyInstaller -Zip $PythonZip }
   catch { Warn ("파이썬 설치 실패: " + $_.Exception.Message + "  (나중에 install-python.ps1 만 다시 실행해도 됩니다)") }
 }
@@ -330,7 +398,7 @@ if (-not $SkipPython -and -not $appBundle -and (Test-Path $pyInstaller)) {   # �
 # 앱이 관리하는 PC 는 앱이 켜질 때 앱의 파이썬으로 등록하므로 실행 명령은 두고, 게이트웨이 주소·키만 맞춘다.
 # 사용자가 직접 만든 media 항목(media-mcp.ps1/py 가 아닌 것)은 건드리지 않는다.
 $mcpScript = Join-Path $ConfigDir 'mcp\media-mcp.py'
-$cfg = Get-Content $ConfigFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$cfg = Read-OpenCodeConfig $ConfigFile
 $old = if ($cfg.PSObject.Properties['mcp'] -and $cfg.mcp.PSObject.Properties['media']) { $cfg.mcp.media } else { $null }
 $ours = $old -and (@($old.command) -match 'media-mcp\.(ps1|py)$').Count -gt 0
 
@@ -353,12 +421,12 @@ if ($appManaged) {
     [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
     Ok "media 도구 게이트웨이: $GatewayUrl"
   }
-} elseif (Test-Path $mcpScript) {
+} elseif (Test-Path -LiteralPath $mcpScript) {
   Step '이미지·영상·음성 도구 등록'
   $mcpPython = @(
     (Join-Path $env:LOCALAPPDATA 'MultiCode\python\python.exe'),
     (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\*\resources\python\python.exe') -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName)
-  ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
   if (-not $mcpPython) { $mcpPython = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
   if (-not $mcpPython) {
     Warn '파이썬이 없어 이미지·영상·음성 도구를 등록하지 못했습니다. 파이썬을 설치한 뒤 install.cmd 를 다시 실행하세요.'
