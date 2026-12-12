@@ -51,6 +51,7 @@ export const iconOrigins: Partial<Record<ArtworkName, [date: string, author: str
   flask: ["2026-09-03", "David Hill"],
   folder: ["2025-12-10", "Adam"],
   "folder-add-left": ["2025-12-10", "Adam"],
+  "folder-open": ["2026-12-13", "MultiCode"],
   fork: ["2026-03-11", "Adam"],
   github: ["2025-12-10", "Adam"],
   glasses: ["2025-12-10", "Adam"],

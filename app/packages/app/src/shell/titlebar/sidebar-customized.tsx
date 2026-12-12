@@ -575,6 +575,14 @@ export function SidebarCustomized(props: {
       return value ? displayName(value) : language.t("sidebar.view.other")
     }
 
+    const groupIcon = () => {
+      if (group().kind === "server") return "server"
+
+      if (!project()) return "outline-dots"
+
+      return group().collapsed ? "folder" : "folder-open"
+    }
+
     // A new session starts in the project on this group's server, or on the current server when it spans several.
     const newSession = () => {
       const value = project()
@@ -608,7 +616,7 @@ export function SidebarCustomized(props: {
       >
         <button
           type="button"
-          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-1 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
+          class="flex h-full min-w-0 flex-1 cursor-default items-center gap-2 rounded-[6px] bg-transparent px-2 text-start leading-[var(--line-height-compact)] focus-visible:outline-none"
           classList={{
             // MultiCode: a project reads as a small, quiet label, so it stands apart from the sessions below it.
             "text-[12px] text-v2-text-text-faint [font-weight:440] group-hover/sidebar-group:text-v2-text-text-muted focus-visible:text-v2-text-text-muted":
@@ -619,19 +627,22 @@ export function SidebarCustomized(props: {
           aria-expanded={!group().collapsed}
           onClick={() => setView("collapsed", group().key, !view.collapsed[group().key])}
         >
-          {/* MultiCode: always shown, so it is clear that the group folds. */}
-          <Icon
-            name="chevron-down"
-            size="small"
-            class="shrink-0 text-v2-icon-icon-muted transition-transform duration-[120ms] ease-out motion-reduce:transition-none"
-            classList={{ "-rotate-90 rtl:rotate-90": group().collapsed }}
-          />
-          <Show when={group().kind === "server"}>
-            <Icon name="server" class="me-1 shrink-0 text-v2-icon-icon-muted" />
-          </Show>
+          {/* MultiCode: the folder fills the menu's icon column, so names line up with the menu's labels above. */}
+          <Icon name={groupIcon()} class="shrink-0" />
           <span class="min-w-0 truncate" dir="auto">
             {label()}
           </span>
+          {/* MultiCode: a folded group always shows its arrow; an unfolded one shows it under the pointer. */}
+          <Icon
+            name="chevron-down"
+            size="small"
+            class="-ms-1 shrink-0 transition-[transform,opacity] duration-[120ms] ease-out motion-reduce:transition-none"
+            classList={{
+              "-rotate-90 rtl:rotate-90": group().collapsed,
+              "opacity-0 group-hover/sidebar-group:opacity-100 group-has-[:focus-visible]/sidebar-group:opacity-100 [@media(hover:none)]:opacity-100":
+                !group().collapsed,
+            }}
+          />
         </button>
         <span class="relative flex size-5 shrink-0 items-center justify-center">
           <Show when={group().collapsed && group().open > 0}>
