@@ -49,6 +49,11 @@ const MAX_MEDIA_RECOVERIES = 4
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
 
+const MAX_EMPTY_REPLIES = 2
+
+const CONTINUE_AFTER_EMPTY_REPLY =
+  "Your last response was empty: it had no text and no valid tool call, so the user saw nothing. Continue the task: make the next tool call with valid arguments, or, if the work is done, write the final answer in the user's language."
+
 type DrainInput = Parameters<Interface["drain"]>[0]
 
 const layer = Layer.effect(
@@ -290,6 +295,7 @@ const layer = Layer.effect(
       let mediaRecoveries = MAX_MEDIA_RECOVERIES
       let recoverSignature = true
       let recoverContinuation = true
+      let emptyReplies = 0
       let retryAttempt: number | undefined
       while (true) {
         // Reuse boundary preparation once; retries refresh context without delivering more input.
@@ -458,6 +464,12 @@ const layer = Layer.effect(
               })
             if (outcome.needsContinuation) return true
             yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_OUTPUT_LIMIT })
+            assistantMessageID = SessionMessage.ID.create()
+          }),
+          EmptyReply: Effect.fn("SessionRunner.continueEmptyReply")(function* () {
+            if (emptyReplies >= MAX_EMPTY_REPLIES) return false
+            emptyReplies++
+            yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_EMPTY_REPLY })
             assistantMessageID = SessionMessage.ID.create()
           }),
           Compacted: Effect.fnUntraced(function* () {

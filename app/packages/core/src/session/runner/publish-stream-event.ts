@@ -70,6 +70,8 @@ const INPUT_FAILURES = {
 export interface StepRecord {
   /** The model produced visible output this attempt, which bars transparent retries and overflow recovery. */
   readonly outputStarted: boolean
+  /** The model wrote text or began a tool call; thinking alone is not a reply. */
+  readonly replied: boolean
   readonly providerFailed: boolean
   /** The step's recorded assistant failure, if any. */
   readonly failure?: SessionError.Error
@@ -127,6 +129,7 @@ export const createStreamEventPublisher = (bus: Pick<Bus.Interface, "publish">, 
   let stepStarted = false
   let providerFailed = false
   let outputStarted = false
+  let wroteText = false
   let stepFailure: SessionError.Error | undefined
   let stepSettlement: StepRecord["finish"]
 
@@ -463,6 +466,7 @@ export const createStreamEventPublisher = (bus: Pick<Bus.Interface, "publish">, 
         LiveText.set(assistantMessageID, "")
         return
       case "text-delta":
+        if (event.text.trim() !== "") wroteText = true
         yield* text.append(event.id, event.text, native(event.native))
         return
       case "text-end":
@@ -632,6 +636,7 @@ export const createStreamEventPublisher = (bus: Pick<Bus.Interface, "publish">, 
     /** Immutable snapshot of everything recorded for this step so far. */
     record: (): StepRecord => ({
       outputStarted,
+      replied: wroteText || tools.size > 0,
       providerFailed,
       failure: stepFailure,
       finish: stepSettlement,

@@ -40,6 +40,7 @@ export type Outcome = Data.TaggedEnum<{
   TrimMedia: {}
   RequireSignature: {}
   OutputLimit: { readonly needsContinuation: boolean }
+  EmptyReply: {}
 }>
 export const Outcome = Data.taggedEnum<Outcome>()
 
@@ -421,6 +422,15 @@ export const make = Effect.gen(function* () {
         const needsContinuation =
           !endsTurn && input.prepared.request.toolChoice?.type !== "none" && record.needsContinuation
         if (record.finish?.finish === "length") return Outcome.OutputLimit({ needsContinuation })
+        // MoruDesk: a gateway drops a tool call it cannot parse and reports a normal stop. The model produced tokens, but
+        // nothing reached us, and the turn would end without a word.
+        if (
+          !endsTurn &&
+          !record.replied &&
+          record.finish?.finish === "stop" &&
+          SessionUsage.tokens(record.finish.usage).output > 0
+        )
+          return Outcome.EmptyReply()
         return Outcome.Completed({ needsContinuation })
       }),
     )

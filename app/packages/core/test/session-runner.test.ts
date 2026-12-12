@@ -7754,6 +7754,43 @@ describe("SessionRunnerLLM", () => {
     ])
   })
 
+  // MoruDesk: Ollama drops a tool call it cannot parse and reports a normal stop.
+  const emptyReply = () =>
+    TestLLM.complete(
+      { reason: "stop", usage: { outputTokens: 16, reasoningTokens: 2 } },
+      StreamEvent.reasoningStart({ id: "thinking" }),
+      StreamEvent.reasoningDelta({ id: "thinking", text: "Next I read the file" }),
+      StreamEvent.reasoningEnd({ id: "thinking" }),
+    )
+
+  scenario("carries on when a reply has tokens but no text or tool call", function* (s) {
+    yield* s.llm.push(emptyReply(), TestLLM.text("Done", "text-done"))
+
+    yield* s.runPrompt("Sum the file")
+
+    expect(s.requests).toHaveLength(2)
+    expect((yield* s.context).filter((message) => message.type === "synthetic")).toMatchObject([
+      { text: expect.stringContaining("Your last response was empty") },
+    ])
+    expect((yield* s.context).at(-1)).toMatchObject({ type: "assistant", content: [{ type: "text", text: "Done" }] })
+  })
+
+  scenario("stops asking after two more empty replies", function* (s) {
+    yield* s.llm.push(emptyReply(), emptyReply(), emptyReply())
+
+    yield* s.runPrompt("Sum the file")
+
+    expect(s.requests).toHaveLength(3)
+  })
+
+  scenario("accepts an empty reply that cost no tokens", function* (s) {
+    yield* s.llm.push(TestLLM.stop())
+
+    yield* s.runPrompt("Nothing to say")
+
+    expect(s.requests).toHaveLength(1)
+  })
+
   scenario("settles unfinished tool input after an output limit", function* (s) {
     yield* s.llm.push(
       TestLLM.complete(
