@@ -102,6 +102,26 @@ class Data(unittest.TestCase):
         self.assertEqual(list(df["지역번호"]), ["02", "031", "02"])
         self.assertEqual(df["건수"].sum(), 8)
 
+    def test_script_is_told_about_other_sheets(self):
+        # 단가가 둘째 시트에 있는 파일을 첫 시트만 읽고 "단가 열이 없다"고 답한 일이 있다
+        with tempfile.TemporaryDirectory() as d:
+            two, one = Path(d, "주문.xlsx"), Path(d, "하나.xlsx")
+            with self.pd.ExcelWriter(two) as w:
+                self.pd.DataFrame({"품목코드": ["A"], "수량": [2]}).to_excel(w, sheet_name="주문", index=False)
+                self.pd.DataFrame({"품목코드": ["A"], "단가": [100]}).to_excel(w, sheet_name="품목표", index=False)
+            self.pd.DataFrame({"수량": [2]}).to_excel(one, index=False)
+
+            def run(code):
+                return subprocess.run([sys.executable, "-c", "import mc_data as mc\n" + code], capture_output=True, text=True,
+                                      encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1",
+                                      "PYTHONPATH": str(ROOT / "config/skills/data-analysis")}).stdout
+            first = run(f"mc.read({str(two)!r})")
+            self.assertIn("'품목표' (열: 품목코드, 단가)", first)
+            self.assertIn("지금 읽은 것은 '주문'", first)
+            self.assertIn("'주문' (열: 품목코드, 수량)", run(f"mc.read({str(two)!r}, sheet='품목표')"))
+            self.assertEqual(run(f"mc.read({str(two)!r}, sheet=None)"), "")
+            self.assertEqual(run(f"mc.read({str(one)!r})"), "")
+
     def test_chart_of_text_values_is_refused(self):
         import matplotlib
         matplotlib.use("Agg")

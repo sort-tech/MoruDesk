@@ -101,7 +101,35 @@ def read(path, sheet=0, header=0, usecols=None, nrows=None, **kw) -> pd.DataFram
             words = _total_words(part)
             if words:
                 _unchecked[Path(path).name] = words
+    if sys._getframe(1).f_globals.get("__name__") == "__main__" and not isinstance(out, dict):
+        _say_other_sheets(Path(path), sheet)
     return out
+
+
+def _say_other_sheets(p, sheet):
+    """시트 하나만 읽었는데 값이 있는 시트가 더 있으면 이름과 열을 알려 준다. 단가표가 다른 시트에 있는 파일이 흔하다."""
+    if p.suffix.lower() not in EXCEL:
+        return
+    try:
+        from python_calamine import CalamineWorkbook
+        book = CalamineWorkbook.from_path(str(p))
+        names = book.sheet_names
+        if len(names) < 2:
+            return
+        others = []
+        for i, name in enumerate(names):
+            if sheet in (i, name):
+                continue
+            rows = book.get_sheet_by_name(name).to_python(nrows=1)
+            if rows:
+                others.append((name, [str(v) for v in rows[0] if str(v).strip()][:10]))
+    except Exception:  # 확장자만 엑셀인 파일 등. 알림을 못 할 뿐 읽기는 이미 끝났다
+        return
+    if others:
+        now = names[sheet] if isinstance(sheet, int) else sheet
+        more = ", ".join(f"'{name}' (열: {', '.join(cols)})" for name, cols in others[:6]) + (" …" if len(others) > 6 else "")
+        print(f"[알림] {p.name} 은 시트가 {len(names)}개입니다. 지금 읽은 것은 '{now}' 이고 다른 시트: {more}. "
+              f"찾는 열이 없으면 그 시트도 읽어 합치세요: mc.read({p.name!r}, sheet={others[0][0]!r}) 와 df.merge(...)")
 
 
 _MONEY = re.compile(r"^\(?[△▲+-]?\s*[₩￦]?\s*(0|[1-9]\d{0,2}(,\d{3})+|[1-9]\d*)(\.\d+)?\s*원?\)?$")
