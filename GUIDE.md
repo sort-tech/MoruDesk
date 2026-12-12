@@ -342,12 +342,14 @@ PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는
 
 테스트 유저 쪽: `connect.cmd` 더블클릭. 순서는 다음과 같습니다.
 
+앱이 없거나 옆의 `MoruDesk-Setup*.exe` 보다 오래됐으면 먼저 설치합니다.
+
 1. 터널 주소: 기본 `llm-test.opsora.dev`·포트 4100. `config.json` 의 `tunnel.hostname`·`tunnel.localport`(없으면 예전 `site.txt`)나 `-Hostname`, `-LocalPort` 인자로 바꿀 수 있음
 2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
 3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
 4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MoruDesk tunnel`)으로 실행
-5. `/health/liveliness` 응답 확인
-6. 저장된 `LITELLM_BASE_URL` 이 이 주소가 아니면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (`config.json` 의 `apiKey`, 없으면 키 입력)
+5. `/health/liveliness` 응답 확인. 다시 실행했을 때 예전 터널이 응답하지 않으면(로그인 만료, 서버 중단) 그 `cloudflared` 를 닫고 2번부터 다시 함
+6. 저장된 `LITELLM_BASE_URL` 이나 `opencode.json` 의 `baseURL` 이 이 주소가 아니거나, `config.json` 의 키가 저장된 키와 다르면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (`config.json` 의 `apiKey`, 없으면 키 입력)
 7. OpenCode 데스크톱 앱 실행
 
 옵션: `-NoInstall`, `-NoLaunch`

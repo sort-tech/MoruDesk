@@ -122,7 +122,8 @@ function Find-App {
 # ---------------------------------------------------------------- 0. 앱 설치 (install.cmd, 옆에 setup 이 있을 때만)
 # 이미 깔려 있어도 이 폴더의 버전으로 다시 설치한다 (업데이트·복구). 깔린 MoruDesk 가 더 새 버전이면 낮추지 않는다.
 # 예전 MultiCode 만 있으면 늘 설치한다 (설치 파일이 예전 앱을 지우고 설정을 옮긴다).
-$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File -ErrorAction SilentlyContinue |
+         Sort-Object { [version]$(if ($_.BaseName -match '(\d+(\.\d+){1,3})') { $Matches[1] } else { '0.0' }) } | Select-Object -Last 1
 function Get-Version($file) {
   # setup 은 1.0.3, 깔린 앱은 1.0.3.0 처럼 자릿수가 달라 네 자리로 맞춰 비교한다.
   $v = "$((Get-Item -LiteralPath $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''

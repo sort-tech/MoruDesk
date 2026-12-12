@@ -5,13 +5,13 @@
 .DESCRIPTION
   1) 터널 주소는 기본값 llm-test.opsora.dev, 포트 4100. 바꿀 때만 config.json 의 tunnel.hostname/localport
      (예전 패키지는 site.txt) 또는 인자로 덮어씀
-  2) MoruDesk 가 없을 때만 같은 폴더의 MoruDesk-Setup*.exe 로 조용히 설치 (이미 있으면 넘어감).
+  2) MoruDesk 가 없거나 같은 폴더의 MoruDesk-Setup*.exe 보다 오래됐으면 조용히 설치 (같거나 더 새 버전이면 넘어감).
      예전 MultiCode 만 있으면 설치해서 MoruDesk 로 옮김 (setup 이 없으면 예전 앱을 그대로 씀)
   3) cloudflared.exe 를 찾고, 없으면 공식 GitHub 릴리즈에서 받아 %LOCALAPPDATA%\MultiCode 에 둠
   4) cloudflared access login: 브라우저가 열리면 이메일 입력 → 메일로 온 1회용 번호 입력
   5) 터널을 최소화된 창으로 띄움 (그 창을 닫으면 연결이 끊김)
   6) http://127.0.0.1:<localport>/health/liveliness 로 연결 확인
-  7) 이 게이트웨이로 설치된 적이 없으면 install-opencode.ps1 실행 (config.json 에 apiKey 가 없으면 키 입력)
+  7) 이 게이트웨이로 설치된 적이 없거나 키·설정 파일의 주소가 다르면 install-opencode.ps1 실행 (config.json 에 apiKey 가 없으면 키 입력)
   8) MoruDesk 앱 실행
 
 .EXAMPLE
@@ -113,11 +113,24 @@ function Find-App {
   return $null
 }
 $found = Find-App
-$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object Name | Select-Object -Last 1
-if (-not $found -or ($found.Name -eq 'MultiCode.exe' -and $setup)) {
+$setup = Get-ChildItem -LiteralPath $ScriptDir -Filter 'MoruDesk-Setup*.exe' -File | Sort-Object { [version]$(if ($_.BaseName -match '(\d+(\.\d+){1,3})') { $Matches[1] } else { '0.0' }) } | Select-Object -Last 1
+# 깔린 MoruDesk 가 이 폴더의 setup 보다 오래됐으면 올린다 (install.cmd 와 같은 규칙, 더 새 버전이면 그대로 둔다).
+function Get-Version($file) {
+  $v = "$((Get-Item -LiteralPath $file).VersionInfo.ProductVersion)" -replace '[^0-9.].*$', ''
+  $parts = @($v.Split('.') | Where-Object { $_ -ne '' }) + @('0', '0', '0', '0')
+  try { [version](($parts[0..3]) -join '.') } catch { $null }
+}
+$older = $false
+if ($found -and $setup -and $found.Name -eq 'MoruDesk.exe') {
+  $have = Get-Version $found.FullName; $new = Get-Version $setup.FullName
+  $older = $have -and $new -and $have -lt $new
+}
+if (-not $found -or $older -or ($found.Name -eq 'MultiCode.exe' -and $setup)) {
   if ($setup) {
     Step "앱 설치: $($setup.Name) (1분쯤 걸립니다)"
-    Start-Process $setup.FullName -ArgumentList '/S' -Wait
+    if ($older) { Warn '열려 있는 MoruDesk 를 닫고 새 버전으로 바꿉니다.'; Get-Process MoruDesk, opencode-cli -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2 }
+    try { Start-Process $setup.FullName -ArgumentList '/S' -Wait }
+    catch { throw "앱 설치를 시작하지 못했습니다. 'Windows의 PC 보호' 창이 나오면 '추가 정보 → 실행' 을 누르세요. ($($_.Exception.Message))" }
     if ((Find-App).Name -ne 'MoruDesk.exe') { throw '앱 설치가 끝나지 않았습니다. 설치를 마친 뒤 connect.cmd 를 다시 누르세요.' }
     Ok '앱 설치 완료'
   } elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
@@ -140,6 +153,16 @@ function Test-PortInUse {
 if (Test-Gateway) {
   Ok '이미 연결되어 있습니다.'
 } else {
+  if (Test-PortInUse) {
+    # 로그인이 만료됐거나 서버가 내려갔던 동안 남은 우리 터널이면 닫고 새로 연결한다. 다른 프로그램은 건드리지 않는다.
+    $owner = Get-NetTCPConnection -State Listen -LocalPort $LocalPort -ErrorAction SilentlyContinue |
+             ForEach-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue } | Where-Object { $_.Name -eq 'cloudflared' }
+    if ($owner) {
+      Warn '응답이 없는 예전 터널을 닫고 다시 연결합니다.'
+      $owner | Stop-Process -Force -ErrorAction SilentlyContinue
+      for ($i = 0; $i -lt 10 -and (Test-PortInUse); $i++) { Start-Sleep -Milliseconds 500 }
+    }
+  }
   if (Test-PortInUse) {
     throw "이 PC 의 $LocalPort 포트를 다른 프로그램이 쓰고 있습니다. 작업 표시줄의 'MoruDesk tunnel' 창을 닫거나, config.json 의 tunnel 항목에 다른 localport 를 적으세요 (예: 4200)."
   }
@@ -189,7 +212,12 @@ if (Test-Gateway) {
   Step '로그인 (이메일 1회용 번호)'
   Write-Host '    브라우저가 열리면: 등록된 이메일 입력 → 메일로 온 번호 입력 → 이 창으로 돌아오세요.'
   & $cf access login "https://$Hostname" | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw '로그인에 실패했습니다. 등록된 이메일인지 확인하세요.' }
+  if ($LASTEXITCODE -ne 0) {
+    $c = New-Object Net.Sockets.TcpClient
+    try { $online = $c.ConnectAsync($Hostname, 443).Wait(5000) } catch { $online = $false } finally { $c.Close() }
+    if (-not $online) { throw "인터넷에 연결되지 않았거나 회사 방화벽이 $Hostname 접속을 막고 있습니다. 인터넷 연결을 확인한 뒤 다시 실행하세요." }
+    throw '로그인을 마치지 못했습니다. connect.cmd 를 다시 실행해 등록된 이메일과 메일로 온 번호를 입력하세요. 번호가 오지 않으면 관리자에게 이메일 등록을 요청하세요.'
+  }
   Ok '로그인 완료'
 
   Step '터널 열기'
@@ -202,6 +230,7 @@ if (Test-Gateway) {
     Start-Sleep -Seconds 1
     if (Test-Gateway) { $ok = $true; break }
   }
+  if (-not $ok -and -not (Test-PortInUse)) { throw '터널이 열리지 않았거나 바로 닫혔습니다. 백신이 cloudflared.exe 를 막았는지 확인하고 connect.cmd 를 다시 실행하세요.' }
   if (-not $ok) {
     throw '터널은 열렸지만 게이트웨이가 응답하지 않습니다. 관리자에게 서버(4100) 상태 확인을 요청하세요.'
   }
@@ -217,9 +246,9 @@ if ($installed) {
   # 주소가 같아도 관리자가 키를 바꿔 새 config.json 을 줬거나, 설정 파일이 없거나 게이트웨이 항목이 없으면 다시 설치한다.
   $siteKey = if ($json -and $json.apiKey -and "$($json.apiKey)" -notmatch '^sk-\.\.\.$') { "$($json.apiKey)" } else { '' }
   $openCodeJson = Join-Path $env:USERPROFILE '.config\opencode\opencode.json'
-  $hasGateway = (Test-Path -LiteralPath $openCodeJson) -and ((Get-Content -LiteralPath $openCodeJson -Raw -Encoding UTF8) -match '"litellm"')
+  $hasGateway = (Test-Path -LiteralPath $openCodeJson) -and ((Get-Content -LiteralPath $openCodeJson -Raw -Encoding UTF8) -match ('"baseURL"\s*:\s*"' + [regex]::Escape("$GatewayUrl/v1") + '"'))
   if ($siteKey -and $siteKey -cne $savedKey) { $installed = $false; $why = 'config.json 의 키가 바뀌어 다시 설정합니다' }
-  elseif (-not $hasGateway) { $installed = $false; $why = '설정 파일이 없거나 게이트웨이 설정이 빠져 다시 설정합니다' }
+  elseif (-not $hasGateway) { $installed = $false; $why = '설정 파일의 게이트웨이 주소가 이 연결과 달라 다시 설정합니다' }
 }
 if (-not $installed -and -not $NoInstall) {
   Step $why
