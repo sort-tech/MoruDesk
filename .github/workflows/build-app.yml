@@ -152,6 +152,9 @@ jobs:
         working-directory: ${{ runner.temp }}/opencode/packages/desktop
         run: |
           cp -r ../../dist/desktop/app "$RUNNER_TEMP/app"
+          # The license asks to go with every copy.
+          cp "$GITHUB_WORKSPACE/LICENSE" "$RUNNER_TEMP/app/resources/LICENSE-MoruDesk.txt"
+          cp "$GITHUB_WORKSPACE/NOTICE" "$RUNNER_TEMP/app/resources/NOTICE-MoruDesk.txt"
           OPENCODE_DESKTOP_APP="$RUNNER_TEMP/app" bun run pack
         env:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
