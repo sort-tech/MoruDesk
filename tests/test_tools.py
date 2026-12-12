@@ -183,6 +183,56 @@ class Data(unittest.TestCase):
             quiet(self.mc.read, broken)
 
 
+class Compare(unittest.TestCase):
+    OLD = ["제1조(목적) 이 규정은 사용료를 정한다.", "제2조(사용료) 야적장 사용료는 월 1,250원으로 한다.", "제3조(비밀) 비밀을 지킨다.", "제4조(시행) 바로 시행한다."]
+    NEW = ["제1조(목적) 이 규정은  사용료를 정한다.", "제2조(사용료) 야적장 사용료는 월 1,380원으로 한다.", "제4조(시행) 바로 시행한다.", "제5조(납부) 전자 납부를 할 수 있다."]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mc = load("mc_compare", ROOT / "config/skills/data-analysis/mc_compare.py")
+        load("mc_data", ROOT / "config/skills/data-analysis/mc_data.py")
+
+    def test_finds_every_change(self):
+        rows, spaces = self.mc.compare(self.OLD, self.NEW)
+        self.assertEqual([r[0] for r in rows], ["변경", "삭제", "추가"])
+        self.assertEqual(spaces, 1)
+        self.assertEqual(self.mc.mark(*rows[0][1:])[1], "제2조(사용료) 야적장 사용료는 월 **1,380원으로** 한다.")
+
+    def test_old_and_new_by_file_name(self):
+        for a, b in (("규정_2025.hwpx", "규정_2026.hwpx"), ("규정(구).docx", "규정(신).docx"), ("안_개정전.pdf", "안_개정후.pdf"), ("보고서.docx", "보고서_최종.docx")):
+            self.assertEqual(self.mc.order(a, b)[:2], (a, b))
+            self.assertEqual(self.mc.order(b, a)[:2], (a, b))
+        self.assertEqual(self.mc.order("신규계약.docx", "구매계약.docx"), ("신규계약.docx", "구매계약.docx", "준 차례"))
+
+    def test_pdf_lines_cut_at_the_page_width(self):
+        text = ["2. 사용 신청 기준: 신청일부터 11일 안에 처리하고 결과를 서면으로 알린", "다.", "- 1 -", "제3조(비밀) 비밀을 지킨다."]
+        self.assertEqual(self.mc._join(text), [text[0] + " 다.", text[3]])
+
+    def test_documents_and_saved_tables(self):
+        from docx import Document
+        from hwpx import HwpxDocument
+        with tempfile.TemporaryDirectory() as d:
+            old, new = Path(d, "규정_2025.docx"), Path(d, "규정_2026.hwpx")
+            doc = Document()
+            for line in self.OLD:
+                doc.add_paragraph(line)
+            t = doc.add_table(1, 2)
+            t.cell(0, 0).text, t.cell(0, 1).text = "창고", "1,800"
+            doc.save(old)
+            doc = HwpxDocument.new()
+            for line in self.NEW:
+                doc.add_paragraph(line)
+            t = doc.add_table(1, 2)
+            t.cell(0, 0).text, t.cell(0, 1).text = "창고", "1,950"
+            doc.save(str(new))
+            for ext in ("docx", "xlsx", "hwpx"):
+                out = Path(d, "generated", "대조표." + ext)
+                _, said = quiet(self.mc.main, [str(new), str(old), "--save", str(out)])
+                self.assertIn("바뀐 곳: 모두 4곳 (변경 2, 삭제 1, 추가 1)", said)
+                self.assertIn("창고 \\| **1,800** | 창고 \\| **1,950**", said)
+                self.assertTrue(any("1,380원으로 한다." in line for line in self.mc.lines_of(out)), ext)
+
+
 class Media(unittest.TestCase):
     def setUp(self):
         self.media = load("media_mcp", ROOT / "config/mcp/media-mcp.py")
