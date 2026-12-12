@@ -317,7 +317,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장) — 앱이 설치돼 있으면 앱의 파이썬을 쓰므로 건너뜀
 8. `opencode service restart` 후 테스트 질문
 
-기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식. 둘 다 `config.json` 의 `defaultModel`, `smallModel` 로도 정할 수 있음 (인자가 먼저). `compactionBuffer` 를 넣으면 `opencode.json` 의 `compaction.buffer` 로 적음.
+기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식. 둘 다 `config.json` 의 `defaultModel`, `smallModel` 로도 정할 수 있음 (인자가 먼저). `compactionBuffer` 를 넣으면 `opencode.json` 의 `compaction.buffer` 로, `contextLimit` 을 넣으면 모든 채팅 모델의 `limit.context` 로 적음. 저장된 키가 거부되면(401/403) 새 키를 묻고, 키 입력은 세 번까지.
 
 옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ModelPrefix`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
 
