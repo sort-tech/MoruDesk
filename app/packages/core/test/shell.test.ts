@@ -63,7 +63,8 @@ describe("shell", () => {
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        "Write-Output hi",
+        // PowerShell answers in the PC's code page unless it is told to use UTF-8 first.
+        "try { [Console]::OutputEncoding = $OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}; Write-Output hi",
       ])
   })
 

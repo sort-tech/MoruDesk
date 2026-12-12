@@ -170,10 +170,14 @@ function info(file: string, options?: Options, bin?: string): Item {
   }
 }
 
+// MoruDesk: Windows PowerShell writes its own output in the PC's code page (CP949 on a Korean PC) while the app reads
+// UTF-8, so `Get-ChildItem` showed Korean file names as `����.csv`. This also covers text piped to and from programs.
+const PS_UTF8 = "try { [Console]::OutputEncoding = $OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}; "
+
 export function args(file: string, command: string) {
   const n = name(file)
   if (n === "cmd") return ["/c", command]
-  if (ps(file)) return ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command]
+  if (ps(file)) return ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + command]
   // zsh aborts the whole line on an unmatched glob; pass it through literally as bash does.
   if (n === "zsh") return ["+o", "nomatch", "-c", command]
   return ["-c", command]

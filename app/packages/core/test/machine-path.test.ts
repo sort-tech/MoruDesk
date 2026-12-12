@@ -1093,7 +1093,15 @@ on.effect("runs a command on a Windows machine under its PowerShell from a POSIX
       yield* worker.runs[0].exit(0)
 
       expect(yield* Fiber.join(running)).toMatchObject({ status: "completed", output: { exitCode: 0 } })
-      expect(worker.runs[0].argv).toEqual(["pwsh", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command])
+      expect(worker.runs[0].argv).toEqual([
+        "pwsh",
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        expect.stringMatching(/OutputEncoding/),
+      ])
+      expect(worker.runs[0].argv.at(-1)?.endsWith(command)).toBe(true)
       expect(worker.runs[0].cwd).toBe("C:\\work")
       const external = tools.assertions.filter((entry) => entry.action === "external_directory")
       expect(external.flatMap((entry) => entry.resources)).toEqual(["win:C:/work/*", "win:C:/work/sub/*"])
