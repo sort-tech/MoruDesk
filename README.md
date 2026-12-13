@@ -150,7 +150,7 @@ MoruDesk is source-available under the [Business Source License 1.1](LICENSE). I
 - **Individuals, and organizations with fewer than 100 people:** free to use, including for work. Count employees and individual contractors, affiliates included.
 - **Organizations with 100 people or more:** free to test and evaluate. Production use needs a separate license from the licensor.
 - Each version changes to the Apache License 2.0 four years after it is published.
-- Versions up to 1.0.6 stay under the Apache License 2.0.
+- Versions up to 1.0.9 stay under the Apache License 2.0.
 
 This is a summary; [LICENSE](LICENSE) is what applies.
 

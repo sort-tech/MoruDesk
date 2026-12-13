@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: yan <>
 Date: Fri, 11 Dec 2026 09:23:32 +0900
-Subject: [PATCH] MoruDesk: the About page shows MoruDesk's version,
+Subject: [PATCH] MoruDesk: the About page shows MoruDesk's version, Apache 2.0
  license and repository; OpenCode's credits, MIT badge and signature leave,
  its copyright line, trademark and notices stay
 
@@ -19,7 +19,7 @@ index 3d077213..db5b7989 100644
    "settings.about.notices.crates.appliesTo": "Applies to {{names}}",
    "settings.about.tagline": "AI can’t build great software, without you",
    "settings.about.copyright": "© Anomaly Innovations, Inc.",
-+  "settings.about.licenseMoruDesk": "Business Source License 1.1, free for organizations under 100 people",
++  "settings.about.licenseApache": "Released under the Apache License 2.0",
 +  "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc., under the MIT License",
    "settings.preferences.description": "Customize preferences and theme and default behavior",
    "settings.helpFeedback": "Help & feedback",
@@ -32,7 +32,7 @@ index 235c41d0..9eda97dd 100644
    "settings.about.typeset": "Inter와 OpenMono로 조판",
    "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
    "settings.about.copyright": "© Anomaly Innovations, Inc.",
-+  "settings.about.licenseMoruDesk": "Business Source License 1.1 (100명 미만 조직 무료)",
++  "settings.about.licenseApache": "Apache 2.0 라이선스로 배포",
 +  "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)",
    "project.settings.title": "프로젝트 편집",
    "settings.timeline.title": "타임라인",
@@ -83,7 +83,7 @@ index ab9241d7..83015d01 100644
 -] as const
 -
 -const illustrators = ["usrnk1", "ludvigrask_", "arvsrn", "iamdavidhill"] as const
-+// MoruDesk: the page shows MoruDesk's own version, license (BSL 1.1) and repository. OpenCode's author and
++// MoruDesk: the page shows MoruDesk's own version, license (Apache 2.0) and repository. OpenCode's author and
 +// illustrator credits, its publication lines, the MIT badge and the Anomaly signature belong to OpenCode's page; what
 +// OpenCode's MIT license asks for stays: its copyright line, plus the "based on OpenCode" line, the trademark notice and
 +// the third-party notices.
@@ -140,7 +140,7 @@ index ab9241d7..83015d01 100644
            </Tooltip>
          </div>
 -        <p>{language.t("settings.about.license")}</p>
-+        <p>{language.t("settings.about.licenseMoruDesk")}</p>
++        <p>{language.t("settings.about.licenseApache")}</p>
        </div>
  
        <AnimatedWordmark active={props.active} />
