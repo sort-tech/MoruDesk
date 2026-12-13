@@ -1,0 +1,113 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 09:20:09 +0900
+Subject: [PATCH] MoruDesk: browser control (browse) as plain tools, and its
+ tip opens the install guide
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/runtime/i18n/en.ts               |  5 +++--
+ packages/app/src/runtime/i18n/ko.ts               |  4 ++--
+ packages/app/src/tips/model.ts                    |  7 +++++--
+ packages/core/src/plugin/mcp-codemode-defaults.ts |  5 +++++
+ .../test/plugin/mcp-codemode-defaults.test.ts     | 15 +++++++++++++++
+ 5 files changed, 30 insertions(+), 6 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 4bc48e01..9e33c7ae 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -797,8 +797,9 @@ export const dict = {
+   "home.sessions.group.older": "Older",
+   "home.providerTip": "Connect to 75+ providers to use other models, including Claude, GPT, Gemini, etc",
+   "tips.browse.title": "Control your browser",
+-  "tips.browse.description": "Let MoruDesk work in your browser with your tabs, logins, and extensions.",
+-  "tips.browse.install": "Install",
++  "tips.browse.description":
++    "Let MoruDesk work on websites for you in your own Chrome or Edge, with your tabs and logins.",
++  "tips.browse.install": "How to install",
+   "tips.hex.title": "Use your voice",
+   "tips.hex.description":
+     "Hex lets you hold a key and speak your prompts. It runs on your computer and works in any app.",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 1032d34f..a618350b 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -1249,8 +1249,8 @@ export const dict = {
+   "home.sessions.load.timeout": "서버 응답 시간이 초과되었습니다",
+   "tips.browse.title": "브라우저 제어",
+   "tips.browse.description":
+-    "MoruDesk가 사용자의 탭, 로그인, 확장 프로그램을 그대로 사용해 브라우저에서 작업하게 하세요.",
+-  "tips.browse.install": "설치",
++    "MoruDesk가 내 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 대신합니다.",
++  "tips.browse.install": "설치 방법",
+   "tips.hex.title": "음성으로 입력하기",
+   "tips.hex.description":
+     "Hex를 사용하면 키를 누른 채 말해서 프롬프트를 입력할 수 있습니다. 컴퓨터에서 실행되며 모든 앱에서 작동합니다.",
+diff --git a/packages/app/src/tips/model.ts b/packages/app/src/tips/model.ts
+index 14ea3a1d..b12d78ae 100644
+--- a/packages/app/src/tips/model.ts
++++ b/packages/app/src/tips/model.ts
+@@ -67,8 +67,11 @@ export function createTipToasts() {
+           ?.some((item) => item.name === "browse"),
+       action: {
+         label: "tips.browse.install",
+-        run: () => platform.openExternal(
+-            "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=opencode-desktop&utm_campaign=tip-browse",
++        // MoruDesk: the store's extension does nothing without the browse program and its MCP entry, so this opens the
++        // guide to install-browser.cmd, which sets up all three.
++        run: () =>
++          platform.openExternal(
++            `https://github.com/sort-tech/MoruDesk/blob/main/${language.locale() === "ko" ? "README.ko.md#브라우저-제어-선택" : "README.md#browser-control-optional"}`,
+           ),
+       },
+     },
+diff --git a/packages/core/src/plugin/mcp-codemode-defaults.ts b/packages/core/src/plugin/mcp-codemode-defaults.ts
+index 38755589..0e19f200 100644
+--- a/packages/core/src/plugin/mcp-codemode-defaults.ts
++++ b/packages/core/src/plugin/mcp-codemode-defaults.ts
+@@ -14,6 +14,10 @@ const urls = [/^https:\/\/executor\.sh\/[^/]+\/mcp$/]
+ // they are offered as plain tools (`codemode: false`).
+ const media = /(^|[\\/])media-mcp\.(py|ps1)$/
+ 
++// MoruDesk: the same goes for browse (`browse mcp`, browser control). gb-gpt-oss filled in a web form in about a minute
++// with plain tools and did not finish within five inside Code Mode.
++const browse = /(^|[\\/])browse(\.exe)?$/i
++
+ // PostHog wraps all of its tools in one server-side Code Mode tool unless the client asks for "tools" mode, so OpenCode
+ // Code Mode stays on and PostHog's is turned off. PostHog also reads `?mode=`, but the header wins over it and leaves
+ // the URL, which stored credentials are keyed by, unchanged.
+@@ -29,6 +33,7 @@ export const Plugin = define({
+         if (server.type === "local") {
+           if (server.command[0] === "executor" && server.command[1] === "mcp") server.codemode = false
+           if (server.command.some((part) => media.test(part))) server.codemode = false
++          if (browse.test(server.command[0] ?? "") && server.command[1] === "mcp") server.codemode = false
+           continue
+         }
+         if (!URL.canParse(server.url)) continue
+diff --git a/packages/core/test/plugin/mcp-codemode-defaults.test.ts b/packages/core/test/plugin/mcp-codemode-defaults.test.ts
+index 9ff11394..3305aa01 100644
+--- a/packages/core/test/plugin/mcp-codemode-defaults.test.ts
++++ b/packages/core/test/plugin/mcp-codemode-defaults.test.ts
+@@ -32,6 +32,21 @@ it.effect("applies Code Mode defaults for known MCP servers unless codemode is c
+         server: { type: "local", command: ["/usr/bin/python3", "/home/u/.config/opencode/mcp/media-mcp.py"] },
+         codemode: false,
+       },
++      {
++        name: "MoruDesk browse",
++        server: { type: "local", command: ["C:\\Users\\u\\.local\\bin\\browse.exe", "mcp"] },
++        codemode: false,
++      },
++      {
++        name: "MoruDesk browse with Code Mode turned on",
++        server: { type: "local", command: ["/home/u/.local/bin/browse", "mcp"], codemode: true },
++        codemode: true,
++      },
++      {
++        name: "another program that browses",
++        server: { type: "local", command: ["my-browse", "mcp"] },
++        codemode: undefined,
++      },
+       {
+         name: "other local",
+         server: { type: "local", command: ["python", "my-media-mcp.py.bak"] },
