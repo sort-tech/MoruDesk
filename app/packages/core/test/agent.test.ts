@@ -9,6 +9,7 @@ import { Location } from "@opencode/core/location"
 import { Permission } from "@opencode/core/permission"
 import { AgentPlugin } from "@opencode/core/plugin/agent"
 import { AbsolutePath } from "@opencode/core/schema"
+import { McpTool } from "@opencode/core/tool/mcp"
 import { Global } from "@opencode/util/global"
 import { location } from "./fixture/location"
 import { testEffect } from "./lib/effect"
@@ -189,6 +190,23 @@ describe("Agent", () => {
       expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("ask")
       expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("ask")
       expect(Permission.evaluate("shell", "ls", permissions).effect).toBe("ask")
+      // Browser control asks before it works on a page, by the name its MCP server is registered under. The names are
+      // what `browse mcp` 0.4.0 offers OpenCode, and `execute`, which it offers with `--tools execute`.
+      const looks = ["status", "tabs", "handoff", "navigate", "snapshot", "hover", "scroll", "wait_for"]
+      const works = [
+        ...["click", "fill", "type", "press", "select", "drag", "eval", "dialog", "upload", "webmcp", "execute"],
+        ...["settings", "demonstrate", "emulate", "screenshot", "screenshot_diff", "network", "console", "recording"],
+      ]
+      const general = (yield* agent.get(Agent.ID.make("general")))?.permissions ?? []
+      for (const rules of [permissions, general]) {
+        for (const tool of looks)
+          expect(Permission.evaluate(McpTool.name("browse", tool), "*", rules).effect, tool).toBe("allow")
+        for (const tool of [...works, "a_tool_from_a_newer_version"])
+          expect(Permission.evaluate(McpTool.name("browse", tool), "*", rules).effect, tool).toBe("ask")
+        // Other MCP tools and the app's own browser panel keep their rules.
+        expect(Permission.evaluate(McpTool.name("media", "click"), "*", rules).effect).toBe("allow")
+        expect(Permission.evaluate("browser_click", "*", rules).effect).toBe("allow")
+      }
       const explore = yield* agent.get(Agent.ID.make("explore"))
       expect(Permission.evaluate("shell", "git log -5", explore?.permissions ?? []).effect).toBe("ask")
       expect(Permission.evaluate("edit", "src/index.ts", explore?.permissions ?? []).effect).toBe("deny")

@@ -85,6 +85,13 @@ export function SessionPermissionDock(props: {
         </Show>
       </div>
 
+      <Show when={props.request.action.startsWith("browse_")}>
+        <div data-slot="permission-row">
+          <span data-slot="permission-spacer" aria-hidden="true" />
+          <div data-slot="permission-hint">{language.t("multicode.permission.browse")}</div>
+        </div>
+      </Show>
+
       <Show when={deleting().length > 0}>
         <div data-slot="permission-row">
           <span data-slot="permission-spacer" aria-hidden="true" />

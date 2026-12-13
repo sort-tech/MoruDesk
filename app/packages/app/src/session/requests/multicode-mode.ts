@@ -32,7 +32,16 @@ const LOOK = new Set(["read", "glob", "grep", "skill", "todo", "todowrite", "que
 /** Secrets and keys stay behind a question in every mode. */
 const SECRET = /(^|[\\/])(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519)[^\\/]*|credentials(\.json)?)$/i
 
+/** A picture of the page only looks; saving it to a file does not. */
+function pictures(request: Request) {
+  const input = request.metadata?.input
+
+  return request.action === "browse_screenshot" && !(!!input && typeof input === "object" && "path" in input && input.path)
+}
+
 function looks(request: Request) {
+  if (pictures(request)) return true
+
   return LOOK.has(request.action) && !request.resources.some((resource) => SECRET.test(resource) && !/\.env\.example$/i.test(resource))
 }
 
@@ -51,8 +60,8 @@ function deletes(request: Request) {
  * Whether the mode approves this request without asking.
  * - manual: only looking (reading, searching) runs on its own.
  * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
- * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
- *   anything outside the project ask.
+ * - auto: also commands, web lookups, browser control and tools such as image generation, except risky commands;
+ *   deleting a file and anything outside the project ask.
  * A delete the user did not order never gets here: the server marks it `required`, which no mode answers.
  * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
  */
@@ -71,4 +80,37 @@ export function modeApproves(mode: ApprovalMode, request: Request, agent?: strin
     return !request.resources.some(ordered(request) ? riskyBesidesDeleting : riskyCommand)
 
   return true
+}
+
+type SessionInfo = { readonly agent?: string; readonly parentID?: string | null }
+
+/**
+ * What the mode does with a request of `sessionID`: approves it, leaves it to the user, or needs `load` first.
+ * A subagent runs as its own agent, so a session that works for one in Plan mode, however far up, counts as Plan too.
+ * A parent this client has not loaded could be in Plan mode, so nothing that would depend on it is approved before.
+ */
+export function decide(
+  mode: ApprovalMode,
+  request: Request,
+  sessionID: string,
+  get: (sessionID: string) => SessionInfo | undefined,
+): "approve" | "ask" | { readonly load: string } {
+  if (modeApproves(mode, request, "plan")) return "approve"
+
+  if (!modeApproves(mode, request)) return "ask"
+
+  const seen = new Set<string>()
+  let id: string | null | undefined = sessionID
+
+  while (id && !seen.has(id)) {
+    const session = get(id)
+
+    if (!session) return { load: id }
+
+    if (session.agent === "plan") return "ask"
+    seen.add(id)
+    id = session.parentID
+  }
+
+  return "approve"
 }

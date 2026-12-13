@@ -59,6 +59,15 @@ export const Info = Schema.Struct({
             { action: "edit", resource: "*", effect: "ask" },
             { action: "shell", resource: "*", effect: "ask" },
             { action: "external_directory", resource: "*", effect: "ask" },
+            // Browser control (`browse`, install-browser.ps1) works with the user's own logins, so clicking, typing,
+            // submitting and running scripts ask like a command does. Only what looks is listed here: a tool that a
+            // newer browse adds asks until it is known to be one of these.
+            { action: "browse_*", resource: "*", effect: "ask" },
+            ...["status", "tabs", "navigate", "snapshot", "scroll", "hover", "wait_for", "handoff"].map((tool) => ({
+              action: `browse_${tool}`,
+              resource: "*",
+              effect: "allow" as const,
+            })),
             { action: "read", resource: "*.env", effect: "ask" },
             { action: "read", resource: "*.env.*", effect: "ask" },
             { action: "read", resource: "*.env.example", effect: "allow" },

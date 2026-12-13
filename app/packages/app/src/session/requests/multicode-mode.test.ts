@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { modeApproves, riskyCommand } from "./multicode-mode"
+import { decide, modeApproves, riskyCommand } from "./multicode-mode"
 
 const edit = (path: string, status: "added" | "modified" | "deleted" = "modified") => ({
   action: "edit",
@@ -51,6 +51,30 @@ describe("multicode approval modes", () => {
       expect(riskyCommand(command), command).toBe(false)
   })
 
+  test("browser control asks in every mode but auto", () => {
+    const browse = (tool: string, input: Record<string, string | number | boolean> = {}) => ({
+      action: `browse_${tool}`,
+      resources: ["*"],
+      metadata: { input },
+    })
+
+    for (const request of [
+      browse("click", { tab: 1, ref: "e12" }),
+      browse("fill", { tab: 1, ref: "e3", value: "x", submit: true }),
+      browse("execute", { code: "await page.click('#send')" }),
+      browse("a_tool_from_a_newer_version"),
+      browse("screenshot", { tab: 1, path: "C:\\work\\a.png" }),
+    ]) {
+      expect(modeApproves("manual", request), request.action).toBe(false)
+      expect(modeApproves("acceptEdits", request), request.action).toBe(false)
+      expect(modeApproves("auto", request), request.action).toBe(true)
+      expect(modeApproves("auto", request, "plan"), request.action).toBe(false)
+    }
+
+    expect(modeApproves("manual", browse("screenshot", { tab: 1, fullPage: true }))).toBe(true)
+    expect(modeApproves("auto", browse("screenshot", { tab: 1 }), "plan")).toBe(true)
+  })
+
   test("manual: only looking runs on its own", () => {
     expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
     expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
@@ -93,5 +117,47 @@ describe("multicode approval modes", () => {
     expect(modeApproves("auto", read("a.ts"), "plan")).toBe(true)
     expect(modeApproves("auto", shell("ls"), "plan")).toBe(false)
     expect(modeApproves("auto", edit("a.md"), "plan")).toBe(false)
+  })
+})
+
+describe("a request of a subagent", () => {
+  const click = { action: "browse_click", resources: ["*"], metadata: { input: { tab: 1, ref: "e12" } } }
+  const edit = { action: "edit", resources: ["src/a.ts"] }
+  const shell = { action: "shell", resources: ["python a.py"] }
+  const read = { action: "read", resources: ["src/a.ts"] }
+
+  const sessions = (info: Record<string, { agent?: string; parentID?: string }>) => (id: string) => info[id]
+
+  test("asks when a session it works for is in Plan mode, however far up", () => {
+    const get = sessions({
+      grandchild: { agent: "general", parentID: "child" },
+      child: { agent: "general", parentID: "root" },
+      root: { agent: "plan" },
+    })
+
+    for (const id of ["grandchild", "child", "root"])
+      for (const request of [click, edit, shell]) expect(decide("auto", request, id, get), `${id} ${request.action}`).toBe("ask")
+    expect(decide("auto", read, "grandchild", get)).toBe("approve")
+  })
+
+  test("follows the mode when none of them is in Plan mode", () => {
+    const get = sessions({ child: { agent: "general", parentID: "root" }, root: { agent: "build" } })
+
+    for (const request of [click, edit, shell]) expect(decide("auto", request, "child", get)).toBe("approve")
+    expect(decide("acceptEdits", edit, "child", get)).toBe("approve")
+    expect(decide("acceptEdits", click, "child", get)).toBe("ask")
+    expect(decide("manual", click, "child", get)).toBe("ask")
+    expect(decide("auto", { action: "shell", resources: ["rm -rf x"] }, "child", get)).toBe("ask")
+  })
+
+  test("is not approved before the sessions it works for are known", () => {
+    expect(decide("auto", click, "child", sessions({}))).toEqual({ load: "child" })
+    expect(decide("auto", click, "child", sessions({ child: { agent: "general", parentID: "root" } }))).toEqual({ load: "root" })
+    expect(decide("manual", click, "child", sessions({}))).toBe("ask")
+    expect(decide("auto", read, "child", sessions({}))).toBe("approve")
+  })
+
+  test("a session that names itself as its parent ends", () => {
+    expect(decide("auto", click, "a", sessions({ a: { parentID: "b" }, b: { parentID: "a" } }))).toBe("approve")
   })
 })

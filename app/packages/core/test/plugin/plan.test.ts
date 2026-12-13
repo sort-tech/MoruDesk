@@ -84,6 +84,15 @@ const toolError = (tool: "edit" | "write" | "patch", error: Tool.Error): ToolErr
 })
 
 describe("plan plugin instructions", () => {
+  it.effect("asks before browser control works on a page", () =>
+    Effect.gen(function* () {
+      const { planAgent } = yield* run()
+      expect(Permission.evaluate("browse_click", "*", planAgent.permissions).effect).toBe("ask")
+      expect(Permission.evaluate("browse_execute", "*", planAgent.permissions).effect).toBe("ask")
+      expect(Permission.evaluate("browse_snapshot", "*", planAgent.permissions).effect).toBe("allow")
+    }),
+  )
+
   it.effect("gives the plan agent its own enter and leave texts without replacing its prompt", () =>
     Effect.gen(function* () {
       const { planAgent } = yield* run()

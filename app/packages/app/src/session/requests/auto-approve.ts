@@ -6,7 +6,7 @@ import { abort } from "@opencode/util/abort"
 import { uuid } from "@opencode/util/uuid"
 import type { ServerSDK } from "@/runtime/server/client"
 import { projectSettingsKey, useSettings } from "@/settings/model"
-import { modeApproves } from "./multicode-mode"
+import { decide } from "./multicode-mode"
 import {
   INITIAL_AUTO_APPROVE_STATE,
   INITIAL_AUTO_APPROVE_SWEEP_STATE,
@@ -271,10 +271,23 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
     if (permission.metadata?.required === true || !covers(projectID)) return
 
-    const agent = input.data.session.get(permission.sessionID)?.agent
+    if (!approvesAll(projectID)) {
+      const decision = decide(permissions.mode(), permission, permission.sessionID, (id) => input.data.session.get(id))
 
-    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission, agent)) return
+      if (decision === "ask") return
+
+      if (decision !== "approve") return void load(permission, decision.load)
+    }
+
     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
+  }
+
+  // MultiCode: whether a request may run depends on the sessions it works for. One that cannot be loaded leaves the
+  // request to the user.
+  async function load(permission: PermissionRequest, sessionID: string) {
+    await input.data.session.sync(sessionID).catch(() => undefined)
+
+    if (!scope.signal.aborted && input.data.session.get(sessionID)) approve(permission)
   }
 
   return {
