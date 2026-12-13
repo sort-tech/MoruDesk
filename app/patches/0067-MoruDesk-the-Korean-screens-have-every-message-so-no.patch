@@ -1,0 +1,1149 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 11:07:04 +0900
+Subject: [PATCH] MoruDesk: the Korean screens have every message, so none
+ falls back to English
+
+Adds the 818 messages Korean lacked, most of them in the browser pane, the Office previews and Settings,
+and tests that fail when a later version adds an English message without a Korean one.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/runtime/i18n/ko.ts           | 326 ++++++++++++++
+ .../app/src/runtime/i18n/language.test.ts     |  16 +
+ packages/gui-plugins/src/browser/i18n/ko.ts   | 415 ++++++++++++++++++
+ packages/gui-plugins/src/btw/i18n/ko.ts       |  11 +
+ packages/gui-plugins/src/btw/index.ts         |   3 +-
+ packages/gui-plugins/src/file/i18n/ko.ts      |   8 +
+ packages/gui-plugins/src/goal/i18n/ko.ts      |  12 +
+ packages/gui-plugins/src/goal/index.ts        |   3 +-
+ packages/gui-plugins/src/korean.test.ts       |  26 ++
+ .../src/microsoft-office/i18n/ko.ts           |  22 +
+ .../gui-plugins/src/microsoft-office/index.ts |   3 +-
+ packages/gui-plugins/src/pairing/i18n/ko.ts   |  33 ++
+ packages/gui-plugins/src/pairing/index.ts     |   3 +-
+ packages/gui-plugins/src/review/i18n/ko.ts    |   5 +
+ packages/gui-plugins/src/sources/i18n/ko.ts   |   3 +
+ packages/gui-plugins/src/sources/index.ts     |   3 +-
+ packages/gui-plugins/src/terminal/i18n/ko.ts  |   2 +
+ packages/gui-plugins/src/updater/i18n/ko.ts   |  14 +-
+ packages/ui/src/i18n/ko.ts                    |  18 +
+ 19 files changed, 918 insertions(+), 8 deletions(-)
+ create mode 100644 packages/gui-plugins/src/btw/i18n/ko.ts
+ create mode 100644 packages/gui-plugins/src/goal/i18n/ko.ts
+ create mode 100644 packages/gui-plugins/src/korean.test.ts
+ create mode 100644 packages/gui-plugins/src/microsoft-office/i18n/ko.ts
+ create mode 100644 packages/gui-plugins/src/pairing/i18n/ko.ts
+ create mode 100644 packages/gui-plugins/src/sources/i18n/ko.ts
+
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 1032d34f..8643fa12 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -1619,4 +1619,330 @@ export const dict = {
+   "usage.signedOut.body": "워크스페이스의 예산과 Go 사용량을 보려면 OpenCode Console을 연결하세요.",
+   "usage.error": "사용 한도를 불러올 수 없습니다.",
+   "usage.retry": "다시 시도",
++  "desktop.cameraUsage": "MoruDesk의 브라우저 창에서 허용한 웹사이트가 카메라를 사용할 수 있습니다.",
++  "desktop.backgroundNotice.message": "MoruDesk는 백그라운드에서 계속 실행됩니다",
++  "desktop.backgroundNotice.detail":
++    "앱을 종료해도 세션, 터미널, MCP 서버가 계속 실행됩니다. 설정 > 일반에서 언제든지 바꿀 수 있습니다.",
++  "desktop.backgroundNotice.quit": "종료",
++  "desktop.backgroundNotice.openSettings": "설정 열기",
++  "command.settings.openWindow": "새 창에서 설정 열기",
++  "command.session.next.attention": "확인이 필요한 다음 세션",
++  "command.prompt.stop": "세션 중지",
++  "command.session.archive": "세션 보관",
++  "command.session.unarchive": "세션 보관 해제",
++  "command.session.rename.description": "세션 이름을 바꿉니다. 이름 없이 실행하면 새 제목을 만듭니다",
++  "command.session.title.generate": "세션 제목 만들기",
++  "command.session.title.generate.description": "지금까지의 대화로 새 제목을 만듭니다",
++  "dialog.model.group.free": "무료",
++  "dialog.model.plan.go": "Go",
++  "dialog.model.account.title": "{{provider}} · {{account}}",
++  "dialog.model.account.manage": "계정 관리",
++  "provider.connect.console.start.title": "OpenCode 연결",
++  "provider.connect.console.start.description":
++    "Go 구독, Console 워크스페이스의 모델 또는 OpenCode 무료 모델을 사용합니다.",
++  "provider.connect.console.start.signIn": "OpenCode로 로그인",
++  "provider.connect.console.start.apiKey": "API 키로 연결",
++  "provider.connect.console.key.label": "OpenCode API 키",
++  "provider.connect.console.key.console": "Console 열기",
++  "provider.connect.console.key.signIn": "로그인으로 연결",
++  "provider.connect.console.openBrowserAgain": "브라우저 다시 열기",
++  "provider.connect.models.search": "{{provider}} 모델 검색",
++  "provider.connect.chatgptUsageLimit.workspaceDescription":
++    "다른 앱에서 ChatGPT 요금제를 사용할 수 있는 워크스페이스 한도에 도달했습니다. 아래 메시지를 복사해 워크스페이스 관리자에게 한도를 늘려 달라고 요청하세요.",
++  "provider.connect.chatgptUsageLimit.copyRequest": "관리자에게 보낼 요청 복사",
++  "provider.connect.chatgptUsageLimit.requestCopied": "요청을 복사했습니다. 워크스페이스 관리자에게 보내세요.",
++  "provider.connect.chatgptUsageLimit.requestCopyFailed":
++    "복사하지 못했습니다. 아래 내용을 워크스페이스 관리자에게 보내세요.",
++  "provider.connect.chatgptUsageLimit.request":
++    "MoruDesk에서 ChatGPT 요금제 사용 한도에 도달했습니다. 계속 사용할 수 있도록 워크스페이스의 사용 한도를 늘려 주시겠어요?\n\nadmin.openai.com → Workspace → Usage limits에서 바꿀 수 있습니다. 감사합니다!",
++  "dialog.fork.full": "전체 세션",
++  "dialog.directory.breadcrumbs": "폴더 경로",
++  "dialog.directory.moreProjects": "다른 프로젝트",
++  "server.menu.hide": "숨기기",
++  "server.menu.show": "표시",
++  "settings.servers.hidden": "숨김",
++  "toast.session.regenerateTitle.failed.title": "제목을 다시 만들지 못했습니다",
++  "toast.session.regenerateTitle.failed.description": "세션 제목을 다시 만드는 중 오류가 발생했습니다",
++  "toast.session.regenerateTitle.unchanged.title": "제목이 바뀌지 않았습니다",
++  "toast.session.regenerateTitle.unchanged.description": "이 세션의 새 제목을 만들지 못했습니다",
++  "notification.taskbar.badge.one": "확인이 필요한 세션 {{count}}개",
++  "notification.taskbar.badge.other": "확인이 필요한 세션 {{count}}개",
++  "home.sessions.openInBackground": "백그라운드에서 열기",
++  "session.queue.quotes.one": "인용 {{count}}개",
++  "session.queue.quotes.other": "인용 {{count}}개",
++  "session.queue.moreQuotes.one": "인용 +{{count}}개",
++  "session.queue.moreQuotes.other": "인용 +{{count}}개",
++  "session.question.number": "질문 {{number}}",
++  "session.question.problem.required": "계속하려면 이 질문에 답하세요",
++  "session.question.problem.min.one": "답을 {{count}}개 이상 선택하세요",
++  "session.question.problem.min.other": "답을 {{count}}개 이상 선택하세요",
++  "session.question.problem.max.one": "답을 {{count}}개 이하로 선택하세요",
++  "session.question.problem.max.other": "답을 {{count}}개 이하로 선택하세요",
++  "session.new.project.other.search": "다른 프로젝트 검색",
++  "project.start.reconnect": "다시 연결",
++  "session.new.workspace.useMainCheckout": "기본 체크아웃 사용",
++  "common.regenerateTitle": "제목 다시 만들기",
++  "sidebar.inbox.working.placement": "작업 중인 세션",
++  "sidebar.inbox.working.shelf": "맨 아래에 고정",
++  "sidebar.inbox.working.inline": "보관됨 위에 표시",
++  "sidebar.inbox.section.drafts": "초안",
++  "sidebar.inbox.discardDraft": "초안 버리기",
++  "settings.experimental.row.newCodeModeTimeline.title": "새 Code Mode 타임라인",
++  "settings.experimental.row.newCodeModeTimeline.description":
++    "새 타임라인을 켰을 때 Code Mode 스크립트를 일반 타임라인 줄로 펼쳐 표시",
++  "settings.experimental.row.questionComposer.title": "새 질문 화면",
++  "settings.experimental.row.questionComposer.description": "클릭, 숫자 키 또는 직접 입력으로 답변",
++  "settings.experimental.row.tabGroups.title": "탭 그룹",
++  "settings.experimental.row.tabGroups.description": "세로 탭에서 세션 탭을 그룹으로 묶고 세션을 바로 검색",
++  "settings.experimental.sidebarOrganize.consolidated": "통합",
++  "settings.general.row.navigation.title": "탐색 방식",
++  "settings.general.row.navigation.description": "작업 중인 세션을 탭으로 두거나, 모든 세션을 한 목록으로 봅니다.",
++  "settings.general.row.navigation.tabs": "탭",
++  "settings.general.row.navigation.list": "목록",
++  "settings.general.row.tabPosition.title": "탭 위치",
++  "settings.general.row.tabGrouping.title": "탭 그룹화",
++  "settings.general.row.tabGrouping.none": "없음",
++  "settings.general.row.tabGrouping.project": "프로젝트별",
++  "settings.general.row.tabGrouping.server": "서버별",
++  "sidebar.sessions": "세션",
++  "tabs.groups.menu": "탭 그룹화",
++  "tabs.groups.groupBy": "자동 그룹화",
++  "tabs.groups.mode.none": "없음",
++  "tabs.groups.mode.server": "서버",
++  "tabs.groups.mode.project": "프로젝트",
++  "tabs.groups.new": "새 그룹",
++  "tabs.groups.addToGroup": "그룹에 추가",
++  "tabs.groups.removeFromGroup": "그룹에서 제거",
++  "tabs.groups.ungroup": "그룹 해제",
++  "tabs.groups.closeGroup": "그룹 닫기",
++  "tabs.groups.name.placeholder": "그룹 이름",
++  "tabs.groups.unnamed": "그룹 {{number}}",
++  "navigation.group.unpin": "그룹 고정 해제",
++  "navigation.group.options": "그룹 옵션",
++  "navigation.experiment.title": "새 탐색 방식",
++  "navigation.experiment.description":
++    "탭 또는 직접 설정할 수 있는 세션 목록 하나를 사용합니다. 아래의 사이드바 실험 기능을 대신합니다.",
++  "navigation.page.title": "탐색 방식",
++  "navigation.allSessions": "모든 세션",
++  "navigation.page.description": "세션 사이를 이동하는 방법을 선택합니다",
++  "navigation.setting.mode.title": "레이아웃",
++  "navigation.setting.mode.description": "세션을 탭으로 표시하거나 사이드바에 목록으로 표시",
++  "navigation.setting.mode.tabs": "탭",
++  "navigation.setting.mode.sessions": "세션",
++  "navigation.setting.tabPosition.title": "탭 위치",
++  "navigation.setting.tabPosition.description": "탭을 표시할 위치 선택",
++  "navigation.setting.tabPosition.top": "위쪽",
++  "navigation.setting.tabPosition.side": "옆쪽",
++  "navigation.setting.groupBy.title": "그룹화 기준",
++  "navigation.setting.groupBy.description": "세션을 묶는 기준 선택",
++  "navigation.setting.groupBy.none": "그룹화하지 않음",
++  "navigation.setting.groupBy.status": "상태",
++  "navigation.setting.groupBy.project": "프로젝트",
++  "navigation.setting.groupBy.server": "서버",
++  "navigation.setting.rowDetails.title": "줄에 표시할 정보",
++  "navigation.setting.rowDetails.description": "세션마다 표시할 정보의 양 선택",
++  "navigation.setting.rowDetails.compact": "간단히",
++  "navigation.setting.rowDetails.detailed": "자세히",
++  "navigation.setting.rowDetails.custom": "커스텀",
++  "navigation.setting.show.title": "표시할 세션",
++  "navigation.setting.show.description": "그룹마다 개수나 최근 활동을 기준으로 제한",
++  "navigation.setting.show.5": "5",
++  "navigation.setting.show.10": "10",
++  "navigation.setting.show.30": "30",
++  "navigation.setting.show.week": "최근 7일",
++  "navigation.setting.show.all": "모두",
++  "navigation.setting.rowActions.title": "줄 작업",
++  "navigation.setting.rowActions.description": "세션에 마우스를 올렸을 때 표시할 작업 선택",
++  "navigation.setting.rowActions.none": "없음",
++  "navigation.setting.subagents.title": "서브에이전트",
++  "navigation.setting.subagents.description": "상위 세션 아래에 서브에이전트 세션 표시",
++  "navigation.setting.archived.title": "보관됨",
++  "navigation.setting.archived.description": "보관하거나 숨긴 세션을 목록 끝에 표시",
++  "navigation.setting.runningAtBottom.title": "실행 중인 세션을 아래에",
++  "navigation.setting.runningAtBottom.description": "실행 중인 세션을 목록 맨 아래에 유지",
++  "navigation.setting.autoArchive.title": "자동 보관",
++  "navigation.setting.autoArchive.description":
++    "최근 활동이 없는 세션을 보관합니다. 열려 있는 세션은 보관하지 않습니다",
++  "navigation.setting.autoArchive.never": "안 함",
++  "navigation.setting.autoArchive.7": "7일 후",
++  "navigation.setting.autoArchive.30": "30일 후",
++  "navigation.rowAction.archive": "보관",
++  "navigation.rowAction.pin": "고정",
++  "navigation.rowAction.markRead": "읽음으로 표시",
++  "navigation.rowAction.hideUntilReply": "답변이 올 때까지 숨기기",
++  "navigation.rowAction.undo.archive": "복원",
++  "navigation.rowAction.undo.pin": "고정 해제",
++  "navigation.rowAction.undo.markRead": "읽지 않음으로 표시",
++  "navigation.status.approval": "승인 필요",
++  "navigation.status.question": "질문",
++  "navigation.status.working": "실행 중",
++  "navigation.status.failed": "실패",
++  "navigation.status.unread": "읽지 않음",
++  "navigation.status.idle": "읽음",
++  "navigation.section.pinned": "고정됨",
++  "navigation.section.attention": "확인 필요",
++  "navigation.section.running": "실행 중",
++  "navigation.section.recent": "최근",
++  "navigation.section.archived": "보관됨",
++  "navigation.section.noProject": "프로젝트 없음",
++  "navigation.section.showMore": "더 보기",
++  "navigation.section.collapse": "{{name}} 접기",
++  "navigation.section.expand": "{{name}} 펼치기",
++  "navigation.tabGroup.add": "그룹에 추가",
++  "navigation.tabGroup.new": "새 그룹…",
++  "navigation.tabGroup.remove": "그룹에서 제거",
++  "navigation.tabGroup.rename": "그룹 이름 바꾸기",
++  "navigation.tabGroup.colorMenu": "그룹 색상",
++  "navigation.tabGroup.ungroup": "그룹 해제",
++  "navigation.tabGroup.name": "그룹 이름",
++  "navigation.tabGroup.unnamed": "그룹 {{number}}",
++  "navigation.view.title": "목록 옵션",
++  "navigation.view.show": "표시",
++  "navigation.view.sessions": "세션",
++  "navigation.empty.title": "아직 세션이 없습니다",
++  "navigation.empty.description": "새 세션을 시작하면 여기에 표시됩니다.",
++  "navigation.subagents.viewAll": "{{count}}개 모두 보기",
++  "navigation.running.one": "{{count}}개 실행 중",
++  "navigation.running.other": "{{count}}개 실행 중",
++  "navigation.setting.rowDetails.edit": "레이아웃 편집",
++  "navigation.layout.title": "줄 레이아웃",
++  "navigation.layout.description": "항목을 다른 줄로 끌어 놓거나 항목의 메뉴를 사용하세요",
++  "navigation.layout.preview": "미리보기",
++  "navigation.layout.reset": "기본값으로 초기화",
++  "navigation.layout.done": "완료",
++  "navigation.layout.emptyLane": "여기에 항목을 놓으세요",
++  "navigation.layout.emptyLine": "빈 줄은 표시되지 않습니다",
++  "navigation.layout.required": "필수",
++  "navigation.layout.itemOptions": "{{item}} 옵션",
++  "navigation.layout.moveLeft": "왼쪽으로 이동",
++  "navigation.layout.moveRight": "오른쪽으로 이동",
++  "navigation.layout.moveTo.line1": "1번 줄로 이동",
++  "navigation.layout.moveTo.line2": "2번 줄로 이동",
++  "navigation.layout.moveTo.line3": "3번 줄로 이동",
++  "navigation.layout.moveTo.hidden": "숨김으로 이동",
++  "navigation.layout.lane.line1": "1번 줄",
++  "navigation.layout.lane.line2": "2번 줄",
++  "navigation.layout.lane.line3": "3번 줄",
++  "navigation.layout.lane.hidden": "숨김",
++  "navigation.layout.form.icon": "아이콘만",
++  "navigation.layout.form.name": "아이콘과 이름",
++  "navigation.layout.item.projectIcon": "프로젝트 아이콘",
++  "navigation.layout.item.title": "제목",
++  "navigation.layout.item.time": "시간",
++  "navigation.layout.item.projectName": "프로젝트 이름",
++  "navigation.layout.item.branch": "브랜치",
++  "navigation.layout.item.worktree": "워크트리",
++  "navigation.layout.item.server": "서버",
++  "navigation.layout.item.subagents": "실행 중인 서브에이전트",
++  "navigation.layout.moved": "항목을 옮겼습니다: {{item}} → {{lane}}",
++  "navigation.archived.hidden": "답변이 올 때까지 숨김",
++  "navigation.announce.archived": "{{title}} 세션을 보관했습니다.",
++  "navigation.announce.restored": "{{title}} 세션을 복원했습니다.",
++  "navigation.announce.hidden": "다음 답변이 올 때까지 {{title}} 세션을 숨겼습니다.",
++  "navigation.announce.pinned": "{{title}} 세션을 고정했습니다.",
++  "navigation.announce.unpinned": "{{title}} 세션의 고정을 해제했습니다.",
++  "navigation.announce.markedRead": "{{title}} 세션을 읽음으로 표시했습니다.",
++  "navigation.announce.markedUnread": "{{title}} 세션을 읽지 않음으로 표시했습니다.",
++  "navigation.announce.autoArchived.one": "{{days}}일 동안 활동이 없는 세션 {{count}}개를 자동으로 보관했습니다.",
++  "navigation.announce.autoArchived.other": "{{days}}일 동안 활동이 없는 세션 {{count}}개를 자동으로 보관했습니다.",
++  "sidebar.recent.view.groupBy": "그룹화 기준",
++  "sidebar.recent.view.groupBy.none": "없음",
++  "sidebar.recent.view.groupBy.date": "날짜",
++  "sidebar.recent.view.groupBy.status": "상태",
++  "sidebar.recent.view.groupBy.project": "프로젝트",
++  "sidebar.recent.view.groupBy.server": "서버",
++  "sidebar.recent.view.sortBy": "정렬 기준",
++  "sidebar.recent.view.sortBy.updated": "최근 업데이트",
++  "sidebar.recent.view.sortBy.created": "만든 날짜",
++  "sidebar.recent.view.sortBy.name": "이름",
++  "sidebar.recent.view.direction.desc": "내림차순",
++  "sidebar.recent.view.direction.asc": "오름차순",
++  "sidebar.recent.view.show": "표시",
++  "sidebar.recent.view.show.metadata": "추가 정보",
++  "sidebar.recent.view.show.emptyGroups": "빈 그룹",
++  "sidebar.recent.view.reset": "기본값으로 초기화",
++  "sidebar.recent.view.viewAll": "모두 보기",
++  "sidebar.recent.group.date.today": "오늘",
++  "sidebar.recent.group.date.yesterday": "어제",
++  "sidebar.recent.group.date.week": "지난주",
++  "sidebar.recent.group.date.older": "이전",
++  "sidebar.recent.group.status.attention": "확인 필요",
++  "sidebar.recent.group.status.working": "작업 중",
++  "sidebar.recent.group.status.unread": "읽지 않음",
++  "sidebar.recent.group.status.read": "읽음",
++  "sidebar.recent.group.project.none": "프로젝트 없음",
++  "sidebar.recent.meta.attention": "대기 중",
++  "sidebar.recent.meta.working": "작업 중",
++  "tabs.groups.color": "그룹 색상",
++  "tabs.groups.color.blue": "파란색",
++  "tabs.groups.color.green": "녹색",
++  "tabs.groups.color.orange": "주황색",
++  "tabs.groups.color.purple": "보라색",
++  "tabs.groups.color.pink": "분홍색",
++  "tabs.groups.color.cyan": "청록색",
++  "tabs.groups.color.gray": "회색",
++  "tabs.groups.filter.placeholder": "탭 검색",
++  "settings.plugins.check": "업데이트 확인",
++  "settings.plugins.checking": "업데이트 확인 중",
++  "settings.plugins.update": "업데이트",
++  "settings.plugins.updating": "업데이트 중",
++  "settings.plugins.update.label": "{{name}} 업데이트",
++  "settings.about.notices.openMono": "코드와 터미널에 쓰는 글꼴입니다. Iosevka를 바탕으로 만들었습니다.",
++  "settings.about.notices.nerdFonts": "OpenMono에 들어 있는 터미널 아이콘입니다.",
++  "settings.helpFeedback": "도움말 및 피드백",
++  "project.browse.title": "프로젝트 둘러보기",
++  "project.browse.history": "세션 기록 보기…",
++  "project.browse.back": "프로젝트로 돌아가기",
++  "project.browse.newSession": "여기서 새 세션 시작",
++  "project.browse.partial": "일부 세션을 불러오지 못했습니다",
++  "settings.timeline.row.wrapCodeBlocks.title": "코드 블록 줄 바꿈",
++  "settings.timeline.row.wrapCodeBlocks.description":
++    "코드 블록의 긴 줄을 스크롤하지 않고 줄을 바꿔 표시합니다. 마우스를 올리면 블록마다 바꿀 수 있습니다",
++  "settings.appearance.theme.search": "테마 검색",
++  "settings.appearance.theme.clear": "검색어 지우기",
++  "settings.general.row.sharedSidePanel.title": "모든 세션에서 사이드 패널 상태 유지",
++  "settings.general.row.sharedSidePanel.description": "한 세션에서 열거나 닫으면 모든 세션에 적용",
++  "settings.general.row.questionSubmitKey.title": "질문 답변 제출 키",
++  "settings.general.row.questionSubmitKey.description":
++    "다음 질문으로 넘어가거나 답변을 제출하는 키입니다. {{keybind}} 키는 답을 선택하거나, 직접 입력하는 답변에서 줄을 바꿉니다",
++  "settings.general.row.smoothScrolling.title": "부드러운 스크롤",
++  "settings.general.row.smoothScrolling.description":
++    "마우스 휠로 스크롤할 때 부드럽게 움직입니다. MoruDesk를 다시 시작하면 적용됩니다",
++  "settings.general.row.keepServiceRunning.title": "백그라운드에서 계속 실행",
++  "settings.general.row.keepServiceRunning.description":
++    "앱을 종료해도 세션, 터미널, MCP 서버를 계속 실행합니다. 끄면 앱을 종료할 때 CLI에서 쓰는 것까지 포함해 MoruDesk가 모두 중지됩니다",
++  "settings.shortcuts.addKey": "키 추가",
++  "settings.providers.account.remove.title": "{{account}} 계정을 제거할까요?",
++  "settings.providers.account.remove.description": "이제 {{provider}}에서 이 계정을 사용하지 않습니다.",
++  "settings.providers.account.remove.finalDescription":
++    "하나뿐인 {{provider}} 계정이므로 {{provider}} 연결이 해제됩니다.",
++  "settings.providers.disconnect.title": "{{provider}} 연결을 해제할까요?",
++  "settings.providers.disconnect.description": "저장된 자격 증명이 삭제되고 해당 모델을 더 이상 사용할 수 없습니다.",
++  "settings.providers.disconnect.consoleDescription.one":
++    "로그인 정보가 삭제되고 {{workspace}}의 프로바이더 {{count}}개를 더 이상 사용할 수 없습니다.",
++  "settings.providers.disconnect.consoleDescription.other":
++    "로그인 정보가 삭제되고 {{workspace}}의 프로바이더 {{count}}개를 더 이상 사용할 수 없습니다.",
++  "settings.models.titleModel.title": "제목 생성 모델",
++  "settings.models.titleModel.description": "세션 제목을 만들거나 다시 만들 때 사용하는 모델",
++  "settings.models.titleModel.automatic": "자동",
++  "settings.permissions.tool.shell.title": "Shell",
++  "settings.permissions.tool.subagent.title": "서브에이전트",
++  "session.copy": "복사",
++  "session.copy.id": "세션 ID",
++  "session.copy.title": "세션 제목",
++  "session.copy.projectID": "프로젝트 ID",
++  "workspace.status.unchecked":
++    "프로젝트 폴더가 없어 git으로 이 워크트리의 변경 사항을 확인할 수 없습니다. 안에 있는 모든 내용이 삭제됩니다.",
++  "deepLink.open.title": "“{{name}}” 폴더를 프로젝트로 열까요?",
++  "deepLink.open.description": "링크가 MoruDesk에서 이 폴더를 열도록 요청했습니다.",
++  "deepLink.open.folder": "폴더",
++  "deepLink.open.prompt": "프롬프트",
++  "deepLink.open.warning": "폴더를 열면 그 안의 플러그인과 설정이 실행됩니다. 신뢰하는 폴더만 여세요.",
++  "deepLink.open.button": "프로젝트 열기",
++  "usage.go.window.rolling": "5시간",
++  "usage.go.window.weekly": "주간",
++  "usage.go.window.monthly": "월간",
++  "usage.go.meter.label": "OpenCode Go 사용량: {{status}}",
++  "usage.go.meter.resets": "{{time}}에 초기화",
++  "usage.go.viewAll": "전체 사용량 보기",
+ }
+diff --git a/packages/app/src/runtime/i18n/language.test.ts b/packages/app/src/runtime/i18n/language.test.ts
+index 1939ba31..8db8f1af 100644
+--- a/packages/app/src/runtime/i18n/language.test.ts
++++ b/packages/app/src/runtime/i18n/language.test.ts
+@@ -32,4 +32,20 @@ describe("dictionaries", () => {
+ 
+     expect(nested).toEqual([])
+   })
++
++  // MoruDesk: Korean is the language most people use it in, and a key it lacks shows in English.
++  test("Korean has every English message, with the same placeholders", async () => {
++    const pairs = await Promise.all([
++      Promise.all([import("./en"), import("./ko")]),
++      Promise.all([import("@opencode/ui/i18n/en"), import("@opencode/ui/i18n/ko")]),
++    ])
++
++    expect(pairs.flatMap(([en, ko]) => untranslated(en.dict, ko.dict))).toEqual([])
++  })
+ })
++
++function untranslated(en: Record<string, string>, ko: Record<string, string>) {
++  const placeholders = (text: string) => [...new Set(text.match(/{{\s*\w+\s*}}/g))].sort().join()
++
++  return Object.keys(en).filter((key) => ko[key] === undefined || placeholders(ko[key]) !== placeholders(en[key]))
++}
+diff --git a/packages/gui-plugins/src/browser/i18n/ko.ts b/packages/gui-plugins/src/browser/i18n/ko.ts
+index a9d01d55..3df0ed53 100644
+--- a/packages/gui-plugins/src/browser/i18n/ko.ts
++++ b/packages/gui-plugins/src/browser/i18n/ko.ts
+@@ -40,4 +40,419 @@ export default {
+   "zoom.percent": "{{percent}}%",
+   "link.copy": "링크 복사",
+   "history.clear": "기록 지우기",
++  "external.reveal": "폴더에서 파일 보기",
++  "command.inspect": "브라우저 페이지의 일부에 댓글 달기",
++  "command.toggleToolbar": "브라우저 도구 모음 표시/숨기기",
++  "command.address": "브라우저 주소창으로 이동",
++  "find.open": "페이지에서 찾기",
++  "find.previous": "이전 결과",
++  "find.next": "다음 결과",
++  "find.close": "찾기 막대 닫기",
++  "find.matches.one": "{{active}}/{{count}}",
++  "find.matches.other": "{{active}}/{{count}}",
++  "address.search": "검색어 또는 주소 입력",
++  "address.search.web": "Google 검색",
++  "refused.scheme": "이 링크는 다른 앱을 엽니다:",
++  "notice.conversation": "대화에서 열림",
++  "notice.page": "이 페이지에서 열림",
++  "notice.site": "{{site}} 탭에서 열림",
++  "link.unavailable": "지금은 브라우저를 사용할 수 없습니다. 이 링크를 열지 않았습니다.",
++  "refused.dismiss": "알림 닫기",
++  inspect: "페이지의 일부에 댓글 달기",
++  "inspect.active": "댓글을 달 부분을 클릭하세요. 취소하려면 Escape를 누르세요.",
++  "comment.label": "페이지의 이 부분에 댓글 달기",
++  "comment.cancel": "댓글 취소",
++  "comment.submit": "댓글 추가",
++  "comment.attach": "세션에 추가",
++  "comment.send": "댓글 보내기",
++  "comment.steer": "댓글로 방향 지시",
++  "comment.queue": "댓글을 큐에 추가",
++  replaced: "이 브라우저는 다른 MoruDesk 창에서 열려 있습니다.",
++  suspended: "브라우저가 일시 중지되었습니다. 아무 곳이나 클릭하면 다시 표시됩니다.",
++  "home.session": "이 세션에서",
++  "site.local": "로컬 주소",
++  "site.local.description": "이 페이지는 인터넷이 아니라 OpenCode 서버를 실행하는 컴퓨터에서 온 것입니다.",
++  "site.network": "페이지를 {{server}}의 인터넷 연결로 불러옵니다.",
++  "site.agent": "허용한 에이전트가 이 페이지를 사용할 수 있습니다",
++  "site.agent.description":
++    "에이전트는 페이지를 읽고, 양식을 작성하고, 페이지에서 코드를 실행할 수 있습니다. 사용할 수 있는 에이전트는 브라우저 권한에서 정합니다.",
++  "page.placeholder": "이 페이지에 대한 메모 추가",
++  "external.open": "기본 브라우저에서 열기",
++  "viewport.label": "뷰포트",
++  "viewport.dimensions": "뷰포트 크기",
++  "viewport.width": "뷰포트 너비(CSS 픽셀)",
++  "viewport.height": "뷰포트 높이(CSS 픽셀)",
++  "viewport.resizeWidth": "뷰포트 너비 조절",
++  "viewport.resizeHeight": "뷰포트 높이 조절",
++  "viewport.rotate": "뷰포트 회전",
++  "viewport.preset": "기기 프리셋",
++  "viewport.responsive": "반응형",
++  "viewport.custom": "커스텀",
++  "viewport.moreDevices": "다른 기기",
++  "viewport.device.galaxy-s26": "Samsung Galaxy S26",
++  "viewport.device.compact-phone": "Samsung Galaxy A55",
++  "viewport.device.iphone-18-pro": "iPhone 18 Pro",
++  "viewport.device.iphone-se": "iPhone SE",
++  "viewport.device.iphone-16": "iPhone 16",
++  "viewport.device.iphone-16-pro-max": "iPhone 17 / 18 Max",
++  "viewport.device.iphone-17e": "iPhone 17e",
++  "viewport.device.iphone-duo-closed": "iPhone Duo (접음)",
++  "viewport.device.iphone-duo-open": "iPhone Duo (펼침)",
++  "viewport.device.pixel-10": "Pixel 10",
++  "viewport.device.pixel-9-pro-fold": "Pixel 9 Pro Fold",
++  "viewport.device.ipad-air-11": "iPad / iPad Air 11″",
++  "viewport.device.ipad-mini-a20-pro": "iPad mini",
++  "viewport.device.ipad-pro-13": "iPad Pro 13",
++  "viewport.device.surface-pro-10": "Surface Pro 10",
++  "viewport.device.laptop": "노트북",
++  "viewport.device.desktop": "데스크톱",
++  "viewport.scale": "미리보기 배율",
++  "viewport.fit": "창에 맞춤",
++  "viewport.fitPercent": "맞춤 - {{percent}}%",
++  "viewport.fitBelowOne": "맞춤 - <1%",
++  "viewport.invalid": "너비와 높이는 1~4096 사이의 정수로 입력하세요.",
++  "viewport.error": "뷰포트를 적용하지 못했습니다. 다시 시도하세요.",
++  "viewport.zoomPrompt": "고정 뷰포트를 설정하려면 페이지 확대/축소를 100%로 초기화하세요.",
++  "viewport.zoomExit": "페이지 확대/축소가 바뀌어 창 크기를 사용합니다.",
++  "viewport.fitFailed": "미리보기를 맞추지 못했습니다. 창 크기를 사용하거나 다른 크기로 시도하세요.",
++  "history.clear.failed": "기록을 지우지 못했습니다. 다시 시도하세요.",
++  "extensions.menu": "확장 프로그램",
++  "extensions.manage": "확장 프로그램 관리",
++  "extensions.added": "{{name}} 확장 프로그램을 추가했습니다.",
++  "extensions.added.partial": "{{name}} 확장 프로그램을 추가했습니다. 일부 기능은 여기서 작동하지 않습니다.",
++  "extensions.added.unsupported": "{{name}} 확장 프로그램을 추가했습니다. 여기서는 작동하지 않을 수 있습니다.",
++  "extensions.unsupported": "{{name}} 확장 프로그램은 여기서 작동하지 않을 수 있습니다.",
++  "extensions.review": "{{name}} 확장 프로그램은 다음 작업을 할 수 있습니다. 신뢰하는 경우에만 추가하세요.",
++  "extensions.access.title": "할 수 있는 작업:",
++  "extensions.access.allSites": "방문하는 모든 페이지 읽기 및 변경",
++  "extensions.access.someSites": "일부 사이트의 페이지 읽기 및 변경",
++  "extensions.access.cookies": "로그인 정보 확인 및 변경",
++  "extensions.access.activity": "방문하는 페이지 확인",
++  "extensions.access.clipboard": "복사한 내용 읽기",
++  "extensions.compat.partial": "일부 기능은 여기서 작동하지 않습니다",
++  "extensions.compat.unsupported": "지원되지 않음",
++  "extensions.compat.cause.startup": "지원되지 않는 기능이 필요하므로 바로 중지될 수 있습니다.",
++  "extensions.compat.missing": "지원되지 않는 기능:",
++  "extensions.compat.feature.network": "페이지가 불러오는 항목 감시",
++  "extensions.compat.feature.shortcuts": "키보드 단축키",
++  "extensions.compat.feature.native": "컴퓨터의 앱에 연결",
++  "extensions.compat.feature.pageSync": "동기화된 설정을 읽는 웹 페이지 내 기능",
++  "extensions.compat.feature.signin": "브라우저 계정으로 로그인",
++  "extensions.compat.feature.sidePanel": "사이드 패널",
++  "extensions.compat.feature.browserData": "방문 기록, 북마크, 다운로드",
++  "extensions.compat.feature.settings": "브라우저 설정 변경",
++  "extensions.compat.feature.addressBar": "주소창 바로 가기",
++  "extensions.compat.feature.newTab": "새 탭 페이지 바꾸기",
++  "extensions.compat.feature.devtools": "개발자 도구 패널",
++  "extensions.compat.feature.access": "추가 권한 요청",
++  "extensions.compat.feature.userScripts": "사용자 스크립트 실행",
++  "extensions.compat.feature.other": "기타 브라우저 기능",
++  "extensions.failed.manifest": "지원되는 확장 프로그램이 아닙니다.",
++  "extensions.failed.download": "스토어에서 이 확장 프로그램을 받지 못했습니다. 링크를 확인하세요.",
++  "extensions.failed.load": "확장 프로그램을 불러올 수 없습니다: {{message}}",
++  "signins.title": "로그인 정보와 방문 기록 가져오기",
++  "signins.bar": "{{browser}}에서 로그인 정보와 방문 기록 가져오기",
++  "signins.import": "{{browser}}에서 가져오기",
++  "signins.action": "가져오기",
++  "signins.other": "다른 브라우저에서 가져오기",
++  "signins.more": "가져오기 옵션 더 보기",
++  "signins.choose": "가져올 사이트 선택",
++  "signins.dismiss": "나중에",
++  "signins.imported.one": "쿠키 {{count}}개를 가져왔습니다.",
++  "signins.imported.other": "쿠키 {{count}}개를 가져왔습니다.",
++  "signins.imported.incomplete.one": "쿠키 {{count}}개를 가져오고 {{omitted}}개를 건너뛰었습니다.",
++  "signins.imported.incomplete.other": "쿠키 {{count}}개를 가져오고 {{omitted}}개를 건너뛰었습니다.",
++  "signins.imported.from": "{{browser}}에서 로그인 정보를 가져왔습니다",
++  "signins.imported.history.from": "{{browser}}에서 로그인 정보와 방문 기록을 가져왔습니다",
++  "signins.imported.history.only.from": "{{browser}}에서 방문 기록을 가져왔습니다",
++  "signins.imported.none.from": "{{browser}}에서 가져온 항목이 없습니다.",
++  "signins.imported.partial": "가져왔습니다. 일부 사이트에서는 다시 로그인해야 합니다.",
++  "signins.imported.partial.named": "{{browser}}에서 가져왔습니다. 일부 사이트에서는 다시 로그인해야 합니다.",
++  "signins.protected": "이 브라우저는 다른 앱이 로그인 정보를 읽지 못하게 막습니다. 여기서 직접 로그인하세요.",
++  "signins.protected.named": "{{browser}}에서는 다른 앱이 로그인 정보를 읽지 못합니다. 여기서 직접 로그인하세요.",
++  "signins.failed.key": "접근이 거부되었습니다. 다시 시도하고 요청이 나타나면 접근을 허용하세요.",
++  "signins.failed.access":
++    "접근이 거부되었습니다. macOS에서 Safari의 정보를 가져오려면 MoruDesk에 전체 디스크 접근 권한을 주세요.",
++  "signins.failed.locked": "이 브라우저를 종료한 후 다시 시도하세요.",
++  "signins.failed.locked.named": "{{browser}} 브라우저를 종료한 후 다시 시도하세요.",
++  "signins.failed.read": "이 브라우저의 데이터를 읽지 못했습니다. 브라우저를 닫고 다시 시도하세요.",
++  "signins.failed.read.file": "이 파일을 읽지 못했습니다.",
++  "signins.failed.format": "쿠키 파일이 아닙니다.",
++  "signins.failed.storage": "MoruDesk가 이 컴퓨터에 로그인 정보를 저장할 수 없습니다.",
++  "signins.keychain":
++    "{{browser}}의 로그인 정보를 가져오려면 macOS에서 암호를 요청합니다(“security”로 표시됨). ‘항상 허용’이 아니라 ‘허용’을 선택하세요. ‘항상 허용’을 선택하면 모든 앱이 묻지 않고 읽을 수 있습니다.",
++  "signins.failed.keychain":
++    "macOS가 {{browser}}의 로그인 정보에 접근하지 못하게 막았습니다. 다시 시도하고 ‘항상 허용’이 아니라 ‘허용’을 선택하세요.",
++  "signins.unsaved": "종료하면 로그인 정보가 저장되지 않으며 가져오기를 사용할 수 없습니다.",
++  "signins.unsaved.mac":
++    "종료하면 로그인 정보가 저장되지 않으며 가져오기를 사용할 수 없습니다. MoruDesk를 다시 시작하고 macOS가 물으면 허용을 선택하세요.",
++  "settings.title": "브라우저",
++  "settings.open": "브라우저 설정",
++  "settings.unavailable": "브라우저는 데스크톱 앱에서 사용할 수 있습니다.",
++  "settings.links.title": "MoruDesk에서 링크 열기",
++  "settings.links.description": "기본 브라우저로 열려면 Shift를 누른 채 링크를 클릭하세요",
++  "settings.remote.title": "원격 서버와 로그인 정보 공유",
++  "settings.remote.description": "로그인한 사이트에 접근할 수 있으므로 신뢰하는 서버에만 켜세요",
++  "settings.import.title": "다른 브라우저에서 가져오기",
++  "settings.import.none": "이 컴퓨터에서 다른 브라우저를 찾지 못했습니다",
++  "settings.import.choose": "사이트 선택",
++  "sites.profile": "브라우저 프로필",
++  "sites.every": "모든 사이트",
++  "sites.only": "선택한 사이트만",
++  "import.from": "가져올 브라우저",
++  "import.what": "포함할 항목",
++  "import.sites": "사이트",
++  "sites.search": "사이트 검색",
++  "sites.list": "사이트",
++  "sites.selected": "{{total}}개 중 {{selected}}개 선택됨",
++  "sites.selected.shown": "{{shown}}개 표시, {{selected}}개 선택됨",
++  "sites.missing": "{{browser}}에서 {{site}}의 로그인 정보를 찾지 못했습니다.",
++  "sites.all": "모두 선택",
++  "sites.none": "모두 선택 해제",
++  "sites.all.shown": "표시된 {{count}}개 선택",
++  "sites.none.shown": "표시된 {{count}}개 선택 해제",
++  "sites.loading": "{{browser}}의 사이트를 읽는 중…",
++  "sites.empty": "이 프로필에는 가져올 사이트가 없습니다.",
++  "sites.unmatched": "검색과 일치하는 사이트가 없습니다.",
++  "settings.import.file.title": "쿠키 파일 가져오기",
++  "settings.import.file.description": "브라우저 확장 프로그램이나 Playwright에서 만든 cookies.txt 또는 JSON 지원",
++  "settings.import.file.action": "파일 선택",
++  "settings.import.file.pick": "쿠키 파일 선택",
++  "settings.extensions.title": "확장 프로그램",
++  "settings.extensions.note": "일부 확장 프로그램은 아직 여기서 작동하지 않을 수 있습니다",
++  "settings.extensions.add.title": "확장 프로그램 추가",
++  "settings.extensions.confirm.title": "“{{name}}” 확장 프로그램을 추가할까요?",
++  "settings.extensions.add.description": "Chrome 웹 스토어, Edge 추가 기능 또는 다른 브라우저에서 설치",
++  "settings.extensions.dialog.description": "확장 프로그램은 이 브라우저의 모든 페이지에서 실행됩니다.",
++  "settings.extensions.store.label": "확장 프로그램 링크",
++  "settings.extensions.store.placeholder": "Chrome 웹 스토어 또는 Edge 추가 기능 링크 붙여넣기",
++  "settings.extensions.add": "추가",
++  "settings.extensions.anyway": "그래도 추가",
++  "settings.extensions.added": "추가됨",
++  "settings.extensions.browser.from": "가져올 브라우저",
++  "settings.extensions.browser.list": "{{browser}}의 확장 프로그램",
++  "settings.extensions.browser.unsupported": "MoruDesk에서 작동하지 않음",
++  "settings.extensions.browser.select": "브라우저 프로필",
++  "settings.extensions.browser.empty": "이 브라우저에는 확장 프로그램이 없습니다",
++  "settings.extensions.folder.action": "폴더에서 불러오기",
++  "settings.extensions.folder.pick": "확장 프로그램 폴더 선택",
++  "settings.extensions.done": "완료",
++  "settings.extensions.remove": "{{name}} 제거",
++  "settings.extensions.enable": "{{name}} 켜기",
++  "settings.data.title": "브라우저 데이터",
++  "settings.cookies.title": "쿠키 및 사이트 데이터",
++  "settings.cookies.count.one": "쿠키 {{count}}개. 로그인 정보는 모든 세션에서 공유됩니다",
++  "settings.cookies.count.other": "쿠키 {{count}}개. 로그인 정보는 모든 세션에서 공유됩니다",
++  "settings.cookies.clear": "인터넷 사용 기록 지우기",
++  "settings.cleared": "인터넷 사용 기록을 지웠습니다.",
++  "settings.cleared.history": "로그인 정보와 사이트 데이터는 지웠지만 방문 기록은 지우지 못했습니다.",
++  "settings.clear.confirm.title": "인터넷 사용 기록을 지울까요?",
++  "settings.clear.confirm.description":
++    "MoruDesk의 모든 사이트에서 로그아웃되고 방문 기록이 삭제됩니다. 다른 브라우저에는 영향을 주지 않습니다.",
++  "settings.clear.confirm.action": "데이터 지우기",
++  "menu.back": "뒤로",
++  "menu.forward": "앞으로",
++  "menu.reload": "새로고침",
++  "menu.hardReload": "저장된 파일 없이 새로고침",
++  "site.clearCache": "이 사이트의 저장된 파일 지우기",
++  "menu.openLink": "새 탭에서 링크 열기",
++  "menu.external": "기본 브라우저에서 링크 열기",
++  "menu.openPage": "기본 브라우저에서 열기",
++  "menu.pageUnavailable": "이 페이지는 기본 브라우저에서 열 수 없습니다",
++  "menu.privateAddress": "이 주소는 MoruDesk의 브라우저에서만 열립니다.",
++  "settings.agentPages.title": "브라우저 자동으로 열기",
++  "settings.agentPages.description": "에이전트가 페이지나 파일을 열어 주면 해당 탭 표시",
++  "tab.activity": "에이전트가 이 탭을 사용했습니다",
++  "menu.failed": "기본 브라우저에서 이 페이지를 열지 못했습니다.",
++  "menu.copyLink": "링크 주소 복사",
++  "menu.openImage": "새 탭에서 이미지 열기",
++  "menu.saveImage": "이미지를 다른 이름으로 저장…",
++  "menu.copyImage": "이미지 복사",
++  "menu.copyImageAddress": "이미지 주소 복사",
++  "menu.cut": "잘라내기",
++  "menu.copy": "복사",
++  "menu.paste": "붙여넣기",
++  "menu.pastePlain": "일반 텍스트로 붙여넣기",
++  "menu.selectAll": "모두 선택",
++  "menu.addWord": "사전에 추가",
++  "menu.spellcheck": "맞춤법 검사",
++  "menu.languages": "맞춤법 검사 언어",
++  "refused.popup": "팝업 차단됨",
++  "refused.open": "열기",
++  "refused.passkey":
++    "여기서는 아직 패스키와 보안 키를 사용할 수 없습니다. 다른 방법으로 로그인하거나 다른 브라우저에서 로그인 정보를 가져오세요.",
++  "refused.passkey.off": "에이전트가 사용한 탭이라 패스키가 꺼져 있습니다. 새 탭에서는 사용할 수 있습니다.",
++  "refused.passkey.import": "로그인 정보 가져오기",
++  "refused.passkey.newTab": "새 탭에서 열기",
++  "preview.source": "파일의 코드 보기",
++  "preview.verificationUnavailable":
++    "파일 확인 기능을 불러오지 못해 이 빌드에서는 파일 미리보기와 전송을 사용할 수 없습니다.",
++  "preview.workspace": "서버에 있는 파일",
++  "preview.offline": "서버 연결이 끊어졌습니다. 이 미리보기를 보려면 다시 연결하세요.",
++  "artifact.unavailable": "지금은 이 아티팩트를 열 수 없습니다. 서버 연결을 확인한 후 다시 시도하세요.",
++  "preview.restricted": "이 페이지가 읽을 수 없는 파일을 불러오려고 했습니다.",
++  "prompt.waiting.one": "{{count}}개 더 대기 중",
++  "prompt.waiting.other": "{{count}}개 더 대기 중",
++  "prompt.tab": "응답 대기 중",
++  "prompt.ok": "확인",
++  "prompt.cancel": "취소",
++  "prompt.dismiss": "나중에",
++  "prompt.value": "답변",
++  "prompt.site.web": "{{host}}의 메시지",
++  "prompt.site.embedded": "{{host}}에 포함된 페이지의 메시지",
++  "prompt.site.file": "이 파일의 메시지",
++  "prompt.site.page": "이 페이지의 메시지",
++  "prompt.site.embedded.page": "포함된 페이지의 메시지",
++  "prompt.stop": "이 페이지가 메시지를 더 표시하지 못하게 하기",
++  "prompt.leave.title": "사이트에서 나갈까요?",
++  "prompt.leave.description": "변경한 내용이 저장되지 않을 수 있습니다.",
++  "prompt.leave.leave": "나가기",
++  "prompt.leave.stay": "머무르기",
++  "prompt.auth.title": "{{host}} 로그인",
++  "prompt.auth.realm": "사이트의 메시지: “{{realm}}”",
++  "prompt.auth.failed": "사이트에서 사용자 이름과 비밀번호를 받아들이지 않았습니다.",
++  "prompt.auth.username": "사용자 이름",
++  "prompt.auth.password": "비밀번호",
++  "prompt.auth.submit": "로그인",
++  "prompt.permission.label": "사이트 권한 요청",
++  "prompt.permission.web.camera": "{{host}}에서 카메라를 사용하려고 합니다.",
++  "prompt.permission.web.microphone": "{{host}}에서 마이크를 사용하려고 합니다.",
++  "prompt.permission.web.camera-microphone": "{{host}}에서 카메라와 마이크를 사용하려고 합니다.",
++  "prompt.permission.web.location": "{{host}}에서 위치를 확인하려고 합니다.",
++  "prompt.permission.web.notifications": "{{host}}에서 알림을 표시하려고 합니다.",
++  "prompt.permission.web.clipboard-read": "{{host}}에서 복사한 텍스트와 이미지를 보려고 합니다.",
++  "prompt.permission.file.camera": "이 파일이 카메라를 사용하려고 합니다.",
++  "prompt.permission.file.microphone": "이 파일이 마이크를 사용하려고 합니다.",
++  "prompt.permission.file.camera-microphone": "이 파일이 카메라와 마이크를 사용하려고 합니다.",
++  "prompt.permission.file.location": "이 파일이 위치를 확인하려고 합니다.",
++  "prompt.permission.file.notifications": "이 파일이 알림을 표시하려고 합니다.",
++  "prompt.permission.file.clipboard-read": "이 파일이 복사한 텍스트와 이미지를 보려고 합니다.",
++  "prompt.permission.never": "항상 거부",
++  "prompt.permission.block": "차단",
++  "prompt.permission.once": "이번만 허용",
++  "prompt.permission.always": "항상 허용",
++  "prompt.permission.session": "MoruDesk를 종료할 때까지 허용",
++  "prompt.permission.agent": "에이전트가 이 탭에서 작업 중입니다. 이 답변은 이번 한 번만 적용됩니다.",
++  "prompt.permission.system": "허용하면 macOS가 MoruDesk의 사용을 허용할지 다시 묻습니다.",
++  "prompt.system.camera.win32":
++    "Windows에서 앱의 카메라 사용을 차단했습니다. 설정 > 개인 정보 및 보안 > 카메라에서 카메라 액세스를 켜세요.",
++  "prompt.system.microphone.win32":
++    "Windows에서 앱의 마이크 사용을 차단했습니다. 설정 > 개인 정보 및 보안 > 마이크에서 마이크 액세스를 켜세요.",
++  "prompt.system.camera.darwin":
++    "macOS에서 MoruDesk의 카메라 사용을 차단했습니다. 시스템 설정 > 개인정보 보호 및 보안 > 카메라에서 켜세요.",
++  "prompt.system.microphone.darwin":
++    "macOS에서 MoruDesk의 마이크 사용을 차단했습니다. 시스템 설정 > 개인정보 보호 및 보안 > 마이크에서 켜세요.",
++  "prompt.system.camera.other": "시스템에서 MoruDesk의 카메라 사용을 허용하지 않았습니다.",
++  "prompt.system.microphone.other": "시스템에서 MoruDesk의 마이크 사용을 허용하지 않았습니다.",
++  "settings.sites.title": "사이트 권한",
++  "settings.sites.note":
++    "에이전트와 원격 서버 탭에서는 다시 묻습니다. 인터넷 사용 기록을 지워도 저장된 권한은 유지됩니다.",
++  "settings.sites.none": "저장된 권한 없음",
++  "settings.sites.allow": "허용됨",
++  "settings.sites.block": "차단됨",
++  "settings.sites.setting": "{{site}}의 {{permission}} 권한",
++  "settings.sites.remove": "{{site}}의 {{permission}} 권한 삭제",
++  "settings.sites.permission.camera": "카메라",
++  "settings.sites.permission.microphone": "마이크",
++  "settings.sites.permission.location": "위치",
++  "settings.sites.permission.notifications": "알림",
++  "settings.sites.permission.clipboard-read": "클립보드",
++  "extensions.failed.collision": "이미 추가한 확장 프로그램과 충돌합니다. 기존 항목은 바뀌지 않았습니다.",
++  "settings.extensions.changed": "이 확장 프로그램이 변경되었습니다. 검토하고 실행하려면 다시 추가하세요.",
++  "settings.extensions.replaces": "설치된 {{name}} 확장 프로그램을 바꾸고 데이터는 유지합니다.",
++  "extensions.failed.expired":
++    "이 검토 내용은 더 이상 유효하지 않습니다. 다시 검토하려면 확장 프로그램을 다시 추가하세요.",
++  "extensions.notification.title": "확장 프로그램: {{name}}",
++  "review.source.chrome": "Chrome 웹 스토어에 게시된 그대로 받은 것입니다.",
++  "review.source.edge": "Edge 추가 기능에 게시된 그대로 받은 것입니다.",
++  "review.source.browser": "다른 브라우저에서 복사한 것입니다. 스토어의 확인을 거치지 않았습니다.",
++  "review.source.folder": "이 컴퓨터의 폴더에서 가져온 것입니다. 스토어의 확인을 거치지 않았습니다.",
++  "review.profile": "{{source}} ({{profile}})",
++  "review.sites": "대상 사이트:",
++  "review.allSites": "모든 웹사이트",
++  "review.changeSites": "방문하는 페이지 읽기 및 변경",
++  "review.new": "새로 요청하는 작업:",
++  "review.moreSites": "더 많은 페이지 읽기 및 변경",
++  "review.morePermissions": "더 많은 브라우저 기능 사용",
++  "review.more.one": "외 {{count}}개",
++  "review.more.other": "외 {{count}}개",
++  "review.less": "간략히 보기",
++  "review.details": "상세 정보",
++  "review.id": "확장 프로그램 ID",
++  "review.origin": "출처",
++  "review.patterns": "사이트 패턴",
++  "review.permissions": "브라우저 권한",
++  "review.partial": "일부 지원",
++  "review.noSites": "웹사이트 읽기 권한을 요청하지 않음",
++  "review.otherSites": "아래 사이트 목록 참고",
++  "artifact.missing": "이 세션의 서버에 해당 아티팩트가 없습니다.",
++  "restore.outside": "이 파일은 이제 세션의 워크스페이스 밖에 있습니다. 현재 워크스페이스의 파일을 여세요.",
++  "restore.refused": "저장된 이 주소는 이 세션에서 더 이상 허용되지 않습니다.",
++  "failed.unreachable.title": "사이트에 연결할 수 없습니다",
++  "failed.unreachable.description":
++    "주소에 오타가 없는지 확인하세요. 주소가 맞다면 사이트가 중단된 상태일 수 있습니다.",
++  "failed.offline.title": "인터넷에 연결되어 있지 않습니다",
++  "failed.offline.description": "인터넷 연결을 확인한 후 새로고침하세요.",
++  "failed.slow.title": "사이트 응답 시간이 초과되었습니다",
++  "failed.slow.description": "사이트가 혼잡할 수 있습니다. 잠시 기다린 후 새로고침하세요.",
++  "failed.insecure.title": "안전하지 않은 연결입니다",
++  "failed.insecure.description":
++    "사이트의 보안 인증서를 확인할 수 없어 페이지를 열지 않았습니다. 사용자의 정보를 보호하기 위한 조치입니다.",
++  "failed.redirects.title": "사이트에서 리디렉션한 횟수가 너무 많습니다",
++  "failed.redirects.description": "사이트가 계속 다른 주소로 이동시켰습니다. 나중에 다시 시도하세요.",
++  "failed.blocked.title": "페이지가 차단되었습니다",
++  "failed.blocked.description": "MoruDesk 또는 확장 프로그램이 이 페이지를 불러오지 못하게 막았습니다.",
++  "failed.crashed.title": "페이지가 작동을 멈췄습니다",
++  "failed.crashed.description": "다시 열려면 새로고침하세요.",
++  "failed.generic.title": "페이지를 불러올 수 없습니다",
++  "failed.generic.description": "다시 시도하려면 새로고침하세요.",
++  "failed.unavailable.title": "페이지를 표시할 수 없습니다",
++  "failed.command.open": "페이지를 열지 못했습니다.",
++  "failed.command.newTab": "새 탭을 열지 못했습니다.",
++  "failed.command.reload": "페이지를 새로고침하지 못했습니다.",
++  "failed.command.back": "뒤로 가지 못했습니다.",
++  "failed.command.forward": "앞으로 가지 못했습니다.",
++  "failed.command.stop": "페이지를 중지하지 못했습니다. 다시 시도하세요.",
++  "failed.command.close": "탭을 닫지 못했습니다. 다시 시도하세요.",
++  "failed.command.focus": "탭으로 전환하지 못했습니다. 다시 시도하세요.",
++  "failed.command.other": "브라우저에 문제가 발생했습니다. 다시 시도하세요.",
++  "failed.command.description": "사이트가 아니라 MoruDesk에서 발생한 문제입니다.",
++  "menu.actionFailed": "작업을 완료하지 못했습니다. 다시 시도하세요.",
++  "download.failed": "다운로드한 파일을 저장하지 못했습니다. 다시 시도하세요.",
++  "find.failed": "페이지에서 찾지 못했습니다. 다시 시도하세요.",
++  "prompt.failed": "답변을 보내지 못했습니다. 다시 시도하세요.",
++  "link.copyFailed": "링크를 복사하지 못했습니다.",
++  "link.failed": "링크를 열지 못했습니다. 다시 시도하세요.",
++  "site.clearFailed": "이 사이트의 데이터를 지우지 못했습니다. 다시 시도하세요.",
++  "site.cookies.failed": "사이트 데이터를 읽지 못했습니다.",
++  "site.clearCache.description": "로그인 상태는 유지됩니다.",
++  "refused.failed": "작업을 완료하지 못했습니다. 다시 시도하세요.",
++  "model.failed": "브라우저를 열지 못했습니다",
++  "settings.sites.failed": "변경 사항을 저장하지 못했습니다. 다시 시도하세요.",
++  "settings.failed.import": "가져오지 못했습니다. 다시 시도하세요.",
++  "settings.failed.install": "확장 프로그램을 추가하지 못했습니다. 다시 시도하세요.",
++  "settings.failed.extension": "확장 프로그램을 변경하지 못했습니다. 다시 시도하세요.",
++  "settings.failed.clear": "인터넷 사용 기록을 지우지 못했습니다. 다시 시도하세요.",
++  "sites.failed": "이 브라우저의 사이트를 읽지 못했습니다.",
++  "site.settings": "사이트 설정",
++  "site.back": "뒤로",
++  "import.signins": "로그인 정보",
++  "import.history": "방문 기록",
++  "import.some.one": "사이트 {{number}}개 가져오기",
++  "import.some.other": "사이트 {{number}}개 가져오기",
++  "settings.import.open": "가져오기",
++  "settings.advanced": "고급",
++  "settings.advanced.summary": "원격 서버, 사이트 권한, 인터넷 사용 기록, 쿠키 파일",
++  "review.works": "여기서 작동함",
++  "review.summary.allSites": "방문하는 모든 웹사이트를 읽고 변경할 수 있습니다.",
++  "review.summary.someSites": "일부 사이트의 페이지를 읽고 변경할 수 있습니다.",
++  "review.summary.cookies": "로그인 정보를 보고 변경할 수 있습니다.",
++  "review.summary.activity": "방문하는 페이지를 볼 수 있습니다.",
++  "review.summary.clipboard": "복사한 내용을 읽을 수 있습니다.",
++  "review.summary.none": "페이지 읽기 권한을 요청하지 않습니다.",
++  "review.summary.more": "다른 작업도 할 수 있습니다. 상세 정보를 확인하세요.",
++  "menu.more": "도구 더 보기",
++  "zoom.label": "확대/축소",
++  "site.secure.description": "이 사이트로 보내는 정보는 비공개로 유지됩니다.",
++  "site.cache": "저장된 파일",
+ }
+diff --git a/packages/gui-plugins/src/btw/i18n/ko.ts b/packages/gui-plugins/src/btw/i18n/ko.ts
+new file mode 100644
+index 00000000..f6526599
+--- /dev/null
++++ b/packages/gui-plugins/src/btw/i18n/ko.ts
+@@ -0,0 +1,11 @@
++export default {
++  "command.title": "곁가지 질문하기",
++  "command.description": "대화에 추가하지 않고 답변을 한 번 받습니다",
++  "tab.title": "/btw",
++  "tab.unread": "새 답변",
++  "question.required": "/btw 뒤에 질문을 입력하세요",
++  error: "질문에 답하지 못했습니다",
++  "error.empty": "모델이 빈 답변을 보냈습니다.",
++  retry: "다시 시도",
++  copy: "답변 복사",
++}
+diff --git a/packages/gui-plugins/src/btw/index.ts b/packages/gui-plugins/src/btw/index.ts
+index 30952a30..cc26ecab 100644
+--- a/packages/gui-plugins/src/btw/index.ts
++++ b/packages/gui-plugins/src/btw/index.ts
+@@ -1,6 +1,7 @@
+ import { Schema } from "effect"
+ import { Plugin, Store } from "@opencode/plugin/gui"
+ import en from "./i18n/en"
++import ko from "./i18n/ko"
+ 
+ const ChatModel = Schema.Struct({
+   providerID: Schema.String,
+@@ -27,5 +28,5 @@ export default Plugin.define({
+     // Each open /btw tab's chat (its question and answer), kept until its tab closes.
+     chats: Store.session(Chats, { chats: [] }),
+   },
+-  i18n: { en },
++  i18n: { en, ko },
+ })
+diff --git a/packages/gui-plugins/src/file/i18n/ko.ts b/packages/gui-plugins/src/file/i18n/ko.ts
+index a14a7d05..e1739bea 100644
+--- a/packages/gui-plugins/src/file/i18n/ko.ts
++++ b/packages/gui-plugins/src/file/i18n/ko.ts
+@@ -53,4 +53,12 @@ export default {
+   "search.failed": "파일을 검색할 수 없습니다",
+   "search.timeout": "서버 응답 시간이 초과되었습니다",
+   "search.offline": "이 서버에 연결할 수 없습니다",
++  "tab.activity": "에이전트 활동",
++  "open.app.windowsTerminal": "Windows Terminal",
++  "preview.unavailable":
++    "이 워크스페이스 파일을 브라우저 창에서 열 수 없습니다. 브라우저 플러그인을 확인한 후 다시 시도하세요.",
++  "preview.outside": "이 HTML 파일은 현재 세션의 워크스페이스 밖에 있어 브라우저 창에서 열 수 없습니다.",
++  "comment.send": "댓글 보내기",
++  "comment.steer": "댓글로 방향 지시",
++  "comment.queue": "댓글을 큐에 추가",
+ }
+diff --git a/packages/gui-plugins/src/goal/i18n/ko.ts b/packages/gui-plugins/src/goal/i18n/ko.ts
+new file mode 100644
+index 00000000..617e3228
+--- /dev/null
++++ b/packages/gui-plugins/src/goal/i18n/ko.ts
+@@ -0,0 +1,12 @@
++export default {
++  active: "목표 진행 중",
++  paused: "목표 일시 중지됨",
++  reached: "목표 달성",
++  statusActive: "진행 중",
++  statusPaused: "일시 중지됨",
++  statusFinished: "완료",
++  pause: "일시 중지",
++  resume: "계속",
++  clear: "지우기",
++  dismiss: "닫기",
++}
+diff --git a/packages/gui-plugins/src/goal/index.ts b/packages/gui-plugins/src/goal/index.ts
+index cc6964f2..679df6c2 100644
+--- a/packages/gui-plugins/src/goal/index.ts
++++ b/packages/gui-plugins/src/goal/index.ts
+@@ -1,9 +1,10 @@
+ import { Plugin } from "@opencode/plugin/gui"
+ import en from "./i18n/en"
++import ko from "./i18n/ko"
+ import active from "./icons/active.svg?raw"
+ import complete from "./icons/complete.svg?raw"
+ import paused from "./icons/paused.svg?raw"
+ 
+ // The pill's glyph of each goal status. Each is framed to its 14px ring, the size of a pill's icon, so it draws at
+ // full size there.
+-export default Plugin.define({ icons: { active, paused, complete }, i18n: { en } })
++export default Plugin.define({ icons: { active, paused, complete }, i18n: { en, ko } })
+diff --git a/packages/gui-plugins/src/korean.test.ts b/packages/gui-plugins/src/korean.test.ts
+new file mode 100644
+index 00000000..f8ef17f8
+--- /dev/null
++++ b/packages/gui-plugins/src/korean.test.ts
+@@ -0,0 +1,26 @@
++import { expect, test } from "bun:test"
++import { readdirSync } from "node:fs"
++
++// MoruDesk: Korean is the language most people use it in, and a key a plugin's Korean lacks shows in English.
++test("every built-in's Korean has every English message, with the same placeholders", async () => {
++  const placeholders = (text: string) => [...new Set(text.match(/{{\s*\w+\s*}}/g))].sort().join()
++  const files = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" })
++  const plugins = files
++    .filter((file) => /^[^/\\]+[/\\]i18n[/\\]en\.ts$/.test(file))
++    .map((file) => file.split(/[/\\]/)[0])
++
++  expect(plugins).toContain("browser")
++
++  const missing = await Promise.all(
++    plugins.map(async (plugin) => {
++      const en: Record<string, string> = (await import(`./${plugin}/i18n/en`)).default
++      const ko: Record<string, string> = (await import(`./${plugin}/i18n/ko`)).default
++
++      return Object.keys(en)
++        .filter((key) => ko[key] === undefined || placeholders(ko[key]) !== placeholders(en[key]))
++        .map((key) => `${plugin}: ${key}`)
++    }),
++  )
++
++  expect(missing.flat()).toEqual([])
++})
+diff --git a/packages/gui-plugins/src/microsoft-office/i18n/ko.ts b/packages/gui-plugins/src/microsoft-office/i18n/ko.ts
+new file mode 100644
+index 00000000..5010886c
+--- /dev/null
++++ b/packages/gui-plugins/src/microsoft-office/i18n/ko.ts
+@@ -0,0 +1,22 @@
++export default {
++  "pages.one": "{{count}}페이지",
++  "pages.other": "{{count}}페이지",
++  "slides.one": "슬라이드 {{count}}개",
++  "slides.other": "슬라이드 {{count}}개",
++  "sheets.one": "시트 {{count}}개",
++  "sheets.other": "시트 {{count}}개",
++  page: "{{number}}페이지",
++  slide: "슬라이드 {{number}}",
++  hiddenSlide: "숨긴 슬라이드",
++  slideFailed: "이 슬라이드를 표시할 수 없습니다",
++  speakerNotes: "발표자 노트",
++  "document.pageFailed": "이 페이지를 표시할 수 없습니다",
++  "document.layoutFailed": "이 문서의 나머지 부분을 표시할 수 없습니다",
++  "sheet.copyTooLarge": "선택한 범위가 너무 커서 복사할 수 없습니다",
++  "sheet.copyFailed": "셀을 복사하지 못했습니다",
++  "sheet.openFailed": "이 시트를 열 수 없습니다",
++  "sheet.paintFailed": "시트의 이 부분을 표시할 수 없습니다",
++  "sheet.tabs": "시트",
++  "problem.compound": "암호로 보호되어 있거나 이전 Office 형식으로 저장된 파일입니다.",
++  "problem.format": "올바른 Office 문서가 아닙니다.",
++}
+diff --git a/packages/gui-plugins/src/microsoft-office/index.ts b/packages/gui-plugins/src/microsoft-office/index.ts
+index e26a8fa7..da9d6e96 100644
+--- a/packages/gui-plugins/src/microsoft-office/index.ts
++++ b/packages/gui-plugins/src/microsoft-office/index.ts
+@@ -1,7 +1,8 @@
+ import { Plugin } from "@opencode/plugin/gui"
+ import en from "./i18n/en"
++import ko from "./i18n/ko"
+ 
+ /** Read-only previews of Word, Excel and PowerPoint files in the file view. */
+ export default Plugin.define({
+-  i18n: { en },
++  i18n: { en, ko },
+ })
+diff --git a/packages/gui-plugins/src/pairing/i18n/ko.ts b/packages/gui-plugins/src/pairing/i18n/ko.ts
+new file mode 100644
+index 00000000..9514af05
+--- /dev/null
++++ b/packages/gui-plugins/src/pairing/i18n/ko.ts
+@@ -0,0 +1,33 @@
++export default {
++  "command.title": "기기 페어링",
++  title: "페어링",
++  description: "다른 기기를 이 컴퓨터의 OpenCode 서버에 연결합니다.",
++  "pair.title": "기기 페어링",
++  "pair.description": "종단 간 암호화된 터널로 어디서나 휴대폰, 태블릿 또는 다른 컴퓨터를 연결합니다.",
++  "pair.open": "기기 페어링",
++  "pair.unavailable": "지금은 페어링을 사용할 수 없습니다.",
++  "dialog.description": "다른 기기의 OpenCode 앱으로 코드를 스캔하거나 링크를 복사하세요.",
++  "remote.title": "원격 접속",
++  "remote.description":
++    "페어링한 기기가 인터넷을 통해 이 컴퓨터의 OpenCode 서버에 접속합니다. 끄면 다시 페어링할 때까지 기기 연결이 끊어집니다.",
++  "remote.error": "원격 접속 설정을 바꾸지 못했습니다. 다시 시도하세요.",
++  "setup.title": "원격 접속 설정 중…",
++  "setup.description": "1분 정도 걸릴 수 있습니다.",
++  "setup.error": "원격 접속을 설정하지 못했습니다.",
++  retry: "다시 시도",
++  "screenActive.title": "화면 켜진 상태 유지",
++  "screenActive.description": "MoruDesk가 실행되는 동안 이 컴퓨터의 화면이 꺼지지 않게 합니다.",
++  "screenActive.error": "화면 설정을 바꾸지 못했습니다. 다시 시도하세요.",
++  qr: "페어링 QR 코드",
++  copyLink: "링크 복사",
++  "copy.error": "페어링 정보를 복사하지 못했습니다. 다시 시도하세요.",
++  error: "페어링 정보를 업데이트하지 못했습니다. 다시 시도하세요.",
++  expires: "{{time}} 후 만료",
++  refresh: "새로고침",
++  edit: "편집",
++  "address.label": "페어링 주소",
++  "address.placeholder": "https://computer.example.com",
++  "address.invalid": "사용자 이름, 비밀번호, 쿼리, 프래그먼트가 없는 HTTPS 주소를 입력하세요.",
++  "address.save": "저장",
++  "address.use": "주소 사용",
++}
+diff --git a/packages/gui-plugins/src/pairing/index.ts b/packages/gui-plugins/src/pairing/index.ts
+index 2880a51c..79374e5c 100644
+--- a/packages/gui-plugins/src/pairing/index.ts
++++ b/packages/gui-plugins/src/pairing/index.ts
+@@ -1,6 +1,7 @@
+ import { Schema } from "effect"
+ import { Plugin, Store } from "@opencode/plugin/gui"
+ import en from "./i18n/en"
++import ko from "./i18n/ko"
+ import pair from "./icons/pair.svg?raw"
+ 
+ export default Plugin.define({
+@@ -9,5 +10,5 @@ export default Plugin.define({
+     address: Store.global(Schema.Struct({ url: Schema.NullOr(Schema.String) }), { url: null }),
+   },
+   icons: { pair },
+-  i18n: { en },
++  i18n: { en, ko },
+ })
+diff --git a/packages/gui-plugins/src/review/i18n/ko.ts b/packages/gui-plugins/src/review/i18n/ko.ts
+index fcfd6ad7..4baf53e4 100644
+--- a/packages/gui-plugins/src/review/i18n/ko.ts
++++ b/packages/gui-plugins/src/review/i18n/ko.ts
+@@ -20,4 +20,9 @@ export default {
+   "load.failed": "변경 사항을 불러올 수 없습니다",
+   "load.timeout": "서버 응답 시간이 초과되었습니다",
+   offline: "이 서버에 연결할 수 없습니다",
++  "sidebar.noChanges": "변경된 파일이 없습니다. 파일 열기로 워크스페이스를 둘러보세요.",
++  "sidebar.unavailable": "파일 목록을 사용할 수 없습니다.",
++  "comment.send": "댓글 보내기",
++  "comment.steer": "댓글로 방향 지시",
++  "comment.queue": "댓글을 큐에 추가",
+ }
+diff --git a/packages/gui-plugins/src/sources/i18n/ko.ts b/packages/gui-plugins/src/sources/i18n/ko.ts
+new file mode 100644
+index 00000000..4ecd65fa
+--- /dev/null
++++ b/packages/gui-plugins/src/sources/i18n/ko.ts
+@@ -0,0 +1,3 @@
++export default {
++  "tab.count": "출처 · {{count}}",
++}
+diff --git a/packages/gui-plugins/src/sources/index.ts b/packages/gui-plugins/src/sources/index.ts
+index 740d72f7..6f6dfb0b 100644
+--- a/packages/gui-plugins/src/sources/index.ts
++++ b/packages/gui-plugins/src/sources/index.ts
+@@ -1,4 +1,5 @@
+ import { Plugin } from "@opencode/plugin/gui"
+ import en from "./i18n/en"
++import ko from "./i18n/ko"
+ 
+-export default Plugin.define({ i18n: { en } })
++export default Plugin.define({ i18n: { en, ko } })
+diff --git a/packages/gui-plugins/src/terminal/i18n/ko.ts b/packages/gui-plugins/src/terminal/i18n/ko.ts
+index 0c0f8818..f327c008 100644
+--- a/packages/gui-plugins/src/terminal/i18n/ko.ts
++++ b/packages/gui-plugins/src/terminal/i18n/ko.ts
+@@ -25,4 +25,6 @@ export default {
+   "quote.addWithoutComment": "댓글 없이 인용",
+   "quote.tooLong": "선택 영역이 너무 깁니다",
+   "quote.label": "터미널",
++  "link.confirm": "이 터미널 링크를 열까요?",
++  "link.open": "링크 열기",
+ }
+diff --git a/packages/gui-plugins/src/updater/i18n/ko.ts b/packages/gui-plugins/src/updater/i18n/ko.ts
+index 65fb4e81..68c17ab4 100644
+--- a/packages/gui-plugins/src/updater/i18n/ko.ts
++++ b/packages/gui-plugins/src/updater/i18n/ko.ts
+@@ -4,10 +4,10 @@ export default {
+   "action.checking": "확인 중…",
+   "action.downloading": "다운로드 중…",
+   "action.installRestart": "다시 시작하여 업데이트",
+-  "action.download": "OpenCode 다운로드",
++  "action.download": "MoruDesk 다운로드",
+   "action.installing": "설치 중…",
+   "toast.latest.title": "최신 상태입니다",
+-  "toast.latest.description": "현재 최신 버전의 OpenCode를 사용 중입니다.",
++  "toast.latest.description": "현재 최신 버전의 MoruDesk를 사용 중입니다.",
+   "migration.title": "베타에서 안정 버전으로 이동",
+   "migration.description":
+     "현재 OpenCode Beta가 OpenCode 안정 버전으로 이동 중입니다. 계속 업데이트를 받으려면 {{version}} 버전을 다운로드한 다음 디스크 이미지에서 OpenCode를 설치하세요.",
+@@ -32,9 +32,17 @@ export default {
+   "action.reload": "새로 고쳐서 업데이트",
+   "action.reloading": "새로 고치는 중…",
+   "web.ready.title": "업데이트 준비됨",
+-  "web.ready.message": "새 버전의 OpenCode가 준비되었습니다. 열려 있는 모든 창에서 사용하려면 새로 고치세요.",
++  "web.ready.message": "새 버전의 MoruDesk가 준비되었습니다. 열려 있는 모든 창에서 사용하려면 새로 고치세요.",
+   "web.reload": "새로고침",
+   "web.reset.title": "서버에서 다시 불러오기",
+   "web.reset.description": "저장된 앱 사본을 지우고 서버의 현재 버전을 불러옵니다",
+   "web.reset.action": "서버에서 다시 불러오기",
++  "action.unavailable": "업데이트를 사용할 수 없음",
++  "autoCheck.title": "자동으로 업데이트 확인",
++  "autoCheck.description": "MoruDesk를 시작할 때와 실행 중 10분마다 확인",
++  "installOnQuit.title": "종료할 때 업데이트 설치",
++  "installOnQuit.description": "MoruDesk를 종료할 때 다운로드한 업데이트를 자동으로 설치",
++  "installOnQuit.pendingMac":
++    "이미 다운로드한 업데이트는 이번에 종료할 때 설치되고, 이후 업데이트부터 설치되지 않습니다.",
++  "check.unavailable": "이 빌드는 패키지 관리자 등 MoruDesk 밖에서 업데이트됩니다.",
+ }
+diff --git a/packages/ui/src/i18n/ko.ts b/packages/ui/src/i18n/ko.ts
+index 0d06bab7..2b3185b1 100644
+--- a/packages/ui/src/i18n/ko.ts
++++ b/packages/ui/src/i18n/ko.ts
+@@ -405,4 +405,22 @@ export const dict = {
+   "ui.question.singleHint": "답변을 하나 선택하세요",
+   "ui.question.classic.multiHint": "해당하는 답변을 모두 선택하세요",
+   "ui.question.custom.answerPlaceholder": "직접 답변 입력…",
++  "ui.sessionReviewV2.sidebarPosition": "사이드바 위치",
++  "ui.sessionReviewV2.sidebarPosition.left": "왼쪽",
++  "ui.sessionReviewV2.sidebarPosition.right": "오른쪽",
++  "ui.timeline.activity.usedOther": "사용함",
++  "ui.timeline.activity.otherTool": "도구",
++  "ui.timeline.activity.modelCalls.one": "모델 호출 {{count}}회",
++  "ui.timeline.activity.modelCalls.other": "모델 호출 {{count}}회",
++  "ui.timeline.script.title": "스크립트",
++  "ui.timeline.script.backgrounded": "백그라운드에서 실행 중",
++  "ui.timeline.codemode.loadedTools": "{{name}} 도구 불러옴",
++  "ui.timeline.codemode.searchedTools": "도구 검색함",
++  "ui.timeline.codemode.modelCall": "모델",
++  "ui.timeline.codemode.called": "호출함",
++  "ui.timeline.codemode.repeatCount": "×{{count}}",
++  "ui.promptInput.attachmentsSection": "첨부 파일",
++  "ui.tool.other": "도구",
++  "ui.message.wrapLines": "줄 바꿈",
++  "ui.message.unwrapLines": "줄 바꿈 해제",
+ }
