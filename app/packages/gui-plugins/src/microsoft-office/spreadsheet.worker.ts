@@ -9,11 +9,12 @@ import {
 } from "@betteroffice/xlsx"
 import type { CellRange } from "@betteroffice/xlsx/headless"
 import { anchorRange, attempt, lastCell, parseRange, parseSpans } from "./sheet-cells"
-import { fillCharts } from "./sheet-charts"
-import { drawFrame, paintFrame } from "./sheet-frame"
+import { fillCharts, readPart } from "./sheet-charts"
+import { drawFrame, paintFrame, type SheetNumbers } from "./sheet-frame"
 import { activateSheet, showSheet } from "./sheet-activate"
 import { frozenSize } from "./sheet-paint"
 import type { SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
+import { formatKey, parseFormat, parseStyles, type SheetFormat, type SheetStyles } from "./sheet-styles"
 import { serveWorker, Transfer } from "./worker-rpc"
 
 // One worker holds one open workbook: its engine, recalculation, display lists and the painting of its cells. The
@@ -27,6 +28,10 @@ type Opened = {
   info: SheetInfo
   /** Where each sheet's last cell ends, by sheet and frozen panes' size; measured once, as it costs a frame. */
   readonly ends: Map<string, { readonly x: number; readonly y: number } | undefined>
+  /** The workbook's font and turned cells; undefined when the file does not tell. */
+  readonly styles: SheetStyles | undefined
+  /** The whole widths of columns seen partly behind frozen ones, by sheet and column. */
+  readonly widths: Map<string, number | undefined>
   /** The one canvas every frame paints on and hands over as a bitmap. */
   readonly surface: OffscreenCanvas
 }
@@ -42,10 +47,20 @@ serveWorker<SheetMethods>({
 
     await initWasm()
 
-    const workbook = await openWithCharts(new Uint8Array(input.bytes))
+    const bytes = new Uint8Array(input.bytes)
+    const workbook = await openWithCharts(bytes)
+    const styles = await readPart(bytes, "xl/styles.xml").catch(() => undefined)
     const info = workbook.sheetInfo()
 
-    state.opened = { workbook, sheetIds: info.sheetIds, info, ends: new Map(), surface: new OffscreenCanvas(1, 1) }
+    state.opened = {
+      workbook,
+      styles: styles ? parseStyles(styles) : undefined,
+      sheetIds: info.sheetIds,
+      info,
+      ends: new Map(),
+      widths: new Map(),
+      surface: new OffscreenCanvas(1, 1),
+    }
 
     const tabs = visibleTabs(workbook, info)
     // A workbook saved on a hidden sheet opens on the first visible one, as Excel does.
@@ -85,7 +100,11 @@ serveWorker<SheetMethods>({
 
     if (!context) return undefined
 
-    paintFrame(context, drawn, { ratio: input.ratio, origin: input.offset })
+    const cut = paintFrame(context, drawn, {
+      ratio: input.ratio,
+      origin: input.offset,
+      numbers: numbersOf(opened, input.sheet),
+    })
 
     const bitmap = surface.transferToImageBitmap()
     const grid = drawn.list.grid
@@ -97,6 +116,7 @@ serveWorker<SheetMethods>({
         viewport: drawn.viewport,
         grid,
         hyperlinks: drawn.list.hyperlinks ?? [],
+        cut,
         frozen: panes,
         end: end(opened, input.sheet, panes),
       },
@@ -272,6 +292,90 @@ function read(opened: Pick<Opened, "workbook" | "sheetIds">, sheet: number, rang
   const result = attempt(() => opened.workbook.readCells({ ranges: [target] }))
 
   return result?.ok ? result.ranges[0]?.cells : undefined
+}
+
+/**
+ * The active sheet's numbers, for `fitNumbers`. A number Excel may show in a way of its own is left out, and so stays as
+ * the engine draws it.
+ */
+function numbersOf(opened: Opened, sheet: number): SheetNumbers | undefined {
+  const workbook = opened.workbook
+  const styles = opened.styles
+  const frozen = opened.info.frozenCols
+
+  if (!styles) return undefined
+
+  const read: SheetNumbers["read"] = (cells) => {
+    const result = attempt(() =>
+      workbook.readCells({
+        ranges: cells.map((cell) => ({
+          sheetId: opened.sheetIds[sheet],
+          range: { kind: "rowCol", start: cell, end: cell },
+        })),
+      }),
+    )
+
+    if (!result?.ok) return []
+
+    // Only the first column past the frozen ones can be partly behind them.
+    const covered = frozen > 0 ? Math.min(...cells.map((cell) => cell.col).filter((col) => col >= frozen)) : undefined
+
+    return cells.map(({ col }, index) => {
+      const cell = result.ranges[index]?.cells[0]?.[0]
+
+      if (cell?.value.kind !== "number") return undefined
+
+      const format = attempt(() => parseFormat(workbook.captureFormat(sheet, cell.a1).formats[0]))
+
+      if (!format || !isPlain(format, cell.displayText) || styles.turned.has(formatKey(format))) return undefined
+
+      return {
+        text: cell.displayText,
+        value: cell.value.value,
+        general: /^(?:0|general)$/i.test(format.number),
+        shrink: format.shrink,
+        // A cell without a font of its own is in the workbook's.
+        font: {
+          ...format.font,
+          family: format.font.family ?? styles.font.family,
+          size: format.font.size ?? styles.font.size,
+        },
+        column: col === covered ? columnWidth(opened, sheet, col) : undefined,
+      }
+    })
+  }
+
+  return { font: styles.font, read }
+}
+
+/**
+ * Whether Excel lays a number out on one line inside its cell. It may not for one repeated, spread or centered over
+ * cells, for one in a cell of text, and for a format with a line break.
+ */
+function isPlain(format: SheetFormat, text: string) {
+  const align = format.align?.toLowerCase() ?? "general"
+
+  return (
+    ["general", "left", "right", "center"].includes(align) && !/^(?:49|@)$/.test(format.number) && !/[\r\n]/.test(text)
+  )
+}
+
+/**
+ * A column's whole width; undefined for the sheet's last one, which has no next one to measure to. Measured once, as
+ * the engine goes through the whole sheet to place a cell.
+ */
+function columnWidth(opened: Opened, sheet: number, col: number) {
+  const key = `${sheet}:${col}`
+
+  if (opened.widths.has(key)) return opened.widths.get(key)
+
+  const start = attempt(() => opened.workbook.cellPosition(sheet, 0, col))
+  const next = attempt(() => opened.workbook.cellPosition(sheet, 0, col + 1))
+  const width = start && next && next.x - start.x
+
+  opened.widths.set(key, width)
+
+  return width
 }
 
 /** The workbook's sheets but its hidden and very hidden ones, which Excel lists only to unhide. */

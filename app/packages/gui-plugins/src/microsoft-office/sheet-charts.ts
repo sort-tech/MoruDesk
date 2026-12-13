@@ -56,6 +56,14 @@ export async function fillCharts(file: Uint8Array, read: ReadChartCells): Promis
   return filled.size > 0 ? writeArchive(file, archive, filled) : undefined
 }
 
+/** The text of one part of an .xlsx file, such as `xl/styles.xml`; undefined when the file is not readable here. */
+export async function readPart(file: Uint8Array, name: string) {
+  const entry = readArchive(file)?.entries.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
+  const bytes = entry && (await readEntry(file, entry))
+
+  return bytes && new TextDecoder().decode(bytes)
+}
+
 /** A chart's XML with the cells copied into it; the same XML unless all of it can be filled for certain. */
 export function fillChart(xml: string, read: ReadChartCells) {
   const types = [...xml.matchAll(/<(?:[\w.-]+:)?(\w+Chart)>/g)].map((match) => match[1])

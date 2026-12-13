@@ -65,7 +65,7 @@ import {
   type SheetPointerMoved,
   type SheetPointerState,
 } from "./sheet-pointer-machine"
-import type { SheetFrameRequest, SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
+import type { CutNumber, SheetFrameRequest, SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
 import { createOfficeWorker, type WorkerClient } from "./office-worker"
 import { WorkerClosedError } from "./worker-rpc"
 
@@ -302,8 +302,9 @@ function SpreadsheetGrid(props: {
   let scroller: HTMLDivElement | undefined
   let canvas: HTMLCanvasElement | undefined
   let frame = 0
-  // The frame on screen's grid and links where the screen shows them, which pointer hits and links read.
-  let shown: { grid: GridMeta | undefined; links: DisplayList } | undefined
+  // The frame on screen's grid, links and cut numbers where the screen shows them, which pointer hits, links and
+  // tooltips read.
+  let shown: { grid: GridMeta | undefined; links: DisplayList; cut: readonly CutNumber[] } | undefined
   // The pointer gesture: what a pointer that is down drags across, and the cell a click without a drag follows.
   const [pointerState, setPointerState] = createSignal<SheetPointerState>(IDLE_SHEET_POINTER_STATE)
 
@@ -473,7 +474,11 @@ function SpreadsheetGrid(props: {
     const grid =
       painted.frame.grid && shiftGrid(painted.frame.grid, frozen(), panes, { x: drawn.x - left, y: drawn.y - top })
 
-    shown = { grid, links: { width: 0, height: 0, commands: [], hyperlinks: [...painted.frame.hyperlinks] } }
+    shown = {
+      grid,
+      links: { width: 0, height: 0, commands: [], hyperlinks: [...painted.frame.hyperlinks] },
+      cut: painted.frame.cut,
+    }
 
     if (grid) {
       const anchor = state.selection.anchor
@@ -868,7 +873,7 @@ function SpreadsheetGrid(props: {
     const over = cell && spot.x >= 0 && spot.y >= 0 ? cell : undefined
     const link = over && linkAt(over)
     const cursor = over ? (link ? "pointer" : "cell") : "default"
-    const title = link ? linkTitle(link) : undefined
+    const title = link ? linkTitle(link) : over && cutAt(over)
 
     if (cursor !== state.hover.cursor) setState("hover", "cursor", cursor)
 
@@ -894,6 +899,16 @@ function SpreadsheetGrid(props: {
 
   // A cancelled pointer, or one whose capture another element or the window took, ends its drag.
   const cancel = (event: PointerEvent) => dispatchPointer({ type: "pointer.cancelled", pointerId: event.pointerId })
+
+  // MultiCode: a number its column is too narrow for, whole, as Excel's tooltip shows it. The preview's columns cannot
+  // be widened, so this is how to read one. A merged cell's number sits on its first cell.
+  const cutAt = (cell: CellAddr) => {
+    if (!shown?.cut.length) return undefined
+
+    const origin = at(cell).anchor
+
+    return shown.cut.find((number) => number.row === origin.row && number.col === origin.col)?.text.trim()
+  }
 
   // The followable link on a cell; a merged cell's link sits on its first cell.
   const linkAt = (cell: CellAddr): HyperlinkRegion | undefined => {

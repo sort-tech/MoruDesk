@@ -35,6 +35,7 @@ const frame = (viewport: SheetViewport, end?: { x: number; y: number }): SheetFr
   viewport,
   grid: undefined,
   hyperlinks: [],
+  cut: [],
   frozen: { width: 0, height: 0 },
   end,
 })

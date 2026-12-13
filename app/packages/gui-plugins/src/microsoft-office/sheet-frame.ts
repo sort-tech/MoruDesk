@@ -1,7 +1,10 @@
 import { paintDisplayList, type DisplayList, type GridMeta, type WorkbookHandle } from "@betteroffice/xlsx"
+import type { CellAddr } from "@betteroffice/xlsx/headless"
 import { attempt } from "./sheet-cells"
+import { fitNumber, type CellNumber } from "./sheet-numbers"
 import { frozenSize } from "./sheet-paint"
-import type { SheetViewport } from "./sheet-protocol"
+import type { CutNumber, SheetViewport } from "./sheet-protocol"
+import type { SheetFont } from "./sheet-styles"
 
 // The workbook worker's frames: the display lists of one viewport, split into tiles where the engine refuses it whole,
 // and their painting.
@@ -17,6 +20,24 @@ const seamOverlap = 8
 
 /** The least a chart's text shrinks to, as a share of its size: what is still too long is cut off. */
 const smallest = 0.6
+
+/** How far a cell's text keeps from the edge it is aligned to, as the engine draws it, in CSS pixels. */
+const inset = 2
+
+/** A number to fit: its cell's own font, and its column's whole width where frozen panes may cover part of it. */
+export type SheetNumber = CellNumber & { readonly font: SheetFont; readonly column: number | undefined }
+
+/** Where a sheet's numbers come from. */
+export type SheetNumbers = {
+  /** The workbook's own font. */
+  readonly font: SheetFont
+  /** The numbers at some cells; undefined for a cell that holds none, or one to leave as the engine draws it. */
+  readonly read: (cells: readonly CellAddr[]) => readonly (SheetNumber | undefined)[]
+}
+
+type Ruler = Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">
+
+type TextCommand = Extract<DisplayList["commands"][number], { readonly op: "text" }>
 
 /** Part of a frame: its display list, where its origin sits in the frame, and where it starts to show. */
 type Tile = {
@@ -73,13 +94,17 @@ export function drawFrame(
 
 /**
  * Draws a frame's tiles with the cells' top-left corner at `origin`, in device pixels, each tile from its seam on, so a
- * tile covers the panes it repeats.
+ * tile covers the panes it repeats. Gives the numbers it could not write whole.
  */
 export function paintFrame(
   context: OffscreenCanvasRenderingContext2D,
   frame: Frame,
-  input: { readonly ratio: number; readonly origin: { readonly x: number; readonly y: number } },
-) {
+  input: {
+    readonly ratio: number
+    readonly origin: { readonly x: number; readonly y: number }
+    readonly numbers: SheetNumbers | undefined
+  },
+): CutNumber[] {
   const ratio = input.ratio
   const origin = input.origin
   // SAFETY: the painter draws through the members a worker's 2D context shares with the window's. Only the window's
@@ -87,11 +112,16 @@ export function paintFrame(
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
   const painter = context as unknown as CanvasRenderingContext2D
 
-  frame.tiles.forEach((tile) => {
+  return frame.tiles.flatMap((tile) => {
     const at = { x: origin.x + tile.x * ratio, y: origin.y + tile.y * ratio }
-    const list = fitChartText(context, tile.list)
+    const fitted = fitNumbers(context, fitChartText(context, tile.list), input.numbers)
+    const list = fitted.list
 
-    if (tile.clipX === 0 && tile.clipY === 0) return paintDisplayList(painter, list, ratio, at)
+    if (tile.clipX === 0 && tile.clipY === 0) {
+      paintDisplayList(painter, list, ratio, at)
+
+      return fitted.cut
+    }
 
     context.save()
     context.setTransform(1, 0, 0, 1, 0, 0)
@@ -105,6 +135,8 @@ export function paintFrame(
     context.clip()
     paintDisplayList(painter, list, ratio, at)
     context.restore()
+
+    return fitted.cut
   })
 }
 
@@ -113,19 +145,13 @@ export function paintFrame(
  * passes it. In a wider font, on a computer without Calibri, an axis then read 2500000 for 25000000. Such text shrinks
  * to its box instead.
  */
-export function fitChartText(
-  context: Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">,
-  list: DisplayList,
-) {
+export function fitChartText(context: Ruler, list: DisplayList) {
   const font = context.font
 
   const commands = list.commands.map((command) => {
     if (command.op !== "text" || !command.chart || !command.clip || !command.text) return command
 
-    // As the painter sets it: sizes are in points.
-    const style = `${command.italic ? "italic " : ""}${command.bold ? "bold " : ""}`
-
-    context.font = `${style}${(command.fontSize * 4) / 3}px ${command.fontFamily ?? "sans-serif"}`
+    context.font = textFont(command)
 
     const width = context.measureText(command.text).width
 
@@ -137,6 +163,107 @@ export function fitChartText(
   context.font = font
 
   return { ...list, commands }
+}
+
+/**
+ * MultiCode: writes every number that passes its cell's edge as Excel would, as `fitNumber` does, and lists those not
+ * written whole. Text stays as the engine draws it, whatever its alignment: only the cells tell it from a number.
+ * Without `numbers`, as for a workbook whose styles cannot be read, every number stays too.
+ */
+export function fitNumbers(context: Ruler, list: DisplayList, numbers: SheetNumbers | undefined) {
+  if (!numbers) return { list, cut: [] }
+
+  const font = context.font
+
+  const wide = list.commands.flatMap((command, index) => {
+    if (command.op !== "text" || command.chart || !command.clip || !command.text) return []
+
+    if (digitsWidth(context, textFont(command), command.text) <= command.clip.w - inset) return []
+
+    const place = list.grid && placeOf(command.clip, list.grid)
+
+    return place ? [{ command: { ...command, clip: command.clip }, index, place }] : []
+  })
+
+  const found = wide.length ? numbers.read(wide.map((text) => text.place.cell)) : []
+  const digit = digitsWidth(context, cssFont(numbers.font), "0")
+  const commands = [...list.commands]
+
+  const cut = wide.flatMap(({ command, index, place }, position) => {
+    const number = found[position]
+
+    // Text that spreads over blank cells starts in one of them, which holds no number.
+    if (!number || number.text !== command.text) return []
+
+    const drawn = fitNumber(number, {
+      // The whole cell counts, not the part of its first column that a frozen pane leaves in sight.
+      width: command.clip.w + Math.max(0, (number.column ?? 0) - place.shown),
+      drawn: (text) => digitsWidth(context, textFont(command), text),
+      named: (text) => digitsWidth(context, cssFont(number.font), text),
+      digit,
+      sameFont: number.font.family === numbers.font.family,
+    })
+
+    commands[index] = { ...command, text: drawn.text, fontSize: command.fontSize * drawn.scale }
+
+    return drawn.text === command.text ? [] : [{ ...place.cell, text: command.text }]
+  })
+
+  context.font = font
+
+  return { list: { ...list, commands }, cut }
+}
+
+/**
+ * The cell a text is cut off at, by where the box it is cut to starts, and how much of the cell's column the grid
+ * shows; undefined when the box starts at no cell, as a merged one that starts past the screen's edge does.
+ */
+function placeOf(clip: NonNullable<TextCommand["clip"]>, grid: GridMeta) {
+  const near = (edge: number) => (offset: number) => Math.abs(offset - edge) < 0.05
+  // A hidden track starts where the one after it does.
+  const left = grid.colOffsets.findLastIndex(near(clip.x))
+  const top = grid.rowOffsets.findLastIndex(near(clip.y))
+
+  if (left < 0 || top < 0 || left === grid.colOffsets.length - 1) return undefined
+
+  return {
+    cell: {
+      row: grid.rowIndices?.[top] ?? grid.startRow + top,
+      col: grid.colIndices?.[left] ?? grid.startCol + left,
+    },
+    shown: grid.colOffsets[left + 1] - grid.colOffsets[left],
+  }
+}
+
+/**
+ * A number's width in a font with every digit as wide as a 0, as Excel counts it. In a font with a narrow 1, numbers of
+ * one length would otherwise come out in different sizes, and some of them shorter, down one column.
+ */
+function digitsWidth(context: Ruler, font: string, text: string) {
+  context.font = font
+
+  return context.measureText(text.replace(/\d/g, "0")).width
+}
+
+/** A text's font as the painter sets it: only a cell's font is quoted. */
+function textFont(command: TextCommand) {
+  const font = {
+    family: command.fontFamily,
+    size: command.fontSize,
+    bold: command.bold ?? false,
+    italic: command.italic ?? false,
+  }
+
+  return cssFont(font, !command.chart)
+}
+
+/** A font as CSS writes it; sizes are in points. */
+function cssFont(font: SheetFont, quoted = true) {
+  const style = `${font.italic ? "italic " : ""}${font.bold ? "bold " : ""}`
+  const family = font.family
+  const families = !family ? "sans-serif" : quoted ? `"${family.replace(/"/g, '\\"')}", sans-serif` : family
+
+  return `${style}${((font.size ?? 11) * 4) / 3}px ${families}`
 }
 
 /**

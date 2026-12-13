@@ -48,6 +48,9 @@ export type SheetFrameRequest = {
   readonly wider: SheetViewport | undefined
 }
 
+/** A number its column is too narrow for, shown rounded or as # signs, and the whole of it as its format writes it. */
+export type CutNumber = { readonly row: number; readonly col: number; readonly text: string }
+
 /** A painted frame: the bitmap and the little geometry the window needs to draw headers, select and follow links. */
 export type SheetFrame = {
   /** The cells, `offset` device pixels in from its top-left corner. */
@@ -56,6 +59,8 @@ export type SheetFrame = {
   readonly viewport: SheetViewport
   readonly grid: GridMeta | undefined
   readonly hyperlinks: readonly HyperlinkRegion[]
+  /** MultiCode: the numbers not shown whole, for their tooltips. */
+  readonly cut: readonly CutNumber[]
   /** The frozen panes' size in the frame. */
   readonly frozen: { readonly width: number; readonly height: number }
   /** Where the sheet's last cell ends, past the frozen panes; undefined when the engine cannot tell. */
