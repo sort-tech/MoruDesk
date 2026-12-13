@@ -301,7 +301,7 @@ install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp 
 config.example.json       config.json 예시 (gateway, apiKey. 다른 터널을 쓸 때만 tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
 install-opencode.ps1      설치 본체
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
-install-browser.cmd/.ps1  브라우저 제어(선택): browse 설치, opencode.json 등록, 크롬·Edge 확장 연결. 버전을 올릴 때는 $Version 과 $Sha256 을 함께 바꿈
+install-browser.cmd/.ps1  브라우저 제어(선택): browse 설치, opencode.json 등록, 크롬·Edge 확장 연결. 앱에도 들어가 설치 버튼이 실행함. 버전을 올릴 때는 $Version 과 $Sha256 을 함께 바꿈
 update-config.ps1         config\ 자동 업데이트
 runtime\                  휴대용 파이썬 묶음 만들기 (build-python.sh, requirements.txt)
 config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더로 복사됨
@@ -316,7 +316,7 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 5. `config\` 내용을 설정 폴더로 복사
 6. `update-config.ps1` 복사 + 작업 스케줄러 `MultiCode-ConfigUpdate` (매일 09:00) 등록 — 앱 없이 CLI 만 쓰는 PC 만. 앱이 설치돼 있으면 등록하지 않고 예전 작업은 지움(앱 업데이트가 config·파이썬을 바꿈)
 7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장) — 앱이 설치돼 있으면 앱의 파이썬을 쓰므로 건너뜀
-8. 브라우저 제어(`install-browser.ps1`): `install.cmd` 로 실행했고 아직 등록되지 않았으면 물음. `-Browser` 나 `config.json` 의 `browser`(true/false)가 있으면 묻지 않음. 옆에 파일이 없으면 건너뜀
+8. 브라우저 제어(`install-browser.ps1`): `-Browser` 나 `config.json` 의 `"browser": true` 일 때만 설치(이미 등록됐거나 옆에 파일이 없으면 건너뜀). 묻지 않음 — 보통은 사용자가 크롬 작업을 시킬 때 앱의 설치 버튼이 같은 스크립트를 실행
 9. `opencode service restart` 후 테스트 질문
 
 기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식. 둘 다 `config.json` 의 `defaultModel`, `smallModel` 로도 정할 수 있음 (인자가 먼저). `compactionBuffer` 를 넣으면 `opencode.json` 의 `compaction.buffer` 로, `contextLimit` 을 넣으면 모든 채팅 모델의 `limit.context` 로 적음. 저장된 키가 거부되면(401/403) 새 키를 묻고, 키 입력은 세 번까지.
