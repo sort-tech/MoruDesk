@@ -67,8 +67,11 @@ export function createTipToasts() {
           ?.some((item) => item.name === "browse"),
       action: {
         label: "tips.browse.install",
-        run: () => platform.openExternal(
-            "https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg?utm_source=opencode-desktop&utm_campaign=tip-browse",
+        // MoruDesk: the store's extension does nothing without the browse program and its MCP entry, so this opens the
+        // guide to install-browser.cmd, which sets up all three.
+        run: () =>
+          platform.openExternal(
+            `https://github.com/sort-tech/MoruDesk/blob/main/${language.locale() === "ko" ? "README.ko.md#브라우저-제어-선택" : "README.md#browser-control-optional"}`,
           ),
       },
     },

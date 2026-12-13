@@ -33,6 +33,21 @@ it.effect("applies Code Mode defaults for known MCP servers unless codemode is c
         codemode: false,
       },
       {
+        name: "MoruDesk browse",
+        server: { type: "local", command: ["C:\\Users\\u\\.local\\bin\\browse.exe", "mcp"] },
+        codemode: false,
+      },
+      {
+        name: "MoruDesk browse with Code Mode turned on",
+        server: { type: "local", command: ["/home/u/.local/bin/browse", "mcp"], codemode: true },
+        codemode: true,
+      },
+      {
+        name: "another program that browses",
+        server: { type: "local", command: ["my-browse", "mcp"] },
+        codemode: undefined,
+      },
+      {
         name: "other local",
         server: { type: "local", command: ["python", "my-media-mcp.py.bak"] },
         codemode: undefined,

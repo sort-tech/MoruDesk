@@ -14,6 +14,10 @@ const urls = [/^https:\/\/executor\.sh\/[^/]+\/mcp$/]
 // they are offered as plain tools (`codemode: false`).
 const media = /(^|[\\/])media-mcp\.(py|ps1)$/
 
+// MoruDesk: the same goes for browse (`browse mcp`, browser control). gb-gpt-oss filled in a web form in about a minute
+// with plain tools and did not finish within five inside Code Mode.
+const browse = /(^|[\\/])browse(\.exe)?$/i
+
 // PostHog wraps all of its tools in one server-side Code Mode tool unless the client asks for "tools" mode, so OpenCode
 // Code Mode stays on and PostHog's is turned off. PostHog also reads `?mode=`, but the header wins over it and leaves
 // the URL, which stored credentials are keyed by, unchanged.
@@ -29,6 +33,7 @@ export const Plugin = define({
         if (server.type === "local") {
           if (server.command[0] === "executor" && server.command[1] === "mcp") server.codemode = false
           if (server.command.some((part) => media.test(part))) server.codemode = false
+          if (browse.test(server.command[0] ?? "") && server.command[1] === "mcp") server.codemode = false
           continue
         }
         if (!URL.canParse(server.url)) continue

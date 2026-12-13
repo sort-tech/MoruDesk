@@ -797,8 +797,9 @@ export const dict = {
   "home.sessions.group.older": "Older",
   "home.providerTip": "Connect to 75+ providers to use other models, including Claude, GPT, Gemini, etc",
   "tips.browse.title": "Control your browser",
-  "tips.browse.description": "Let MoruDesk work in your browser with your tabs, logins, and extensions.",
-  "tips.browse.install": "Install",
+  "tips.browse.description":
+    "Let MoruDesk work on websites for you in your own Chrome or Edge, with your tabs and logins.",
+  "tips.browse.install": "How to install",
   "tips.hex.title": "Use your voice",
   "tips.hex.description":
     "Hex lets you hold a key and speak your prompts. It runs on your computer and works in any app.",

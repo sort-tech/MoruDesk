@@ -1249,8 +1249,8 @@ export const dict = {
   "home.sessions.load.timeout": "서버 응답 시간이 초과되었습니다",
   "tips.browse.title": "브라우저 제어",
   "tips.browse.description":
-    "MoruDesk가 사용자의 탭, 로그인, 확장 프로그램을 그대로 사용해 브라우저에서 작업하게 하세요.",
-  "tips.browse.install": "설치",
+    "MoruDesk가 내 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 대신합니다.",
+  "tips.browse.install": "설치 방법",
   "tips.hex.title": "음성으로 입력하기",
   "tips.hex.description":
     "Hex를 사용하면 키를 누른 채 말해서 프롬프트를 입력할 수 있습니다. 컴퓨터에서 실행되며 모든 앱에서 작동합니다.",
