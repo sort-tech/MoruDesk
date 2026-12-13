@@ -145,6 +145,13 @@ Don't write keys into scripts or this folder. Each person should use their own k
 | Per-project settings | `opencode.json` and `AGENTS.md` at each project's root |
 
 ## License
-MoruDesk is released under the [Apache License 2.0](LICENSE).
+MoruDesk is source-available under the [Business Source License 1.1](LICENSE). It is not an open source license.
+
+- **Individuals, and organizations with fewer than 100 people:** free to use, including for work. Count employees and individual contractors, affiliates included.
+- **Organizations with 100 people or more:** free to test and evaluate. Production use needs a separate license from the licensor.
+- Each version changes to the Apache License 2.0 four years after it is published.
+- Versions up to 1.0.9 stay under the Apache License 2.0.
+
+This is a summary; [LICENSE](LICENSE) is what applies.
 
 The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. The patches in `app/patches` change that source. OpenCode's MIT license is reproduced in [NOTICE](NOTICE), and its copyright line and third-party notices stay in the app (Settings → About).

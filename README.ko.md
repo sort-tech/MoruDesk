@@ -145,6 +145,13 @@ install.cmd -Browser                        # 브라우저 제어도 설치
 | 프로젝트별 설정 | 각 프로젝트 루트의 `opencode.json`, `AGENTS.md` |
 
 ## 라이선스
-MoruDesk 는 [Apache License 2.0](LICENSE) 으로 배포합니다.
+MoruDesk 는 소스를 공개하는 [Business Source License 1.1](LICENSE) 로 배포합니다. 오픈소스 라이선스는 아닙니다.
+
+- **개인, 그리고 100명 미만인 조직:** 업무용까지 무료입니다. 인원은 계열사를 포함해 직원과 개인 계약직을 모두 셉니다.
+- **100명 이상인 조직:** 테스트와 평가는 무료이고, 실제 업무에 쓰려면 저작권자에게 별도 사용 허락을 받아야 합니다.
+- 각 버전은 공개하고 4년이 지나면 Apache License 2.0 으로 바뀝니다.
+- 1.0.9 까지의 버전은 계속 Apache License 2.0 입니다.
+
+위는 요약이고, 효력은 [LICENSE](LICENSE) 원문에 있습니다.
 
 데스크톱 앱은 MIT 라이선스로 배포되는 [OpenCode](https://github.com/anomalyco/opencode)(© Anomaly Innovations, Inc.)를 바탕으로 만듭니다. `app/patches` 의 패치가 그 소스를 고칩니다. OpenCode 의 MIT 라이선스 원문은 [NOTICE](NOTICE) 에 있고, 저작권 표시와 서드파티 고지는 앱(설정 → 정보)에 그대로 남겨 둡니다.
