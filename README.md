@@ -41,6 +41,18 @@ Outside the office network, double-click `connect.cmd`. The steps below happen o
 - The default tunnel is `llm-test.opsora.dev` on local port 4100. For another site, ship `tunnel.hostname` and `tunnel.localport` in `config.json`. (The older packages' `site.txt` is still read.)
 - If `cloudflared.exe` is missing, it is downloaded from Cloudflare's official GitHub release into `%LOCALAPPDATA%\MultiCode`.
 
+## Browser control (optional)
+MoruDesk works on websites for you (opens, reads, clicks, types) in **your own Chrome or Edge**, with your logins. It uses the open source [browse](https://github.com/anomalyco/browse) (MIT). MoruDesk 1.0.8 or newer is recommended (in older versions the in-house model has trouble finding the tools).
+1. Answer `y` when `install.cmd` asks. To add it later, download this repository (Code → Download ZIP), unzip it and double-click `install-browser.cmd`.
+2. Add the **browse** extension on the page that opens in Chrome (or Edge when there is no Chrome). It connects by itself.
+3. Quit MoruDesk completely, start it again, and ask for something like "open example.com in Chrome and summarize it".
+
+- What the AI reads on a page is sent to the model server, and what it submits is really submitted with your account. If that worries you, make a separate Chrome profile and add the extension there.
+- A pinned version of the program is downloaded from npm, checked, and put in `%USERPROFILE%\.local\bin`, with automatic updates off. For a PC without internet, put `browse-windows-x64-baseline-0.4.0.tgz` next to `install-browser.ps1` (the extension still has to come from the web store).
+- The program is not code signed, so Smart App Control or a company policy may block it.
+- Install without asking: `install.cmd -Browser`, or `"browser": true` in `config.json`. Never ask: `"browser": false`.
+- Remove: `install-browser.cmd -Remove`, then delete the browse extension in the browser.
+
 ## Updates
 - **PCs with the MoruDesk app:** the app's auto-update also updates the config and Python. The install script does not register the daily task and removes one registered earlier.
 - **CLI-only PCs:** the install registers `MultiCode-ConfigUpdate` in Task Scheduler, which refreshes `config\` daily at 09:00 from this repository's **latest release** (the main branch when there is no release). It leaves `opencode.json` and the API key alone.
@@ -117,6 +129,7 @@ install.cmd -SmallModel gemma                # helper model, picked the same way
 install.cmd -ModelPrefix sy                  # prefix to pick when a model exists as both gb- and sy- (default gb)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip
+install.cmd -Browser                        # also install browser control without asking
 ```
 Don't write keys into scripts or this folder. Each person should use their own key.
 
