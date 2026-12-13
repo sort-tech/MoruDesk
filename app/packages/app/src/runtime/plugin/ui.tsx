@@ -1,4 +1,4 @@
-import { children, For, Show } from "solid-js"
+import { children, createContext, For, Show, useContext, type JSX } from "solid-js"
 import type { Ui, UiMenuItem } from "@opencode/plugin/gui"
 import { Markdown } from "@opencode/session-ui/markdown"
 import { MarkdownProvider } from "@opencode/session-ui/context/markdown"
@@ -13,6 +13,9 @@ import { Select } from "@opencode/ui/select"
 import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
 import { Tooltip } from "@opencode/ui/tooltip"
+
+/** MoruDesk: a section the app itself puts first on a plugin's settings page. */
+export const SettingsLead = createContext<() => JSX.Element>()
 
 const loaderSize = { small: 14, normal: 16, large: 20 }
 
@@ -238,7 +241,10 @@ export const ui: Ui = {
           <div class="settings-tab-header-actions">{props.actions}</div>
         </div>
       </div>
-      <div class="settings-tab-body settings-tab-body--sectioned">{props.children}</div>
+      <div class="settings-tab-body settings-tab-body--sectioned">
+        {useContext(SettingsLead)?.()}
+        {props.children}
+      </div>
     </>
   ),
   SettingsSection: (props) => (

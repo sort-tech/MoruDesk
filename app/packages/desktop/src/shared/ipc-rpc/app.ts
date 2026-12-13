@@ -27,6 +27,19 @@ export const AppCheckAppExists = Rpc.make("AppCheckAppExists", {
   success: Schema.Boolean,
 })
 
+// MoruDesk: how far the setup of browser control (the AI in the person's own Chrome or Edge) got on this PC.
+export const AppBrowserControlStatus = Rpc.make("AppBrowserControlStatus", {
+  success: Schema.Struct({
+    available: Schema.Boolean,
+    state: Schema.Literals(["off", "extension", "ready"]),
+    running: Schema.Boolean,
+    online: Schema.Boolean,
+    error: Schema.optionalKey(Schema.String),
+  }),
+})
+
+export const AppBrowserControlInstall = Rpc.make("AppBrowserControlInstall")
+
 export const AppResolveAppPath = Rpc.make("AppResolveAppPath", {
   payload: { appName: Schema.String },
   success: Schema.NullOr(Schema.String),
@@ -85,6 +98,8 @@ export const AppRpcs = RpcGroup.make(
   AppIsFirstLaunchOnboardingPending,
   AppFinishFirstLaunchOnboarding,
   AppCheckAppExists,
+  AppBrowserControlStatus,
+  AppBrowserControlInstall,
   AppResolveAppPath,
   AppSetBackgroundColor,
   AppExportDebugLogs,

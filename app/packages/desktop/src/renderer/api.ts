@@ -27,6 +27,8 @@ export const api: ElectronAPI = {
   finishFirstLaunchOnboarding: (createDefaultProject) =>
     invoke("AppFinishFirstLaunchOnboarding", { createDefaultProject }),
   checkAppExists: (appName) => invoke("AppCheckAppExists", { appName }),
+  browserControlStatus: () => invoke("AppBrowserControlStatus"),
+  browserControlInstall: () => invoke("AppBrowserControlInstall"),
   resolveAppPath: (appName) => invoke("AppResolveAppPath", { appName }),
   getStorageSnapshot: () => window.electron.storageSnapshot,
   storeItems: (name) => invoke("StorageItems", { name }).then(mutable),

@@ -25,6 +25,19 @@ type PlatformName = "web" | "desktop"
 
 type DesktopOS = "macos" | "windows" | "linux"
 
+/** MoruDesk: how far the setup of browser control got on this PC. */
+export type BrowserControlStatus = {
+  /** This app can set it up: the Windows app with the setup script inside. */
+  available: boolean
+  /** `off`: not installed. `extension`: installed, but no browser has the extension. `ready`: both are there. */
+  state: "off" | "extension" | "ready"
+  running: boolean
+  /** The program and the extension can be downloaded from this PC. */
+  online: boolean
+  /** Why the last setup stopped. */
+  error?: string
+}
+
 export type FatalRendererErrorLog = {
   error: string
   url: string
@@ -157,6 +170,9 @@ type PlatformBase = {
 
   /** Check if an editor app exists (desktop only) */
   checkAppExists?(appName: string): Promise<boolean>
+
+  /** MoruDesk: the setup of browser control, the AI in the person's own Chrome or Edge (Windows desktop only) */
+  browserControl?: { status(): Promise<BrowserControlStatus>; install(): Promise<void> }
 
   /** Read image from clipboard (desktop only) */
   readClipboardImage?(): Promise<File | null>

@@ -56,25 +56,8 @@ export function createTipToasts() {
       .catch(() => undefined)
   })
 
+  // MoruDesk: no tip for browser control. The chat and Settings > Browser offer it when someone asks for it.
   const tips: Tip[] = [
-    {
-      id: "browse",
-      title: "tips.browse.title",
-      description: "tips.browse.description",
-      when: () =>
-        !location()
-          ?.mcp.server.list()
-          ?.some((item) => item.name === "browse"),
-      action: {
-        label: "tips.browse.install",
-        // MoruDesk: the store's extension does nothing without the browse program and its MCP entry, so this opens the
-        // guide to install-browser.cmd, which sets up all three.
-        run: () =>
-          platform.openExternal(
-            `https://github.com/sort-tech/MoruDesk/blob/main/${language.locale() === "ko" ? "README.ko.md#브라우저-제어-선택" : "README.md#browser-control-optional"}`,
-          ),
-      },
-    },
     {
       id: "hex",
       title: "tips.hex.title",

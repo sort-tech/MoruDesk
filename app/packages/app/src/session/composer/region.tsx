@@ -15,6 +15,7 @@ import { setCursorPosition } from "@/composer/editor/dom"
 import { promptLength } from "@/composer/prompt-parts"
 import { useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
+import { BrowserControlTray } from "@/browser-control/tray"
 import { useProblemHelp } from "@/providers/connect/problem"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
@@ -677,6 +678,7 @@ export function ActiveSessionComposerRegion(props: {
             <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
           </SessionComposerLane>
           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
+          <BrowserControlTray messages={props.session.history.messages()} />
           <SessionGoLimitTray
             sessionID={props.session.identity.params.id}
             selection={() => props.model.composer.model.selection}

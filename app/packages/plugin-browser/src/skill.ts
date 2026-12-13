@@ -6,17 +6,23 @@ import { Browser } from "./rpc.js"
 
 export const id = Skill.ID.make("browser")
 
+/** MoruDesk: people ask for work in their own Chrome, with its sign-ins; this browser has none of those. */
+export const notTheirs =
+  'This is the app\'s own browser, not the person\'s Chrome or Edge. When they ask for their own Chrome, Edge or browser ("내 크롬에서", "크롬으로", "in my Chrome"), use the browse_* tools instead. If there are no browse_* tools, do not open the page here: answer that browser control is not installed, and that they can install it from the notice above the message box or in Settings > Browser.'
+
 /** How to use the browser tools well. Listed only while a desktop browser is attached, like the tools themselves. */
 export const info = Skill.Info.make({
   id,
   name: Skill.Name.make("Browser"),
   description:
-    "Use the in-app browser: open and read pages, click and fill forms, take screenshots, check console and network logs, and profile performance and memory. Load it before your first browser tool call.",
+    "Use the in-app browser, which is not the person's own Chrome or Edge: open and read pages, click and fill forms, take screenshots, check console and network logs, and profile performance and memory. Load it before your first browser tool call.",
   path: AbsolutePath.make("skill://browser/SKILL.md"),
   content: [
     "# In-app browser",
     "",
     "The browser tools drive a Chromium browser inside the user's OpenCode desktop app. Its tabs show beside the conversation, so the user sees what you do and can use the same tabs. Call the tools from code mode as `tools.browser.*`; `search({ namespace: \"browser\" })` lists their exact signatures.",
+    "",
+    notTheirs,
     "",
     "## Basics",
     "",
