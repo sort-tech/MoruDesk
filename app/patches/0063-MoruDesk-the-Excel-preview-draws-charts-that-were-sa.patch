@@ -1,35 +1,36 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: yan <>
 Date: Sun, 13 Dec 2026 09:18:36 +0900
-Subject: [PATCH 63/63] MoruDesk: the Excel preview draws charts that were
+Subject: [PATCH 63/64] MoruDesk: the Excel preview draws charts that were
  saved without a copy of their cells
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- .../src/microsoft-office/sheet-charts.test.ts | 183 +++++++++++
- .../src/microsoft-office/sheet-charts.ts      | 293 ++++++++++++++++++
- .../src/microsoft-office/sheet-frame.test.ts  |  57 ++++
- .../src/microsoft-office/sheet-frame.ts       |  39 ++-
- .../microsoft-office/spreadsheet.worker.ts    |  34 +-
+ .../src/microsoft-office/sheet-charts.test.ts | 219 +++++++++++
+ .../src/microsoft-office/sheet-charts.ts      | 357 ++++++++++++++++++
+ .../src/microsoft-office/sheet-frame.test.ts  |  57 +++
+ .../src/microsoft-office/sheet-frame.ts       |  39 +-
+ .../microsoft-office/spreadsheet.worker.ts    |  49 ++-
  packages/plugin/src/gui/icon-name.ts          |   1 +
- 6 files changed, 603 insertions(+), 4 deletions(-)
+ 6 files changed, 718 insertions(+), 4 deletions(-)
  create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-charts.test.ts
  create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-charts.ts
  create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
 
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-charts.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-charts.test.ts
 new file mode 100644
-index 00000000..4b6b3043
+index 00000000..b27ddf2c
 --- /dev/null
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-charts.test.ts
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,219 @@
 +import { describe, expect, test } from "bun:test"
 +import { crc32, deflateRawSync } from "node:zlib"
 +import { fillChart, fillCharts, parseReference, type ChartCell, type ReadChartCells } from "./sheet-charts"
 +
-+const label = (text: string): ChartCell => ({ number: undefined, text, isText: true })
-+const amount = (value: number, text = String(value)): ChartCell => ({ number: value, text, isText: false })
-+const blank: ChartCell = { number: undefined, text: "", isText: false }
++const label = (text: string): ChartCell => ({ kind: "text", number: undefined, text })
++const amount = (value: number, text = String(value)): ChartCell => ({ kind: "number", number: value, text })
++const blank: ChartCell = { kind: "empty", number: undefined, text: "" }
++const failed: ChartCell = { kind: "other", number: undefined, text: "#N/A" }
 +
 +/** The sheet the charts below name: a header, then two regions with their amounts. */
 +const read: ReadChartCells = (sheet, range) => {
@@ -45,55 +46,90 @@ index 00000000..4b6b3043
 +
 +// What openpyxl writes: addresses alone, with the categories called numbers.
 +const series =
-+  `<ser><tx><strRef><f>'매출 &amp; 합계'!B1</f></strRef></tx>` +
++  `<barChart><ser><tx><strRef><f>'매출 &amp; 합계'!B1</f></strRef></tx>` +
 +  `<cat><numRef><f>'매출 &amp; 합계'!$A$2:$A$3</f></numRef></cat>` +
-+  `<val><numRef><f>'매출 &amp; 합계'!$B$2:$B$3</f></numRef></val></ser>`
++  `<val><numRef><f>'매출 &amp; 합계'!$B$2:$B$3</f></numRef></val></ser></barChart>`
 +
 +const filledSeries =
-+  `<ser><tx><strRef><f>'매출 &amp; 합계'!B1</f><strCache><ptCount val="1"/><pt idx="0"><v>금액</v></pt></strCache></strRef></tx>` +
-+  `<cat><strRef><f>'매출 &amp; 합계'!$A$2:$A$3</f><strCache><ptCount val="2"/>` +
-+  `<pt idx="0"><v>서울 &lt;본사&gt;</v></pt><pt idx="1"><v>부산</v></pt></strCache></strRef></cat>` +
++  `<barChart><ser><tx><strRef><f>'매출 &amp; 합계'!B1</f><strCache><ptCount val="1"/><pt idx="0"><v>금액</v></pt></strCache></strRef></tx>` +
++  `<cat><strLit><ptCount val="2"/><pt idx="0"><v>서울 &lt;본사&gt;</v></pt><pt idx="1"><v>부산</v></pt></strLit></cat>` +
 +  `<val><numRef><f>'매출 &amp; 합계'!$B$2:$B$3</f><numCache><formatCode>General</formatCode><ptCount val="2"/>` +
-+  `<pt idx="0"><v>1200.5</v></pt><pt idx="1"><v>300</v></pt></numCache></numRef></val></ser>`
++  `<pt idx="0"><v>1200.5</v></pt><pt idx="1"><v>300</v></pt></numCache></numRef></val></ser></barChart>`
++
++/** A chart of one series: its labels in column A and its numbers in column B. */
++function chart(type = "barChart", extra = "", values = "S!$B$2:$B$4") {
++  return (
++    `<${type}>${extra}<ser><cat><numRef><f>S!$A$2:$A$4</f></numRef></cat>` +
++    `<val><numRef><f>${values}</f></numRef></val></ser></${type}>`
++  )
++}
++
++/** Whether a chart fills from three labels and these numbers. */
++function fills(xml: string, values: readonly ChartCell[], labels: readonly ChartCell[] = ["a", "b", "c"].map(label)) {
++  return fillChart(xml, (_, range) => (range.left === 0 ? labels : values)) !== xml
++}
++
++const numbers = [amount(1), amount(2), amount(3)]
 +
 +describe("fillChart", () => {
 +  test("copies the names, the labels and the numbers of a chart that has only their addresses", () => {
 +    expect(fillChart(series, read)).toBe(filledSeries)
 +  })
 +
-+  test("leaves a chart with its own copy as it is", () => {
++  test("leaves a chart that holds any copy of its own", () => {
 +    expect(fillChart(filledSeries, () => [amount(1), amount(2)])).toBe(filledSeries)
++    expect(
++      fills(chart("barChart", `<tx><strRef><f>S!B1</f><strCache><pt idx="0"/></strCache></strRef></tx>`), numbers),
++    ).toBe(false)
 +  })
 +
 +  test("keeps the prefix of the chart's elements, and fills an empty copy", () => {
-+    const xml = `<c:val><c:numRef><c:f>S!A1</c:f><c:numCache><c:ptCount val="0"/></c:numCache></c:numRef></c:val>`
++    const xml = `<c:pieChart><c:val><c:numRef><c:f>S!A1</c:f><c:numCache><c:ptCount val="0"/></c:numCache></c:numRef></c:val></c:pieChart>`
 +
 +    expect(fillChart(xml, () => [amount(7)])).toBe(
-+      `<c:val><c:numRef><c:f>S!A1</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="1"/>` +
-+        `<c:pt idx="0"><c:v>7</c:v></c:pt></c:numCache></c:numRef></c:val>`,
++      `<c:pieChart><c:val><c:numRef><c:f>S!A1</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="1"/>` +
++        `<c:pt idx="0"><c:v>7</c:v></c:pt></c:numCache></c:numRef></c:val></c:pieChart>`,
 +    )
 +  })
 +
-+  test("leaves a gap for a blank cell", () => {
-+    const filled = fillChart(`<val><numRef><f>S!A1:A3</f></numRef></val>`, () => [amount(1), blank, amount(3)])
++  test("labels dates and years as the sheet shows them", () => {
++    const dates = [amount(46054, "2026-02"), amount(46082, "2026-03"), amount(46113, "2026-04")]
 +
-+    expect(filled).toContain(`<ptCount val="3"/><pt idx="0"><v>1</v></pt><pt idx="2"><v>3</v></pt>`)
++    expect(fillChart(chart(), (_, range) => (range.left === 0 ? dates : numbers))).toContain(
++      `<cat><strLit><ptCount val="3"/><pt idx="0"><v>2026-02</v></pt>`,
++    )
 +  })
 +
-+  test("shows numbered categories as the sheet does, and keeps numbers on a date axis and in a scatter chart", () => {
-+    const cells = () => [amount(46000, "2025-12-09")]
-+    const categories = `<cat><numRef><f>S!A1</f></numRef></cat>`
-+
-+    expect(fillChart(categories, cells)).toContain(`<strCache><ptCount val="1"/><pt idx="0"><v>2025-12-09</v></pt>`)
-+    expect(fillChart(`${categories}<dateAx></dateAx>`, cells)).toContain("<v>46000</v>")
-+    expect(fillChart(`<xVal><numRef><f>S!A1</f></numRef></xVal>`, cells)).toContain("<v>46000</v>")
++  test("leaves charts the engine does not draw as Excel does", () => {
++    expect(
++      ["barChart", "lineChart", "areaChart", "pieChart", "doughnutChart"].every((type) => fills(chart(type), numbers)),
++    ).toBe(true)
++    expect(
++      ["surfaceChart", "stockChart", "ofPieChart", "radarChart", "bar3DChart", "scatterChart"].some((type) =>
++        fills(chart(type), numbers),
++      ),
++    ).toBe(false)
++    expect(fills(chart() + chart("lineChart"), numbers)).toBe(false)
++    expect(fills(chart() + "<dateAx></dateAx>", numbers)).toBe(false)
++    expect(fills(chart("barChart", `<grouping val="percentStacked"/>`), numbers)).toBe(false)
 +  })
 +
-+  test("leaves a reference it cannot read, and one to blank cells", () => {
-+    const xml = `<val><numRef><f>Missing!A1:A2</f></numRef></val>`
++  test("leaves a chart with cells Excel treats in a way of its own", () => {
++    expect(fills(chart(), [amount(1), label("없음"), amount(3)])).toBe(false)
++    expect(fills(chart(), [amount(1), failed, amount(3)])).toBe(false)
++    expect(fills(chart(), [blank, blank, blank])).toBe(false)
++    expect(fills(chart("pieChart"), [amount(1), amount(-2), amount(3)])).toBe(false)
++    // A missing bar is no bar, but a line may break or bridge the gap.
++    expect(fills(chart(), [amount(1), blank, amount(3)])).toBe(true)
++    expect(fills(chart("lineChart"), [amount(1), blank, amount(3)])).toBe(false)
++  })
 +
-+    expect(fillChart(xml, read)).toBe(xml)
-+    expect(fillChart(xml, () => [blank, blank])).toBe(xml)
++  test("leaves the whole chart when one reference is in doubt", () => {
++    // Hidden cells, a missing sheet, a block of cells, a name, and labels that do not pair with the numbers.
++    expect(fillChart(series, (sheet, range) => (range.left === 0 ? undefined : read(sheet, range)))).toBe(series)
++    expect(fills(chart("barChart", "", "S!$B$2:$C$4"), numbers)).toBe(false)
++    expect(fills(chart("barChart", "", "Amounts"), numbers)).toBe(false)
++    expect(fills(chart(), [...numbers, amount(4)])).toBe(false)
 +  })
 +})
 +
@@ -208,26 +244,39 @@ index 00000000..4b6b3043
 +}
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-charts.ts b/packages/gui-plugins/src/microsoft-office/sheet-charts.ts
 new file mode 100644
-index 00000000..5e946fad
+index 00000000..d73038cb
 --- /dev/null
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-charts.ts
-@@ -0,0 +1,293 @@
+@@ -0,0 +1,357 @@
 +import type { CellRange } from "@betteroffice/xlsx/headless"
 +import { parseRange } from "./sheet-cells"
 +
-+// MultiCode: the engine draws a chart only from the copy of its cells that Excel saves inside the chart. openpyxl and
-+// other tools save the cells' addresses alone, and such a chart came out as an empty box. Excel reads the cells instead,
-+// so this writes them into the charts that lack the copy, in memory, before the engine opens the file.
++// MultiCode: the engine draws a chart only when it holds the copy of its cells that Excel saves inside the chart.
++// openpyxl and other tools save the cells' addresses alone, and such a chart came out as an empty box. This writes the
++// copy into those charts, in memory, before the engine opens the file.
++//
++// A wrong chart is worse than an empty one, so a chart is filled whole or not at all, and only a plain one whose every
++// reference reads as Excel would read it. Any doubt leaves the chart, and the file, as they were.
 +
-+/** A cell as a chart needs it: its number, if it has one, and its text as the sheet shows it. */
-+export type ChartCell = { readonly number: number | undefined; readonly text: string; readonly isText: boolean }
++/** A cell as a chart needs it. `other` is an error or a truth value, which a chart does not draw as it stands. */
++export type ChartCell = {
++  readonly kind: "number" | "text" | "empty" | "other"
++  readonly number: number | undefined
++  /** The cell's text as the sheet shows it. */
++  readonly text: string
++}
 +
-+/** Reads a range of the sheet with this name; undefined when the sheet or the cells cannot be read. */
++/** Reads a range of the sheet with this name; undefined when its cells cannot be read or some of them are hidden. */
 +export type ReadChartCells = (sheet: string, range: CellRange) => readonly ChartCell[] | undefined
 +
-+/** A chart part larger than this keeps what it has: charts without saved cells are a few kilobytes. */
++/** A larger file opens as it is: filling its charts means opening it twice. */
++const maxFile = 20 * 1024 * 1024
++/** A chart part larger than this stays as it is: charts without saved cells are a few kilobytes. */
 +const maxPart = 2 * 1024 * 1024
 +const maxCells = 10_000
++
++/** The charts the engine draws as Excel does from plain columns of labels and numbers. */
++const plain: ReadonlySet<string> = new Set(["barChart", "lineChart", "areaChart", "pieChart", "doughnutChart"])
 +
 +const reference = /<((?:[\w.-]+:)?)(numRef|strRef)>([\s\S]*?)<\/\1\2>/g
 +
@@ -236,7 +285,7 @@ index 00000000..5e946fad
 + * not an archive this understands. Nothing is read from the sheets unless a chart needs it.
 + */
 +export async function fillCharts(file: Uint8Array, read: ReadChartCells): Promise<Uint8Array<ArrayBuffer> | undefined> {
-+  const archive = readArchive(file)
++  const archive = file.length <= maxFile ? readArchive(file) : undefined
 +
 +  if (!archive) return undefined
 +
@@ -257,40 +306,91 @@ index 00000000..5e946fad
 +  return filled.size > 0 ? writeArchive(file, archive, filled) : undefined
 +}
 +
-+/** One chart's XML with the cells copied into each reference that has none. */
++/** A chart's XML with the cells copied into it; the same XML unless all of it can be filled for certain. */
 +export function fillChart(xml: string, read: ReadChartCells) {
-+  const dated = /<(?:[\w.-]+:)?dateAx>/.test(xml)
++  const types = [...xml.matchAll(/<(?:[\w.-]+:)?(\w+Chart)>/g)].map((match) => match[1])
++  const type = types[0]
 +
-+  return xml.replace(reference, (whole, prefix: string, kind: string, body: string, offset: number) => {
-+    // A copy with even one point is Excel's own.
-+    if (/<(?:[\w.-]+:)?pt[\s>]/.test(body)) return whole
++  if (types.length !== 1 || !type || !plain.has(type)) return xml
 +
-+    const formula = /<(?:[\w.-]+:)?f>([^<]*)<\/(?:[\w.-]+:)?f>/.exec(body)?.[1]
-+    const target = formula === undefined ? undefined : parseReference(unescape(formula))
-+    const cells = target && read(target.sheet, target.range)
++  // A copy with even one point is Excel's own. Labels in levels, date axes, stacks and charts in charts are not plain.
++  if (/<(?:[\w.-]+:)?(?:pt|multiLvlStrRef|dateAx|errBars|trendline)[\s>]/.test(xml)) return xml
 +
-+    if (!cells?.length) return whole
++  if (/<(?:[\w.-]+:)?grouping\s+val="(?:stacked|percentStacked)"/.test(xml)) return xml
 +
-+    const role = /<(?:[\w.-]+:)?(cat|xVal)>\s*$/.exec(xml.slice(Math.max(0, offset - 80), offset))?.[1]
-+    // openpyxl calls every category a number. They are labels, shown as the sheet shows them, but on a date axis.
-+    const labels = kind === "strRef" || (role === "cat" && !dated) || (!!role && cells.some((cell) => cell.isText))
-+    const tag = (name: string, content: string) => `<${prefix}${name}>${content}</${prefix}${name}>`
++  const references = [...xml.matchAll(reference)].map((match) => fillReference(xml, match, type, read))
 +
-+    const points = cells.flatMap((cell, index) => {
-+      const value = labels ? cell.text : cell.number === undefined ? "" : String(cell.number)
++  if (references.some((filled) => !filled)) return xml
 +
-+      return value === "" ? [] : [`<${prefix}pt idx="${index}">${tag("v", escape(value))}</${prefix}pt>`]
-+    })
++  const lengths = new Set(references.flatMap((filled) => (filled?.points === undefined ? [] : [filled.points])))
 +
-+    // A range of blank cells has nothing to draw.
-+    if (points.length === 0) return whole
++  // Labels and numbers of different lengths are paired in ways of Excel's own.
++  if (lengths.size !== 1) return xml
 +
-+    const copied = `<${prefix}ptCount val="${cells.length}"/>${points.join("")}`
++  return references.reduceRight(
++    (text, filled) => (filled ? text.slice(0, filled.start) + filled.xml + text.slice(filled.end) : text),
++    xml,
++  )
++}
 +
-+    if (labels) return tag("strRef", tag("f", formula ?? "") + tag("strCache", copied))
++/** One reference with its cells, and how many points it gives the chart; undefined when it is not certain. */
++function fillReference(xml: string, match: RegExpExecArray, type: string, read: ReadChartCells) {
++  const [whole, prefix = "", , body = ""] = match
++  const start = match.index
++  const end = start + whole.length
++  const role = /<(?:[\w.-]+:)?(tx|cat|val)>\s*$/.exec(xml.slice(Math.max(0, start - 80), start))?.[1]
++  const formula = /<(?:[\w.-]+:)?f>([^<]*)<\/(?:[\w.-]+:)?f>/.exec(body)?.[1]
++  const target = formula === undefined ? undefined : parseReference(unescape(formula))
 +
-+    return tag("numRef", tag("f", formula ?? "") + tag("numCache", tag("formatCode", "General") + copied))
-+  })
++  if (!role || formula === undefined || !target) return undefined
++
++  const range = target.range
++
++  if (range.top !== range.bottom && range.left !== range.right) return undefined
++
++  const cells = read(target.sheet, range)
++
++  if (!cells?.length || cells.some((cell) => cell.kind === "other")) return undefined
++
++  const tag = (name: string, content: string) => `<${prefix}${name}>${content}</${prefix}${name}>`
++
++  const copy = (values: readonly string[]) =>
++    `<${prefix}ptCount val="${values.length}"/>${values
++      .flatMap((value, index) =>
++        value === "" ? [] : [`<${prefix}pt idx="${index}">${tag("v", escape(value))}</${prefix}pt>`],
++      )
++      .join("")}`
++
++  if (role === "tx") {
++    if (cells.length !== 1) return undefined
++
++    const texts = cells.map((cell) => cell.text)
++
++    return { start, end, points: undefined, xml: tag("strRef", tag("f", formula) + tag("strCache", copy(texts))) }
++  }
++
++  // Written out instead of referred to: the engine reads a reference again by itself, and shows a date as its number.
++  if (role === "cat")
++    return { start, end, points: cells.length, xml: tag("strLit", copy(cells.map((cell) => cell.text))) }
++
++  const round = type === "pieChart" || type === "doughnutChart"
++  const gaps = round || type === "barChart"
++  const numbers = cells.map((cell) => cell.number)
++
++  // Excel draws text as zero, a gap in a line by a setting of its own, and a negative slice as a positive one.
++  if (cells.some((cell) => cell.kind === "text" || (cell.kind === "empty" && !gaps))) return undefined
++
++  if (!cells.some((cell) => cell.kind === "number") || (round && numbers.some((value) => (value ?? 0) < 0)))
++    return undefined
++
++  const values = copy(numbers.map((value) => (value === undefined ? "" : String(value))))
++
++  return {
++    start,
++    end,
++    points: cells.length,
++    xml: tag("numRef", tag("f", formula) + tag("numCache", tag("formatCode", "General") + values)),
++  }
 +}
 +
 +/** The sheet and cells of a formula such as `'1분기 실적'!$B$2:$B$6`; undefined for anything but one plain range. */
@@ -638,7 +738,7 @@ index 9b98f5ee..931f6232 100644
   * A frame split into `split` tiles a side, each under the engine's cap. A tile past the first along an axis asks for
   * the frozen panes too, as every viewport has them, so the cells past them start just before its seam.
 diff --git a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
-index 615bd3d0..8b53e2e8 100644
+index 615bd3d0..9b257317 100644
 --- a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
 +++ b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
 @@ -9,6 +9,7 @@ import {
@@ -658,7 +758,7 @@ index 615bd3d0..8b53e2e8 100644
      const info = workbook.sheetInfo()
  
      state.opened = { workbook, sheetIds: info.sheetIds, info, ends: new Map(), surface: new OffscreenCanvas(1, 1) }
-@@ -131,6 +132,35 @@ serveWorker<SheetMethods>({
+@@ -131,6 +132,50 @@ serveWorker<SheetMethods>({
    },
  })
  
@@ -666,18 +766,33 @@ index 615bd3d0..8b53e2e8 100644
 +async function openWithCharts(bytes: Uint8Array) {
 +  const workbook = openWorkbook(bytes)
 +  const info = workbook.sheetInfo()
++  const layouts = new Map<number, SheetLayout["hidden"]>()
 +
 +  const filled = await fillCharts(bytes, (name, range) => {
 +    const sheet = info.sheetNames.findIndex((candidate) => candidate.toLowerCase() === name.toLowerCase())
 +
 +    if (sheet < 0) return undefined
 +
++    // Excel leaves hidden cells out of a chart.
++    const hidden = layouts.get(sheet) ?? layout(workbook, sheet).hidden
++
++    layouts.set(sheet, hidden)
++
++    if (
++      hidden.rows.some((span) => span.start <= range.bottom && span.end >= range.top) ||
++      hidden.columns.some((span) => span.start <= range.right && span.end >= range.left)
++    )
++      return undefined
++
 +    return read({ workbook, sheetIds: info.sheetIds }, sheet, range)
 +      ?.flat()
 +      .map((cell) => ({
++        kind:
++          cell.value.kind === "number" || cell.value.kind === "text" || cell.value.kind === "empty"
++            ? cell.value.kind
++            : "other",
 +        number: cell.value.kind === "number" ? cell.value.value : undefined,
 +        text: cell.displayText,
-+        isText: cell.value.kind === "text",
 +      }))
 +    // Without the cells the charts stay empty, which is no reason not to show the sheet.
 +  }).catch(() => undefined)
@@ -694,7 +809,7 @@ index 615bd3d0..8b53e2e8 100644
  function required() {
    if (!state.opened) throw new Error("The worker holds no workbook")
  
-@@ -218,7 +248,7 @@ function measureEnd(
+@@ -218,7 +263,7 @@ function measureEnd(
  }
  
  /** The cells of a range on a sheet as the engine reads them, row by row; undefined when it cannot. */
