@@ -1,0 +1,698 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 09:55:27 +0900
+Subject: [PATCH 64/64] MoruDesk: the Excel preview never cuts the front off a
+ number wider than its column
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../sheet-frame-machine.test.ts               |   1 +
+ .../src/microsoft-office/sheet-frame.test.ts  | 118 ++++++++++++++-
+ .../src/microsoft-office/sheet-frame.ts       | 135 ++++++++++++++++--
+ .../microsoft-office/sheet-numbers.test.ts    |  55 +++++++
+ .../src/microsoft-office/sheet-numbers.ts     |  59 ++++++++
+ .../src/microsoft-office/sheet-protocol.ts    |   5 +
+ .../src/microsoft-office/spreadsheet.tsx      |  25 +++-
+ .../microsoft-office/spreadsheet.worker.ts    |  76 +++++++++-
+ 8 files changed, 450 insertions(+), 24 deletions(-)
+ create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
+ create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
+
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts
+index 8dbe18be..8df7d99e 100644
+--- a/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts
++++ b/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts
+@@ -35,6 +35,7 @@ const frame = (viewport: SheetViewport, end?: { x: number; y: number }): SheetFr
+   viewport,
+   grid: undefined,
+   hyperlinks: [],
++  cut: [],
+   frozen: { width: 0, height: 0 },
+   end,
+ })
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
+index 8754b174..8f14d059 100644
+--- a/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
++++ b/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, test } from "bun:test"
+ import type { DisplayList } from "@betteroffice/xlsx"
+-import { fitChartText } from "./sheet-frame"
++import type { CellAddr } from "@betteroffice/xlsx/headless"
++import { fitChartText, fitNumbers, type ReadNumbers } from "./sheet-frame"
+ 
+ /** Measures every character as wide as the font is high, and keeps the fonts it was given. */
+ function ruler() {
+@@ -55,3 +56,118 @@ describe("fitChartText", () => {
+     ])
+   })
+ })
++
++/** Columns of 64 pixels and rows of 20. The second column is partly behind a frozen first one, and two are skipped. */
++const grid = {
++  startRow: 0,
++  startCol: 0,
++  rowOffsets: [0, 20, 40],
++  colOffsets: [0, 64, 98, 162, 226],
++  colIndices: [0, 3, 4, 5],
++}
++
++function cell(input: {
++  readonly text: string
++  readonly x: number
++  readonly width: number
++  readonly align?: "left" | "right" | "center"
++}) {
++  return {
++    op: "text" as const,
++    x: input.x,
++    y: 14,
++    text: input.text,
++    fontSize: 7.5,
++    color: "#000000",
++    align: input.align ?? ("right" as const),
++    clip: { x: input.x, y: 0, w: input.width, h: 20 },
++  }
++}
++
++/** Fits cells ten pixels a character against the numbers at their columns, each 64 pixels wide. */
++function fit(commands: DisplayList["commands"], numbers: Record<number, string>) {
++  const asked: CellAddr[] = []
++
++  const read: ReadNumbers = (cells) => {
++    asked.push(...cells)
++
++    return cells.map((cell) => {
++      const text = numbers[cell.col]
++
++      return text ? { text, value: 1234567890, general: false, column: 64 } : undefined
++    })
++  }
++
++  // SAFETY: only the grid and the commands are read.
++  const fitted = fitNumbers(ruler(), { width: 226, height: 40, commands, grid } as DisplayList, read)
++
++  return {
++    asked,
++    cut: fitted.cut,
++    texts: fitted.list.commands.map((command) => (command.op === "text" ? command.text : undefined)),
++  }
++}
++
++describe("fitNumbers", () => {
++  const long = "1,234,567,890"
++
++  test("fills a cell too narrow for its number with # signs, whatever its alignment, and keeps the number", () => {
++    for (const align of ["left", "right", "center"] as const) {
++      const fitted = fit([cell({ text: long, x: 0, width: 64, align })], { 0: long })
++
++      expect(fitted.texts).toEqual(["######"])
++      expect(fitted.cut).toEqual([{ row: 0, col: 0, text: long }])
++    }
++  })
++
++  test("leaves text, aligned as a number or not, and what a chart draws", () => {
++    const commands = [
++      cell({ text: "1234567890123", x: 0, width: 64 }),
++      // Spreads to the left over the blank cell it starts in.
++      cell({ text: "1234567890123", x: 98, width: 128 - 20 }),
++      { ...cell({ text: long, x: 0, width: 64 }), chart: true },
++    ]
++
++    const fitted = fit(commands, {})
++
++    expect(fitted.texts).toEqual(["1234567890123", "1234567890123", long])
++    expect(fitted.cut).toEqual([])
++  })
++
++  test("fits numbers of one length alike in a font with a narrow 1", () => {
++    const context = ruler()
++    // SAFETY: only the width is read.
++    const measureText = (text: string) => ({ width: text.replace(/1/g, "").length * 10 }) as TextMetrics
++    const commands = ["11111111", "88888888"].map((text) => cell({ text, x: 0, width: 64 }))
++    // SAFETY: only the grid and the commands are read.
++    const list = { width: 226, height: 40, commands, grid } as DisplayList
++
++    const read: ReadNumbers = () =>
++      ["11111111", "88888888"].map((text) => ({ text, value: Number(text), general: false, column: undefined }))
++
++    const fitted = fitNumbers({ font: context.font, measureText }, list, read)
++
++    expect(fitted.list.commands.map((command) => command.op === "text" && command.text)).toEqual(["######", "######"])
++  })
++
++  test("does not ask for cells whose text fits", () => {
++    expect(fit([cell({ text: "123", x: 0, width: 64 })], { 0: "123" }).asked).toEqual([])
++  })
++
++  test("goes by the whole cell where a frozen pane covers part of it", () => {
++    const commands = [cell({ text: "12345", x: 64, width: 34 })]
++
++    expect(fit(commands, { 3: "12345" })).toEqual({
++      asked: [{ row: 0, col: 3 }],
++      cut: [],
++      texts: ["12345"],
++    })
++  })
++
++  test("goes by the cells merged with it, past the screen's edge too", () => {
++    expect(fit([cell({ text: long, x: 98, width: 132 })], { 4: long }).texts).toEqual([long])
++    expect(fit([cell({ text: `${long},123,456`, x: 162, width: 132 })], { 5: `${long},123,456` }).texts).toEqual([
++      "#############",
++    ])
++  })
++})
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
+index 931f6232..e361bd50 100644
+--- a/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
++++ b/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
+@@ -1,7 +1,9 @@
+ import { paintDisplayList, type DisplayList, type GridMeta, type WorkbookHandle } from "@betteroffice/xlsx"
++import type { CellAddr } from "@betteroffice/xlsx/headless"
+ import { attempt } from "./sheet-cells"
++import { fitNumber, type CellNumber } from "./sheet-numbers"
+ import { frozenSize } from "./sheet-paint"
+-import type { SheetViewport } from "./sheet-protocol"
++import type { CutNumber, SheetViewport } from "./sheet-protocol"
+ 
+ // The workbook worker's frames: the display lists of one viewport, split into tiles where the engine refuses it whole,
+ // and their painting.
+@@ -18,6 +20,21 @@ const seamOverlap = 8
+ /** The least a chart's text shrinks to, as a share of its size: what is still too long is cut off. */
+ const smallest = 0.6
+ 
++/** How far a cell's text keeps from the edge it is aligned to, as the engine draws it, in CSS pixels. */
++const inset = 2
++
++/**
++ * The numbers at some cells, each with its column's whole width where frozen panes may cover part of it; undefined for
++ * a cell that holds no number.
++ */
++export type ReadNumbers = (
++  cells: readonly CellAddr[],
++) => readonly ((CellNumber & { readonly column: number | undefined }) | undefined)[]
++
++type Ruler = Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">
++
++type TextCommand = Extract<DisplayList["commands"][number], { readonly op: "text" }>
++
+ /** Part of a frame: its display list, where its origin sits in the frame, and where it starts to show. */
+ type Tile = {
+   readonly list: DisplayList
+@@ -73,13 +90,17 @@ export function drawFrame(
+ 
+ /**
+  * Draws a frame's tiles with the cells' top-left corner at `origin`, in device pixels, each tile from its seam on, so a
+- * tile covers the panes it repeats.
++ * tile covers the panes it repeats. Gives the numbers it could not write whole.
+  */
+ export function paintFrame(
+   context: OffscreenCanvasRenderingContext2D,
+   frame: Frame,
+-  input: { readonly ratio: number; readonly origin: { readonly x: number; readonly y: number } },
+-) {
++  input: {
++    readonly ratio: number
++    readonly origin: { readonly x: number; readonly y: number }
++    readonly numbers: ReadNumbers
++  },
++): CutNumber[] {
+   const ratio = input.ratio
+   const origin = input.origin
+   // SAFETY: the painter draws through the members a worker's 2D context shares with the window's. Only the window's
+@@ -87,11 +108,16 @@ export function paintFrame(
+   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
+   const painter = context as unknown as CanvasRenderingContext2D
+ 
+-  frame.tiles.forEach((tile) => {
++  return frame.tiles.flatMap((tile) => {
+     const at = { x: origin.x + tile.x * ratio, y: origin.y + tile.y * ratio }
+-    const list = fitChartText(context, tile.list)
++    const fitted = fitNumbers(context, fitChartText(context, tile.list), input.numbers)
++    const list = fitted.list
+ 
+-    if (tile.clipX === 0 && tile.clipY === 0) return paintDisplayList(painter, list, ratio, at)
++    if (tile.clipX === 0 && tile.clipY === 0) {
++      paintDisplayList(painter, list, ratio, at)
++
++      return fitted.cut
++    }
+ 
+     context.save()
+     context.setTransform(1, 0, 0, 1, 0, 0)
+@@ -105,6 +131,8 @@ export function paintFrame(
+     context.clip()
+     paintDisplayList(painter, list, ratio, at)
+     context.restore()
++
++    return fitted.cut
+   })
+ }
+ 
+@@ -113,19 +141,13 @@ export function paintFrame(
+  * passes it. In a wider font, on a computer without Calibri, an axis then read 2500000 for 25000000. Such text shrinks
+  * to its box instead.
+  */
+-export function fitChartText(
+-  context: Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">,
+-  list: DisplayList,
+-) {
++export function fitChartText(context: Ruler, list: DisplayList) {
+   const font = context.font
+ 
+   const commands = list.commands.map((command) => {
+     if (command.op !== "text" || !command.chart || !command.clip || !command.text) return command
+ 
+-    // As the painter sets it: sizes are in points.
+-    const style = `${command.italic ? "italic " : ""}${command.bold ? "bold " : ""}`
+-
+-    context.font = `${style}${(command.fontSize * 4) / 3}px ${command.fontFamily ?? "sans-serif"}`
++    context.font = textFont(command)
+ 
+     const width = context.measureText(command.text).width
+ 
+@@ -139,6 +161,89 @@ export function fitChartText(
+   return { ...list, commands }
+ }
+ 
++/**
++ * MultiCode: writes every number that passes its cell's edge so that it fits, as `fitNumber` does, and lists those not
++ * written whole. Text stays as the engine draws it, whatever its alignment: only the cells tell it from a number.
++ */
++export function fitNumbers(context: Ruler, list: DisplayList, read: ReadNumbers) {
++  const font = context.font
++
++  const wide = list.commands.flatMap((command, index) => {
++    if (command.op !== "text" || command.chart || !command.clip || !command.text) return []
++
++    context.font = textFont(command)
++
++    if (numberWidth(context, command.text) <= command.clip.w - inset) return []
++
++    const place = list.grid && placeOf(command.clip, list.grid)
++
++    return place ? [{ command: { ...command, clip: command.clip }, index, place }] : []
++  })
++
++  const numbers = wide.length ? read(wide.map((text) => text.place.cell)) : []
++  const commands = [...list.commands]
++
++  const cut = wide.flatMap(({ command, index, place }, position) => {
++    const number = numbers[position]
++
++    // Text that spreads over blank cells starts in one of them, which holds no number.
++    if (!number || number.text !== command.text) return []
++
++    context.font = textFont(command)
++
++    // The whole cell counts, not the part of its first column that a frozen pane leaves in sight.
++    const width = command.clip.w + Math.max(0, (number.column ?? 0) - place.shown)
++    const drawn = fitNumber(number, width - inset, (text) => numberWidth(context, text))
++
++    commands[index] = { ...command, text: drawn.text, fontSize: command.fontSize * drawn.scale }
++
++    return drawn.text === command.text ? [] : [{ ...place.cell, text: command.text }]
++  })
++
++  context.font = font
++
++  return { list: { ...list, commands }, cut }
++}
++
++/**
++ * The cell a text is cut off at, by where the box it is cut to starts, and how much of the cell's column the grid
++ * shows; undefined when the box starts at no cell, as a merged one that starts past the screen's edge does.
++ */
++function placeOf(clip: NonNullable<TextCommand["clip"]>, grid: GridMeta) {
++  const near = (edge: number) => (offset: number) => Math.abs(offset - edge) < 0.05
++  // A hidden track starts where the one after it does.
++  const left = grid.colOffsets.findLastIndex(near(clip.x))
++  const top = grid.rowOffsets.findLastIndex(near(clip.y))
++
++  if (left < 0 || top < 0 || left === grid.colOffsets.length - 1) return undefined
++
++  return {
++    cell: {
++      row: grid.rowIndices?.[top] ?? grid.startRow + top,
++      col: grid.colIndices?.[left] ?? grid.startCol + left,
++    },
++    shown: grid.colOffsets[left + 1] - grid.colOffsets[left],
++  }
++}
++
++/**
++ * A number's width with every digit as wide as a 0, as Excel counts it. In a font with a narrow 1, numbers of one length
++ * would otherwise come out in different sizes, and some of them shorter, down one column.
++ */
++function numberWidth(context: Ruler, text: string) {
++  return context.measureText(text.replace(/\d/g, "0")).width
++}
++
++/** A text's font as the painter sets it: sizes are in points, and only a cell's font is quoted. */
++function textFont(command: TextCommand) {
++  const style = `${command.italic ? "italic " : ""}${command.bold ? "bold " : ""}`
++  const family = command.fontFamily
++
++  const families = command.chart || !family ? (family ?? "sans-serif") : `"${family.replace(/"/g, '\\"')}", sans-serif`
++
++  return `${style}${(command.fontSize * 4) / 3}px ${families}`
++}
++
+ /**
+  * A frame split into `split` tiles a side, each under the engine's cap. A tile past the first along an axis asks for
+  * the frozen panes too, as every viewport has them, so the cells past them start just before its seam.
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
+new file mode 100644
+index 00000000..c6c11be8
+--- /dev/null
++++ b/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
+@@ -0,0 +1,55 @@
++import { describe, expect, test } from "bun:test"
++import { fitNumber } from "./sheet-numbers"
++
++/** Measures every character as ten pixels wide. */
++const measure = (text: string) => text.length * 10
++
++const general = (value: number, text = String(value)) => ({ text, value, general: true })
++
++const formatted = (text: string, value = 1) => ({ text, value, general: false })
++
++describe("fitNumber", () => {
++  test("leaves a number that fits", () => {
++    expect(fitNumber(formatted("1,234,567"), 90, measure)).toEqual({ text: "1,234,567", scale: 1 })
++    expect(fitNumber(general(0.5), 90, measure)).toEqual({ text: "0.5", scale: 1 })
++  })
++
++  test("shrinks a number a little too wide, whole", () => {
++    expect(fitNumber(formatted("1,234,567,890"), 117, measure)).toEqual({ text: "1,234,567,890", scale: 0.9 })
++    expect(fitNumber(general(1234567890), 80, measure)).toEqual({ text: "1234567890", scale: 0.8 })
++  })
++
++  test("fills the cell with # signs for a number, an amount or a date that is too wide", () => {
++    for (const text of ["1,234,567,890", "₩1,234,567,890", " ₩1,234,567,890 ", "1,234,567,890원", "2025년 12월 09일"])
++      expect(fitNumber(formatted(text), 64, measure)).toEqual({ text: "######", scale: 1 })
++  })
++
++  test("does not round a number whose format sets its decimals", () => {
++    expect(fitNumber(formatted("1234567.89", 1234567.89), 70, measure).text).toBe("#######")
++  })
++
++  test("drops the decimals that do not fit a number without a format", () => {
++    expect(fitNumber(general(1 / 3, "0.33333333333"), 60, measure)).toEqual({ text: "0.3333", scale: 1 })
++    expect(fitNumber(general(-12345678.9876, "-12345678.988"), 90, measure)).toEqual({ text: "-12345679", scale: 1 })
++    expect(fitNumber(general(2.0000000001, "2.0000000001"), 60, measure)).toEqual({ text: "2", scale: 1 })
++  })
++
++  test("shrinks what is left without decimals", () => {
++    expect(fitNumber(general(12345678.9876, "12345678.988"), 72, measure)).toEqual({ text: "12345679", scale: 0.9 })
++  })
++
++  test("writes a long number without a format as a power of ten, as Excel does", () => {
++    expect(fitNumber(general(1234567890), 75, measure).text).toBe("1.2E+09")
++    expect(fitNumber(general(-1234567890123, "-1.23457E+12"), 90, measure).text).toBe("-1.23E+12")
++    expect(fitNumber(general(0.000012345, "1.2345E-05"), 75, measure).text).toBe("1.2E-05")
++  })
++
++  test("never rounds a number to 0", () => {
++    expect(fitNumber(general(0.00012345, "0.00012345"), 40, measure).text).toBe("####")
++  })
++
++  test("draws one # sign in a cell too narrow for any", () => {
++    expect(fitNumber(formatted("1,234"), 3, measure).text).toBe("#")
++    expect(fitNumber(formatted("1,234"), -1, measure).text).toBe("#")
++  })
++})
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts b/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
+new file mode 100644
+index 00000000..fb272b6f
+--- /dev/null
++++ b/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
+@@ -0,0 +1,59 @@
++// MultiCode: numbers wider than their column. The engine cuts them off at the cell's edge, so 1234567890 read 34567890.
++// Excel never shows part of a number: it rounds what it may, and fills the cell with # signs where that is not enough.
++
++/** The least a number shrinks to, as a share of its size, before it is written shorter. */
++const smallest = 0.8
++
++/** A number as its cell holds it. */
++export type CellNumber = {
++  /** As the cell's format writes it. */
++  readonly text: string
++  readonly value: number
++  /** Whether the cell has no format of its own, so the number may be rounded to fit, as in Excel. */
++  readonly general: boolean
++}
++
++/**
++ * What to draw for a number in `room` pixels, and at what share of its size. `measure` gives a text's width at full
++ * size.
++ *
++ * A number a little too wide shrinks: the engine sizes columns for Calibri's narrow digits, so in another font numbers
++ * pass a column that fits them in Excel.
++ */
++export function fitNumber(number: CellNumber, room: number, measure: (text: string) => number) {
++  const scale = (text: string) => Math.min(1, room / measure(text))
++  const fits = (text: string) => scale(text) === 1
++
++  if (scale(number.text) >= smallest) return { text: number.text, scale: scale(number.text) }
++
++  const rounded = number.general ? fewerDecimals(number) : []
++  const short = rounded.find(fits)
++
++  if (short) return { text: short, scale: 1 }
++
++  const whole = rounded.at(-1)
++
++  if (whole && scale(whole) >= smallest) return { text: whole, scale: scale(whole) }
++
++  const power = number.general ? powers(number.value).find(fits) : undefined
++
++  return { text: power ?? "#".repeat(Math.max(1, Math.floor(room / measure("#")))), scale: 1 }
++}
++
++/** A number with ever fewer decimals, down to none; never as 0, which it is not. */
++function fewerDecimals(number: CellNumber) {
++  const decimals = /^-?\d+\.(\d+)$/.exec(number.text)?.[1].length ?? 0
++
++  return Array.from({ length: decimals }, (_, dropped) => number.value.toFixed(decimals - 1 - dropped))
++    .filter((text) => Number(text) !== 0)
++    .map((text) => (text.includes(".") ? text.replace(/\.?0+$/, "") : text))
++}
++
++/** A number as a power of ten, as Excel writes it, such as 1.23E+09, rounded to ever fewer digits, two at the least. */
++function powers(value: number) {
++  return [5, 4, 3, 2, 1].map((digits) => {
++    const [mantissa, exponent] = value.toExponential(digits).split("e")
++
++    return `${mantissa.replace(/\.?0+$/, "")}E${exponent[0]}${exponent.slice(1).padStart(2, "0")}`
++  })
++}
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts b/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts
+index b314b597..8b4c8720 100644
+--- a/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts
++++ b/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts
+@@ -48,6 +48,9 @@ export type SheetFrameRequest = {
+   readonly wider: SheetViewport | undefined
+ }
+ 
++/** A number its column is too narrow for, shown rounded or as # signs, and the whole of it as its format writes it. */
++export type CutNumber = { readonly row: number; readonly col: number; readonly text: string }
++
+ /** A painted frame: the bitmap and the little geometry the window needs to draw headers, select and follow links. */
+ export type SheetFrame = {
+   /** The cells, `offset` device pixels in from its top-left corner. */
+@@ -56,6 +59,8 @@ export type SheetFrame = {
+   readonly viewport: SheetViewport
+   readonly grid: GridMeta | undefined
+   readonly hyperlinks: readonly HyperlinkRegion[]
++  /** MultiCode: the numbers not shown whole, for their tooltips. */
++  readonly cut: readonly CutNumber[]
+   /** The frozen panes' size in the frame. */
+   readonly frozen: { readonly width: number; readonly height: number }
+   /** Where the sheet's last cell ends, past the frozen panes; undefined when the engine cannot tell. */
+diff --git a/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx b/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx
+index 4fbf61cf..69410e41 100644
+--- a/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx
++++ b/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx
+@@ -65,7 +65,7 @@ import {
+   type SheetPointerMoved,
+   type SheetPointerState,
+ } from "./sheet-pointer-machine"
+-import type { SheetFrameRequest, SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
++import type { CutNumber, SheetFrameRequest, SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
+ import { createOfficeWorker, type WorkerClient } from "./office-worker"
+ import { WorkerClosedError } from "./worker-rpc"
+ 
+@@ -302,8 +302,9 @@ function SpreadsheetGrid(props: {
+   let scroller: HTMLDivElement | undefined
+   let canvas: HTMLCanvasElement | undefined
+   let frame = 0
+-  // The frame on screen's grid and links where the screen shows them, which pointer hits and links read.
+-  let shown: { grid: GridMeta | undefined; links: DisplayList } | undefined
++  // The frame on screen's grid, links and cut numbers where the screen shows them, which pointer hits, links and
++  // tooltips read.
++  let shown: { grid: GridMeta | undefined; links: DisplayList; cut: readonly CutNumber[] } | undefined
+   // The pointer gesture: what a pointer that is down drags across, and the cell a click without a drag follows.
+   const [pointerState, setPointerState] = createSignal<SheetPointerState>(IDLE_SHEET_POINTER_STATE)
+ 
+@@ -473,7 +474,11 @@ function SpreadsheetGrid(props: {
+     const grid =
+       painted.frame.grid && shiftGrid(painted.frame.grid, frozen(), panes, { x: drawn.x - left, y: drawn.y - top })
+ 
+-    shown = { grid, links: { width: 0, height: 0, commands: [], hyperlinks: [...painted.frame.hyperlinks] } }
++    shown = {
++      grid,
++      links: { width: 0, height: 0, commands: [], hyperlinks: [...painted.frame.hyperlinks] },
++      cut: painted.frame.cut,
++    }
+ 
+     if (grid) {
+       const anchor = state.selection.anchor
+@@ -868,7 +873,7 @@ function SpreadsheetGrid(props: {
+     const over = cell && spot.x >= 0 && spot.y >= 0 ? cell : undefined
+     const link = over && linkAt(over)
+     const cursor = over ? (link ? "pointer" : "cell") : "default"
+-    const title = link ? linkTitle(link) : undefined
++    const title = link ? linkTitle(link) : over && cutAt(over)
+ 
+     if (cursor !== state.hover.cursor) setState("hover", "cursor", cursor)
+ 
+@@ -895,6 +900,16 @@ function SpreadsheetGrid(props: {
+   // A cancelled pointer, or one whose capture another element or the window took, ends its drag.
+   const cancel = (event: PointerEvent) => dispatchPointer({ type: "pointer.cancelled", pointerId: event.pointerId })
+ 
++  // MultiCode: a number its column is too narrow for, whole, as Excel's tooltip shows it. The preview's columns cannot
++  // be widened, so this is how to read one. A merged cell's number sits on its first cell.
++  const cutAt = (cell: CellAddr) => {
++    if (!shown?.cut.length) return undefined
++
++    const origin = at(cell).anchor
++
++    return shown.cut.find((number) => number.row === origin.row && number.col === origin.col)?.text.trim()
++  }
++
+   // The followable link on a cell; a merged cell's link sits on its first cell.
+   const linkAt = (cell: CellAddr): HyperlinkRegion | undefined => {
+     if (!shown) return undefined
+diff --git a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
+index 9b257317..48238a2e 100644
+--- a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
++++ b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
+@@ -10,7 +10,7 @@ import {
+ import type { CellRange } from "@betteroffice/xlsx/headless"
+ import { anchorRange, attempt, lastCell, parseRange, parseSpans } from "./sheet-cells"
+ import { fillCharts } from "./sheet-charts"
+-import { drawFrame, paintFrame } from "./sheet-frame"
++import { drawFrame, paintFrame, type ReadNumbers } from "./sheet-frame"
+ import { activateSheet, showSheet } from "./sheet-activate"
+ import { frozenSize } from "./sheet-paint"
+ import type { SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
+@@ -27,6 +27,8 @@ type Opened = {
+   info: SheetInfo
+   /** Where each sheet's last cell ends, by sheet and frozen panes' size; measured once, as it costs a frame. */
+   readonly ends: Map<string, { readonly x: number; readonly y: number } | undefined>
++  /** The whole widths of columns seen partly behind frozen ones, by sheet and column. */
++  readonly widths: Map<string, number | undefined>
+   /** The one canvas every frame paints on and hands over as a bitmap. */
+   readonly surface: OffscreenCanvas
+ }
+@@ -45,7 +47,14 @@ serveWorker<SheetMethods>({
+     const workbook = await openWithCharts(new Uint8Array(input.bytes))
+     const info = workbook.sheetInfo()
+ 
+-    state.opened = { workbook, sheetIds: info.sheetIds, info, ends: new Map(), surface: new OffscreenCanvas(1, 1) }
++    state.opened = {
++      workbook,
++      sheetIds: info.sheetIds,
++      info,
++      ends: new Map(),
++      widths: new Map(),
++      surface: new OffscreenCanvas(1, 1),
++    }
+ 
+     const tabs = visibleTabs(workbook, info)
+     // A workbook saved on a hidden sheet opens on the first visible one, as Excel does.
+@@ -85,7 +94,11 @@ serveWorker<SheetMethods>({
+ 
+     if (!context) return undefined
+ 
+-    paintFrame(context, drawn, { ratio: input.ratio, origin: input.offset })
++    const cut = paintFrame(context, drawn, {
++      ratio: input.ratio,
++      origin: input.offset,
++      numbers: numbersOf(opened, input.sheet),
++    })
+ 
+     const bitmap = surface.transferToImageBitmap()
+     const grid = drawn.list.grid
+@@ -97,6 +110,7 @@ serveWorker<SheetMethods>({
+         viewport: drawn.viewport,
+         grid,
+         hyperlinks: drawn.list.hyperlinks ?? [],
++        cut,
+         frozen: panes,
+         end: end(opened, input.sheet, panes),
+       },
+@@ -274,6 +288,62 @@ function read(opened: Pick<Opened, "workbook" | "sheetIds">, sheet: number, rang
+   return result?.ok ? result.ranges[0]?.cells : undefined
+ }
+ 
++/** Reads the numbers of the active sheet's cells. */
++function numbersOf(opened: Opened, sheet: number): ReadNumbers {
++  const workbook = opened.workbook
++  const frozen = opened.info.frozenCols
++
++  return (cells) => {
++    const result = attempt(() =>
++      workbook.readCells({
++        ranges: cells.map((cell) => ({
++          sheetId: opened.sheetIds[sheet],
++          range: { kind: "rowCol", start: cell, end: cell },
++        })),
++      }),
++    )
++
++    if (!result?.ok) return []
++
++    // Only the first column past the frozen ones can be partly behind them.
++    const covered = frozen > 0 ? Math.min(...cells.map((cell) => cell.col).filter((col) => col >= frozen)) : undefined
++
++    return cells.map(({ col }, index) => {
++      const cell = result.ranges[index]?.cells[0]?.[0]
++
++      if (cell?.value.kind !== "number") return undefined
++
++      const format = attempt(() => workbook.selectionFormatting(sheet, cell.a1).numberFormat)
++
++      return {
++        text: cell.displayText,
++        value: cell.value.value,
++        // A number in a text cell is written as in one without a format.
++        general: format === "automatic" || format === "plainText",
++        column: col === covered ? columnWidth(opened, sheet, col) : undefined,
++      }
++    })
++  }
++}
++
++/**
++ * A column's whole width; undefined for the sheet's last one, which has no next one to measure to. Measured once, as
++ * the engine goes through the whole sheet to place a cell.
++ */
++function columnWidth(opened: Opened, sheet: number, col: number) {
++  const key = `${sheet}:${col}`
++
++  if (opened.widths.has(key)) return opened.widths.get(key)
++
++  const start = attempt(() => opened.workbook.cellPosition(sheet, 0, col))
++  const next = attempt(() => opened.workbook.cellPosition(sheet, 0, col + 1))
++  const width = start && next && next.x - start.x
++
++  opened.widths.set(key, width)
++
++  return width
++}
++
+ /** The workbook's sheets but its hidden and very hidden ones, which Excel lists only to unhide. */
+ function visibleTabs(workbook: WorkbookHandle, info: SheetInfo): SheetTab[] {
+   const names = info.sheetNames
