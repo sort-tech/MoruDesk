@@ -15,6 +15,9 @@ const maxSplit = 8
  */
 const seamOverlap = 8
 
+/** The least a chart's text shrinks to, as a share of its size: what is still too long is cut off. */
+const smallest = 0.6
+
 /** Part of a frame: its display list, where its origin sits in the frame, and where it starts to show. */
 type Tile = {
   readonly list: DisplayList
@@ -86,8 +89,9 @@ export function paintFrame(
 
   frame.tiles.forEach((tile) => {
     const at = { x: origin.x + tile.x * ratio, y: origin.y + tile.y * ratio }
+    const list = fitChartText(context, tile.list)
 
-    if (tile.clipX === 0 && tile.clipY === 0) return paintDisplayList(painter, tile.list, ratio, at)
+    if (tile.clipX === 0 && tile.clipY === 0) return paintDisplayList(painter, list, ratio, at)
 
     context.save()
     context.setTransform(1, 0, 0, 1, 0, 0)
@@ -99,9 +103,40 @@ export function paintFrame(
       context.canvas.height,
     )
     context.clip()
-    paintDisplayList(painter, tile.list, ratio, at)
+    paintDisplayList(painter, list, ratio, at)
     context.restore()
   })
+}
+
+/**
+ * MultiCode: the engine gives a chart's text a box as wide as it guesses the text to be in Calibri, and cuts off what
+ * passes it. In a wider font, on a computer without Calibri, an axis then read 2500000 for 25000000. Such text shrinks
+ * to its box instead.
+ */
+export function fitChartText(
+  context: Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">,
+  list: DisplayList,
+) {
+  const font = context.font
+
+  const commands = list.commands.map((command) => {
+    if (command.op !== "text" || !command.chart || !command.clip || !command.text) return command
+
+    // As the painter sets it: sizes are in points.
+    const style = `${command.italic ? "italic " : ""}${command.bold ? "bold " : ""}`
+
+    context.font = `${style}${(command.fontSize * 4) / 3}px ${command.fontFamily ?? "sans-serif"}`
+
+    const width = context.measureText(command.text).width
+
+    return width > command.clip.w && command.clip.w > 0
+      ? { ...command, fontSize: command.fontSize * Math.max(smallest, command.clip.w / width) }
+      : command
+  })
+
+  context.font = font
+
+  return { ...list, commands }
 }
 
 /**

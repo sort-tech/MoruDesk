@@ -62,6 +62,7 @@ export type AppIconName =
   | "flask"
   | "folder"
   | "folder-add-left"
+  | "folder-open"
   | "fork"
   | "funnel"
   | "github"

@@ -9,6 +9,7 @@ import {
 } from "@betteroffice/xlsx"
 import type { CellRange } from "@betteroffice/xlsx/headless"
 import { anchorRange, attempt, lastCell, parseRange, parseSpans } from "./sheet-cells"
+import { fillCharts } from "./sheet-charts"
 import { drawFrame, paintFrame } from "./sheet-frame"
 import { activateSheet, showSheet } from "./sheet-activate"
 import { frozenSize } from "./sheet-paint"
@@ -41,7 +42,7 @@ serveWorker<SheetMethods>({
 
     await initWasm()
 
-    const workbook = openWorkbook(new Uint8Array(input.bytes))
+    const workbook = await openWithCharts(new Uint8Array(input.bytes))
     const info = workbook.sheetInfo()
 
     state.opened = { workbook, sheetIds: info.sheetIds, info, ends: new Map(), surface: new OffscreenCanvas(1, 1) }
@@ -131,6 +132,50 @@ serveWorker<SheetMethods>({
   },
 })
 
+/** Opens a workbook, and opens it again with the cells copied into its charts when some came without them. */
+async function openWithCharts(bytes: Uint8Array) {
+  const workbook = openWorkbook(bytes)
+  const info = workbook.sheetInfo()
+  const layouts = new Map<number, SheetLayout["hidden"]>()
+
+  const filled = await fillCharts(bytes, (name, range) => {
+    const sheet = info.sheetNames.findIndex((candidate) => candidate.toLowerCase() === name.toLowerCase())
+
+    if (sheet < 0) return undefined
+
+    // Excel leaves hidden cells out of a chart.
+    const hidden = layouts.get(sheet) ?? layout(workbook, sheet).hidden
+
+    layouts.set(sheet, hidden)
+
+    if (
+      hidden.rows.some((span) => span.start <= range.bottom && span.end >= range.top) ||
+      hidden.columns.some((span) => span.start <= range.right && span.end >= range.left)
+    )
+      return undefined
+
+    return read({ workbook, sheetIds: info.sheetIds }, sheet, range)
+      ?.flat()
+      .map((cell) => ({
+        kind:
+          cell.value.kind === "number" || cell.value.kind === "text" || cell.value.kind === "empty"
+            ? cell.value.kind
+            : "other",
+        number: cell.value.kind === "number" ? cell.value.value : undefined,
+        text: cell.displayText,
+      }))
+    // Without the cells the charts stay empty, which is no reason not to show the sheet.
+  }).catch(() => undefined)
+
+  const reopened = filled && attempt(() => openWorkbook(filled))
+
+  if (!reopened) return workbook
+
+  workbook.dispose()
+
+  return reopened
+}
+
 function required() {
   if (!state.opened) throw new Error("The worker holds no workbook")
 
@@ -218,7 +263,7 @@ function measureEnd(
 }
 
 /** The cells of a range on a sheet as the engine reads them, row by row; undefined when it cannot. */
-function read(opened: Opened, sheet: number, range: CellRange) {
+function read(opened: Pick<Opened, "workbook" | "sheetIds">, sheet: number, range: CellRange) {
   const target: XlsxRangeTarget = {
     sheetId: opened.sheetIds[sheet],
     range: { kind: "rowCol", start: { row: range.top, col: range.left }, end: { row: range.bottom, col: range.right } },
