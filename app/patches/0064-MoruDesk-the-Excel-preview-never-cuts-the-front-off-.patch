@@ -6,18 +6,42 @@ Subject: [PATCH 64/64] MoruDesk: the Excel preview never cuts the front off a
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
+ .../src/microsoft-office/sheet-charts.ts      |   8 +
  .../sheet-frame-machine.test.ts               |   1 +
- .../src/microsoft-office/sheet-frame.test.ts  | 118 ++++++++++++++-
- .../src/microsoft-office/sheet-frame.ts       | 135 ++++++++++++++++--
- .../microsoft-office/sheet-numbers.test.ts    |  55 +++++++
- .../src/microsoft-office/sheet-numbers.ts     |  59 ++++++++
+ .../src/microsoft-office/sheet-frame.test.ts  | 154 ++++++++++++++++-
+ .../src/microsoft-office/sheet-frame.ts       | 157 ++++++++++++++++--
+ .../microsoft-office/sheet-numbers.test.ts    |  87 ++++++++++
+ .../src/microsoft-office/sheet-numbers.ts     |  75 +++++++++
  .../src/microsoft-office/sheet-protocol.ts    |   5 +
- .../src/microsoft-office/spreadsheet.tsx      |  25 +++-
- .../microsoft-office/spreadsheet.worker.ts    |  76 +++++++++-
- 8 files changed, 450 insertions(+), 24 deletions(-)
+ .../src/microsoft-office/sheet-styles.test.ts |  79 +++++++++
+ .../src/microsoft-office/sheet-styles.ts      | 145 ++++++++++++++++
+ .../src/microsoft-office/spreadsheet.tsx      |  25 ++-
+ .../microsoft-office/spreadsheet.worker.ts    | 114 ++++++++++++-
+ 11 files changed, 824 insertions(+), 26 deletions(-)
  create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
  create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
+ create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-styles.test.ts
+ create mode 100644 packages/gui-plugins/src/microsoft-office/sheet-styles.ts
 
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-charts.ts b/packages/gui-plugins/src/microsoft-office/sheet-charts.ts
+index d73038cb..4ff234a7 100644
+--- a/packages/gui-plugins/src/microsoft-office/sheet-charts.ts
++++ b/packages/gui-plugins/src/microsoft-office/sheet-charts.ts
+@@ -56,6 +56,14 @@ export async function fillCharts(file: Uint8Array, read: ReadChartCells): Promis
+   return filled.size > 0 ? writeArchive(file, archive, filled) : undefined
+ }
+ 
++/** The text of one part of an .xlsx file, such as `xl/styles.xml`; undefined when the file is not readable here. */
++export async function readPart(file: Uint8Array, name: string) {
++  const entry = readArchive(file)?.entries.find((candidate) => candidate.name.toLowerCase() === name.toLowerCase())
++  const bytes = entry && (await readEntry(file, entry))
++
++  return bytes && new TextDecoder().decode(bytes)
++}
++
+ /** A chart's XML with the cells copied into it; the same XML unless all of it can be filled for certain. */
+ export function fillChart(xml: string, read: ReadChartCells) {
+   const types = [...xml.matchAll(/<(?:[\w.-]+:)?(\w+Chart)>/g)].map((match) => match[1])
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts
 index 8dbe18be..8df7d99e 100644
 --- a/packages/gui-plugins/src/microsoft-office/sheet-frame-machine.test.ts
@@ -31,7 +55,7 @@ index 8dbe18be..8df7d99e 100644
    end,
  })
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
-index 8754b174..8f14d059 100644
+index 8754b174..2a3cd695 100644
 --- a/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-frame.test.ts
 @@ -1,6 +1,7 @@
@@ -39,11 +63,11 @@ index 8754b174..8f14d059 100644
  import type { DisplayList } from "@betteroffice/xlsx"
 -import { fitChartText } from "./sheet-frame"
 +import type { CellAddr } from "@betteroffice/xlsx/headless"
-+import { fitChartText, fitNumbers, type ReadNumbers } from "./sheet-frame"
++import { fitChartText, fitNumbers, type SheetNumbers } from "./sheet-frame"
  
  /** Measures every character as wide as the font is high, and keeps the fonts it was given. */
  function ruler() {
-@@ -55,3 +56,118 @@ describe("fitChartText", () => {
+@@ -55,3 +56,154 @@ describe("fitChartText", () => {
      ])
    })
  })
@@ -75,27 +99,36 @@ index 8754b174..8f14d059 100644
 +  }
 +}
 +
-+/** Fits cells ten pixels a character against the numbers at their columns, each 64 pixels wide. */
-+function fit(commands: DisplayList["commands"], numbers: Record<number, string>) {
++const font = { family: "Calibri", size: 5.25, bold: false, italic: false }
++
++/** A sheet's numbers by column, in a font whose digits are seven pixels wide, and what was asked of it. */
++function sheet(numbers: Record<number, string>, column?: number) {
 +  const asked: CellAddr[] = []
 +
-+  const read: ReadNumbers = (cells) => {
-+    asked.push(...cells)
++  const source: SheetNumbers = {
++    font,
++    read: (cells) => {
++      asked.push(...cells)
 +
-+    return cells.map((cell) => {
-+      const text = numbers[cell.col]
++      return cells.map((cell) => {
++        const text = numbers[cell.col]
 +
-+      return text ? { text, value: 1234567890, general: false, column: 64 } : undefined
-+    })
++        return text ? { text, value: 1234567890, general: false, shrink: false, font, column } : undefined
++      })
++    },
 +  }
 +
++  return { asked, source }
++}
++
++function fit(commands: DisplayList["commands"], source: SheetNumbers | undefined, context = ruler()) {
 +  // SAFETY: only the grid and the commands are read.
-+  const fitted = fitNumbers(ruler(), { width: 226, height: 40, commands, grid } as DisplayList, read)
++  const fitted = fitNumbers(context, { width: 226, height: 40, commands, grid } as DisplayList, source)
 +
 +  return {
-+    asked,
 +    cut: fitted.cut,
 +    texts: fitted.list.commands.map((command) => (command.op === "text" ? command.text : undefined)),
++    sizes: fitted.list.commands.map((command) => (command.op === "text" ? command.fontSize : undefined)),
 +  }
 +}
 +
@@ -104,7 +137,7 @@ index 8754b174..8f14d059 100644
 +
 +  test("fills a cell too narrow for its number with # signs, whatever its alignment, and keeps the number", () => {
 +    for (const align of ["left", "right", "center"] as const) {
-+      const fitted = fit([cell({ text: long, x: 0, width: 64, align })], { 0: long })
++      const fitted = fit([cell({ text: long, x: 0, width: 64, align })], sheet({ 0: long }).source)
 +
 +      expect(fitted.texts).toEqual(["######"])
 +      expect(fitted.cut).toEqual([{ row: 0, col: 0, text: long }])
@@ -115,58 +148,85 @@ index 8754b174..8f14d059 100644
 +    const commands = [
 +      cell({ text: "1234567890123", x: 0, width: 64 }),
 +      // Spreads to the left over the blank cell it starts in.
-+      cell({ text: "1234567890123", x: 98, width: 128 - 20 }),
++      cell({ text: "1234567890123", x: 98, width: 108 }),
 +      { ...cell({ text: long, x: 0, width: 64 }), chart: true },
 +    ]
 +
-+    const fitted = fit(commands, {})
++    const fitted = fit(commands, sheet({}).source)
 +
 +    expect(fitted.texts).toEqual(["1234567890123", "1234567890123", long])
++    expect(fitted.sizes).toEqual([7.5, 7.5, 7.5])
++    expect(fitted.cut).toEqual([])
++  })
++
++  test("leaves every number of a workbook whose styles are unknown", () => {
++    expect(fit([cell({ text: long, x: 0, width: 64 })], undefined).texts).toEqual([long])
++  })
++
++  test("does not ask for cells whose text fits", () => {
++    const { asked, source } = sheet({ 0: "123" })
++
++    fit([cell({ text: "123", x: 0, width: 64 })], source)
++
++    expect(asked).toEqual([])
++  })
++
++  test("shrinks a number that fits in Excel, where the engine draws it wider", () => {
++    // Nine digits of the workbook's font make 63 pixels, and 90 in the font drawn.
++    const fitted = fit([cell({ text: "123456789", x: 0, width: 64 })], sheet({ 0: "123456789" }).source)
++
++    expect(fitted.texts).toEqual(["123456789"])
++    expect(fitted.sizes[0]).toBeCloseTo((7.5 * 62) / 90)
 +    expect(fitted.cut).toEqual([])
 +  })
 +
 +  test("fits numbers of one length alike in a font with a narrow 1", () => {
-+    const context = ruler()
++    const commands = ["1111111", "8888888"].map((text) => cell({ text, x: 0, width: 64 }))
 +    // SAFETY: only the width is read.
 +    const measureText = (text: string) => ({ width: text.replace(/1/g, "").length * 10 }) as TextMetrics
-+    const commands = ["11111111", "88888888"].map((text) => cell({ text, x: 0, width: 64 }))
-+    // SAFETY: only the grid and the commands are read.
-+    const list = { width: 226, height: 40, commands, grid } as DisplayList
 +
-+    const read: ReadNumbers = () =>
-+      ["11111111", "88888888"].map((text) => ({ text, value: Number(text), general: false, column: undefined }))
++    const source: SheetNumbers = {
++      font,
++      read: () =>
++        ["1111111", "8888888"].map((text) => ({
++          text,
++          value: Number(text),
++          general: false,
++          shrink: true,
++          font,
++          column: undefined,
++        })),
++    }
 +
-+    const fitted = fitNumbers({ font: context.font, measureText }, list, read)
++    const sizes = fit(commands, source, { ...ruler(), measureText }).sizes
 +
-+    expect(fitted.list.commands.map((command) => command.op === "text" && command.text)).toEqual(["######", "######"])
-+  })
-+
-+  test("does not ask for cells whose text fits", () => {
-+    expect(fit([cell({ text: "123", x: 0, width: 64 })], { 0: "123" }).asked).toEqual([])
++    expect(sizes[0]).toBeLessThan(7.5)
++    expect(sizes[0]).toBe(sizes[1])
 +  })
 +
 +  test("goes by the whole cell where a frozen pane covers part of it", () => {
-+    const commands = [cell({ text: "12345", x: 64, width: 34 })]
++    const { asked, source } = sheet({ 3: "12345" }, 64)
++    const fitted = fit([cell({ text: "12345", x: 64, width: 34 })], source)
 +
-+    expect(fit(commands, { 3: "12345" })).toEqual({
-+      asked: [{ row: 0, col: 3 }],
-+      cut: [],
-+      texts: ["12345"],
-+    })
++    expect(asked).toEqual([{ row: 0, col: 3 }])
++    expect(fitted).toEqual({ cut: [], texts: ["12345"], sizes: [7.5] })
 +  })
 +
 +  test("goes by the cells merged with it, past the screen's edge too", () => {
-+    expect(fit([cell({ text: long, x: 98, width: 132 })], { 4: long }).texts).toEqual([long])
-+    expect(fit([cell({ text: `${long},123,456`, x: 162, width: 132 })], { 5: `${long},123,456` }).texts).toEqual([
++    expect(fit([cell({ text: long, x: 98, width: 132 })], sheet({ 4: long }).source).texts).toEqual([long])
++
++    const longer = `${long},123,456`
++
++    expect(fit([cell({ text: longer, x: 162, width: 132 })], sheet({ 5: longer }).source).texts).toEqual([
 +      "#############",
 +    ])
 +  })
 +})
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-frame.ts b/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
-index 931f6232..e361bd50 100644
+index 931f6232..0129468c 100644
 --- a/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-frame.ts
-@@ -1,7 +1,9 @@
+@@ -1,7 +1,10 @@
  import { paintDisplayList, type DisplayList, type GridMeta, type WorkbookHandle } from "@betteroffice/xlsx"
 +import type { CellAddr } from "@betteroffice/xlsx/headless"
  import { attempt } from "./sheet-cells"
@@ -174,23 +234,27 @@ index 931f6232..e361bd50 100644
  import { frozenSize } from "./sheet-paint"
 -import type { SheetViewport } from "./sheet-protocol"
 +import type { CutNumber, SheetViewport } from "./sheet-protocol"
++import type { SheetFont } from "./sheet-styles"
  
  // The workbook worker's frames: the display lists of one viewport, split into tiles where the engine refuses it whole,
  // and their painting.
-@@ -18,6 +20,21 @@ const seamOverlap = 8
+@@ -18,6 +21,24 @@ const seamOverlap = 8
  /** The least a chart's text shrinks to, as a share of its size: what is still too long is cut off. */
  const smallest = 0.6
  
 +/** How far a cell's text keeps from the edge it is aligned to, as the engine draws it, in CSS pixels. */
 +const inset = 2
 +
-+/**
-+ * The numbers at some cells, each with its column's whole width where frozen panes may cover part of it; undefined for
-+ * a cell that holds no number.
-+ */
-+export type ReadNumbers = (
-+  cells: readonly CellAddr[],
-+) => readonly ((CellNumber & { readonly column: number | undefined }) | undefined)[]
++/** A number to fit: its cell's own font, and its column's whole width where frozen panes may cover part of it. */
++export type SheetNumber = CellNumber & { readonly font: SheetFont; readonly column: number | undefined }
++
++/** Where a sheet's numbers come from. */
++export type SheetNumbers = {
++  /** The workbook's own font. */
++  readonly font: SheetFont
++  /** The numbers at some cells; undefined for a cell that holds none, or one to leave as the engine draws it. */
++  readonly read: (cells: readonly CellAddr[]) => readonly (SheetNumber | undefined)[]
++}
 +
 +type Ruler = Pick<OffscreenCanvasRenderingContext2D, "font" | "measureText">
 +
@@ -199,7 +263,7 @@ index 931f6232..e361bd50 100644
  /** Part of a frame: its display list, where its origin sits in the frame, and where it starts to show. */
  type Tile = {
    readonly list: DisplayList
-@@ -73,13 +90,17 @@ export function drawFrame(
+@@ -73,13 +94,17 @@ export function drawFrame(
  
  /**
   * Draws a frame's tiles with the cells' top-left corner at `origin`, in device pixels, each tile from its seam on, so a
@@ -214,13 +278,13 @@ index 931f6232..e361bd50 100644
 +  input: {
 +    readonly ratio: number
 +    readonly origin: { readonly x: number; readonly y: number }
-+    readonly numbers: ReadNumbers
++    readonly numbers: SheetNumbers | undefined
 +  },
 +): CutNumber[] {
    const ratio = input.ratio
    const origin = input.origin
    // SAFETY: the painter draws through the members a worker's 2D context shares with the window's. Only the window's
-@@ -87,11 +108,16 @@ export function paintFrame(
+@@ -87,11 +112,16 @@ export function paintFrame(
    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- see SAFETY above
    const painter = context as unknown as CanvasRenderingContext2D
  
@@ -240,7 +304,7 @@ index 931f6232..e361bd50 100644
  
      context.save()
      context.setTransform(1, 0, 0, 1, 0, 0)
-@@ -105,6 +131,8 @@ export function paintFrame(
+@@ -105,6 +135,8 @@ export function paintFrame(
      context.clip()
      paintDisplayList(painter, list, ratio, at)
      context.restore()
@@ -249,7 +313,7 @@ index 931f6232..e361bd50 100644
    })
  }
  
-@@ -113,19 +141,13 @@ export function paintFrame(
+@@ -113,19 +145,13 @@ export function paintFrame(
   * passes it. In a wider font, on a computer without Calibri, an axis then read 2500000 for 25000000. Such text shrinks
   * to its box instead.
   */
@@ -271,43 +335,48 @@ index 931f6232..e361bd50 100644
  
      const width = context.measureText(command.text).width
  
-@@ -139,6 +161,89 @@ export function fitChartText(
+@@ -139,6 +165,107 @@ export function fitChartText(
    return { ...list, commands }
  }
  
 +/**
-+ * MultiCode: writes every number that passes its cell's edge so that it fits, as `fitNumber` does, and lists those not
++ * MultiCode: writes every number that passes its cell's edge as Excel would, as `fitNumber` does, and lists those not
 + * written whole. Text stays as the engine draws it, whatever its alignment: only the cells tell it from a number.
++ * Without `numbers`, as for a workbook whose styles cannot be read, every number stays too.
 + */
-+export function fitNumbers(context: Ruler, list: DisplayList, read: ReadNumbers) {
++export function fitNumbers(context: Ruler, list: DisplayList, numbers: SheetNumbers | undefined) {
++  if (!numbers) return { list, cut: [] }
++
 +  const font = context.font
 +
 +  const wide = list.commands.flatMap((command, index) => {
 +    if (command.op !== "text" || command.chart || !command.clip || !command.text) return []
 +
-+    context.font = textFont(command)
-+
-+    if (numberWidth(context, command.text) <= command.clip.w - inset) return []
++    if (digitsWidth(context, textFont(command), command.text) <= command.clip.w - inset) return []
 +
 +    const place = list.grid && placeOf(command.clip, list.grid)
 +
 +    return place ? [{ command: { ...command, clip: command.clip }, index, place }] : []
 +  })
 +
-+  const numbers = wide.length ? read(wide.map((text) => text.place.cell)) : []
++  const found = wide.length ? numbers.read(wide.map((text) => text.place.cell)) : []
++  const digit = digitsWidth(context, cssFont(numbers.font), "0")
 +  const commands = [...list.commands]
 +
 +  const cut = wide.flatMap(({ command, index, place }, position) => {
-+    const number = numbers[position]
++    const number = found[position]
 +
 +    // Text that spreads over blank cells starts in one of them, which holds no number.
 +    if (!number || number.text !== command.text) return []
 +
-+    context.font = textFont(command)
-+
-+    // The whole cell counts, not the part of its first column that a frozen pane leaves in sight.
-+    const width = command.clip.w + Math.max(0, (number.column ?? 0) - place.shown)
-+    const drawn = fitNumber(number, width - inset, (text) => numberWidth(context, text))
++    const drawn = fitNumber(number, {
++      // The whole cell counts, not the part of its first column that a frozen pane leaves in sight.
++      width: command.clip.w + Math.max(0, (number.column ?? 0) - place.shown),
++      drawn: (text) => digitsWidth(context, textFont(command), text),
++      named: (text) => digitsWidth(context, cssFont(number.font), text),
++      digit,
++      sameFont: number.font.family === numbers.font.family,
++    })
 +
 +    commands[index] = { ...command, text: drawn.text, fontSize: command.fontSize * drawn.scale }
 +
@@ -341,21 +410,34 @@ index 931f6232..e361bd50 100644
 +}
 +
 +/**
-+ * A number's width with every digit as wide as a 0, as Excel counts it. In a font with a narrow 1, numbers of one length
-+ * would otherwise come out in different sizes, and some of them shorter, down one column.
++ * A number's width in a font with every digit as wide as a 0, as Excel counts it. In a font with a narrow 1, numbers of
++ * one length would otherwise come out in different sizes, and some of them shorter, down one column.
 + */
-+function numberWidth(context: Ruler, text: string) {
++function digitsWidth(context: Ruler, font: string, text: string) {
++  context.font = font
++
 +  return context.measureText(text.replace(/\d/g, "0")).width
 +}
 +
-+/** A text's font as the painter sets it: sizes are in points, and only a cell's font is quoted. */
++/** A text's font as the painter sets it: only a cell's font is quoted. */
 +function textFont(command: TextCommand) {
-+  const style = `${command.italic ? "italic " : ""}${command.bold ? "bold " : ""}`
-+  const family = command.fontFamily
++  const font = {
++    family: command.fontFamily,
++    size: command.fontSize,
++    bold: command.bold ?? false,
++    italic: command.italic ?? false,
++  }
 +
-+  const families = command.chart || !family ? (family ?? "sans-serif") : `"${family.replace(/"/g, '\\"')}", sans-serif`
++  return cssFont(font, !command.chart)
++}
 +
-+  return `${style}${(command.fontSize * 4) / 3}px ${families}`
++/** A font as CSS writes it; sizes are in points. */
++function cssFont(font: SheetFont, quoted = true) {
++  const style = `${font.italic ? "italic " : ""}${font.bold ? "bold " : ""}`
++  const family = font.family
++  const families = !family ? "sans-serif" : quoted ? `"${family.replace(/"/g, '\\"')}", sans-serif` : family
++
++  return `${style}${((font.size ?? 11) * 4) / 3}px ${families}`
 +}
 +
  /**
@@ -363,76 +445,118 @@ index 931f6232..e361bd50 100644
   * the frozen panes too, as every viewport has them, so the cells past them start just before its seam.
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
 new file mode 100644
-index 00000000..c6c11be8
+index 00000000..4ccf6e43
 --- /dev/null
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-numbers.test.ts
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,87 @@
 +import { describe, expect, test } from "bun:test"
-+import { fitNumber } from "./sheet-numbers"
++import { fitNumber, type NumberCell } from "./sheet-numbers"
 +
-+/** Measures every character as ten pixels wide. */
-+const measure = (text: string) => text.length * 10
++// Calibri's widths, as shares of its size.
++const widths: Record<string, number> = {
++  ",": 0.25,
++  ".": 0.252,
++  "-": 0.306,
++  "+": 0.498,
++  E: 0.488,
++  "#": 0.498,
++  " ": 0.226,
++}
 +
-+const general = (value: number, text = String(value)) => ({ text, value, general: true })
++/** Measures text in a font as wide as Calibri, or wider by a share, at a size in points. */
++const ruler =
++  (points: number, wider = 1) =>
++  (text: string) =>
++    [...text].reduce((total, letter) => total + (widths[letter] ?? 0.507), 0) * points * (4 / 3) * wider
 +
-+const formatted = (text: string, value = 1) => ({ text, value, general: false })
++/** A cell of a workbook in Calibri 11, as wide as Excel makes a column by default unless told otherwise. */
++function cell(input: Partial<NumberCell> = {}): NumberCell {
++  return { width: 64, drawn: ruler(11), named: ruler(11), digit: ruler(11)("0"), sameFont: true, ...input }
++}
++
++const general = (value: number, text = String(value)) => ({ text, value, general: true, shrink: false })
++
++const formatted = (text: string) => ({ text, value: 1, general: false, shrink: false })
 +
 +describe("fitNumber", () => {
-+  test("leaves a number that fits", () => {
-+    expect(fitNumber(formatted("1,234,567"), 90, measure)).toEqual({ text: "1,234,567", scale: 1 })
-+    expect(fitNumber(general(0.5), 90, measure)).toEqual({ text: "0.5", scale: 1 })
++  test("shows what Excel shows in a column of the default width", () => {
++    expect(fitNumber(general(12345678), cell())).toEqual({ text: "12345678", scale: 1 })
++    expect(fitNumber(formatted("1,234,567"), cell())).toEqual({ text: "1,234,567", scale: 1 })
++    expect(fitNumber(general(1 / 3, "0.33333333333"), cell())).toEqual({ text: "0.333333", scale: 1 })
++    expect(fitNumber(general(12345678.9876, "12345678.988"), cell())).toEqual({ text: "12345679", scale: 1 })
++    expect(fitNumber(general(1234567890), cell())).toEqual({ text: "1.23E+09", scale: 1 })
++    expect(fitNumber(general(1234567890123, "1.23457E+12"), cell())).toEqual({ text: "1.23E+12", scale: 1 })
 +  })
 +
-+  test("shrinks a number a little too wide, whole", () => {
-+    expect(fitNumber(formatted("1,234,567,890"), 117, measure)).toEqual({ text: "1,234,567,890", scale: 0.9 })
-+    expect(fitNumber(general(1234567890), 80, measure)).toEqual({ text: "1234567890", scale: 0.8 })
-+  })
-+
-+  test("fills the cell with # signs for a number, an amount or a date that is too wide", () => {
++  test("fills the cell with # signs for a formatted number, an amount or a date that Excel does not show", () => {
 +    for (const text of ["1,234,567,890", "₩1,234,567,890", " ₩1,234,567,890 ", "1,234,567,890원", "2025년 12월 09일"])
-+      expect(fitNumber(formatted(text), 64, measure)).toEqual({ text: "######", scale: 1 })
++      expect(fitNumber(formatted(text), cell())).toEqual({ text: "########", scale: 1 })
++
++    // Its format sets the decimals, so it is not rounded.
++    expect(fitNumber({ ...formatted("1234567.8900"), value: 1234567.89 }, cell()).text).toBe("########")
 +  })
 +
-+  test("does not round a number whose format sets its decimals", () => {
-+    expect(fitNumber(formatted("1234567.89", 1234567.89), 70, measure).text).toBe("#######")
++  test("shows a number whole that fits in Excel and not in the font drawn here", () => {
++    const drawn = ruler(11, 1.2)
++    const shown = fitNumber(formatted("1,234,567"), cell({ drawn, named: drawn, digit: drawn("0") }))
++
++    expect(shown.text).toBe("1,234,567")
++    expect(shown.scale).toBeCloseTo(62 / drawn("1,234,567"))
 +  })
 +
-+  test("drops the decimals that do not fit a number without a format", () => {
-+    expect(fitNumber(general(1 / 3, "0.33333333333"), 60, measure)).toEqual({ text: "0.3333", scale: 1 })
-+    expect(fitNumber(general(-12345678.9876, "-12345678.988"), 90, measure)).toEqual({ text: "-12345679", scale: 1 })
-+    expect(fitNumber(general(2.0000000001, "2.0000000001"), 60, measure)).toEqual({ text: "2", scale: 1 })
++  test("shows a number whole in a workbook whose own font is larger than the engine takes it to be", () => {
++    // Excel makes the column of a workbook in 16 points wider than the engine does, and ten digits fit in it.
++    const named = ruler(16)
++    const shown = fitNumber(general(1234567890), cell({ width: 80, drawn: named, named, digit: named("0") }))
++
++    expect(shown.text).toBe("1234567890")
++    expect(shown.scale).toBeCloseTo(78 / named("1234567890"))
 +  })
 +
-+  test("shrinks what is left without decimals", () => {
-+    expect(fitNumber(general(12345678.9876, "12345678.988"), 72, measure)).toEqual({ text: "12345679", scale: 0.9 })
++  test("shows a number whole where it is not certain that Excel does not", () => {
++    // A digit too many by a little, and a font that may be missing here.
++    expect(fitNumber(formatted("123456789"), cell()).text).toBe("123456789")
++    expect(fitNumber(formatted("1234567890"), cell({ sameFont: false })).text).toBe("1234567890")
++    expect(fitNumber(formatted("1234567890"), cell()).text).toBe("########")
 +  })
 +
-+  test("writes a long number without a format as a power of ten, as Excel does", () => {
-+    expect(fitNumber(general(1234567890), 75, measure).text).toBe("1.2E+09")
-+    expect(fitNumber(general(-1234567890123, "-1.23457E+12"), 90, measure).text).toBe("-1.23E+12")
-+    expect(fitNumber(general(0.000012345, "1.2345E-05"), 75, measure).text).toBe("1.2E-05")
++  test("shrinks a number as far as it takes in a cell set to shrink its text", () => {
++    const shown = fitNumber({ ...formatted("1,234,567,890.00"), shrink: true }, cell({ width: 30 }))
++
++    expect(shown.text).toBe("1,234,567,890.00")
++    expect(shown.scale).toBeCloseTo(28 / ruler(11)("1,234,567,890.00"))
 +  })
 +
 +  test("never rounds a number to 0", () => {
-+    expect(fitNumber(general(0.00012345, "0.00012345"), 40, measure).text).toBe("####")
++    expect(fitNumber(general(0.00012345, "0.00012345"), cell({ width: 22 })).text).toBe("##")
 +  })
 +
 +  test("draws one # sign in a cell too narrow for any", () => {
-+    expect(fitNumber(formatted("1,234"), 3, measure).text).toBe("#")
-+    expect(fitNumber(formatted("1,234"), -1, measure).text).toBe("#")
++    expect(fitNumber(formatted("1,234"), cell({ width: 5 })).text).toBe("#")
++    expect(fitNumber({ ...formatted("1,234"), shrink: true }, cell({ width: 1 })).text).toBe("#")
 +  })
 +})
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts b/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
 new file mode 100644
-index 00000000..fb272b6f
+index 00000000..90da1793
 --- /dev/null
 +++ b/packages/gui-plugins/src/microsoft-office/sheet-numbers.ts
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,75 @@
 +// MultiCode: numbers wider than their column. The engine cuts them off at the cell's edge, so 1234567890 read 34567890.
 +// Excel never shows part of a number: it rounds what it may, and fills the cell with # signs where that is not enough.
++//
++// Whether a number is too wide is for Excel to say, not for the pixels here: the engine makes every column as wide as
++// the workbook's font would be in Calibri 11, so a number that fits in Excel can pass its cell. Such a number, and any
++// that Excel might show, is drawn whole, only smaller.
 +
-+/** The least a number shrinks to, as a share of its size, before it is written shorter. */
-+const smallest = 0.8
++/** The pixels of a digit of Calibri 11, which the engine counts every column's width in. */
++const engineDigit = 7
++
++/** What Excel keeps free beside a number, in the engine's pixels: at the least, and when it rounds one. */
++const padding = { least: 2, rounding: 5 }
++
++/** How far past its column a number has to reach before it is certain that Excel does not show it. */
++const certain = { sameFont: 1.06, otherFont: 1.2 }
 +
 +/** A number as its cell holds it. */
 +export type CellNumber = {
@@ -441,33 +565,38 @@ index 00000000..fb272b6f
 +  readonly value: number
 +  /** Whether the cell has no format of its own, so the number may be rounded to fit, as in Excel. */
 +  readonly general: boolean
++  /** Whether the cell is set to shrink its text until it fits. */
++  readonly shrink: boolean
 +}
 +
-+/**
-+ * What to draw for a number in `room` pixels, and at what share of its size. `measure` gives a text's width at full
-+ * size.
-+ *
-+ * A number a little too wide shrinks: the engine sizes columns for Calibri's narrow digits, so in another font numbers
-+ * pass a column that fits them in Excel.
-+ */
-+export function fitNumber(number: CellNumber, room: number, measure: (text: string) => number) {
-+  const scale = (text: string) => Math.min(1, room / measure(text))
-+  const fits = (text: string) => scale(text) === 1
++/** A cell, in the engine's pixels, and the widths that texts and digits have in it. */
++export type NumberCell = {
++  readonly width: number
++  /** A text's width as it is drawn here. */
++  readonly drawn: (text: string) => number
++  /** A text's width in the font the cell names. */
++  readonly named: (text: string) => number
++  /** A digit's width in the workbook's font, which Excel counts the column's width in. */
++  readonly digit: number
++  /** Whether the cell's font is the workbook's, so that both widths are off alike where the font is missing. */
++  readonly sameFont: boolean
++}
 +
-+  if (scale(number.text) >= smallest) return { text: number.text, scale: scale(number.text) }
++/** What to draw for a number, and at what share of its size. */
++export function fitNumber(number: CellNumber, cell: NumberCell) {
++  const ratio = cell.digit / engineDigit
++  const sized = (text: string) => ({ text, scale: Math.min(1, (cell.width - padding.least) / cell.drawn(text)) })
++  const over = cell.named(number.text) / ((cell.width - padding.least) * ratio)
 +
-+  const rounded = number.general ? fewerDecimals(number) : []
-+  const short = rounded.find(fits)
++  if (cell.width > padding.least && (number.shrink || over <= (cell.sameFont ? certain.sameFont : certain.otherFont)))
++    return sized(number.text)
 +
-+  if (short) return { text: short, scale: 1 }
++  const fits = (text: string) => cell.named(text) <= (cell.width - padding.rounding) * ratio
++  const short = number.general ? [...fewerDecimals(number), ...powers(number.value)].find(fits) : undefined
 +
-+  const whole = rounded.at(-1)
++  if (short) return sized(short)
 +
-+  if (whole && scale(whole) >= smallest) return { text: whole, scale: scale(whole) }
-+
-+  const power = number.general ? powers(number.value).find(fits) : undefined
-+
-+  return { text: power ?? "#".repeat(Math.max(1, Math.floor(room / measure("#")))), scale: 1 }
++  return { text: "#".repeat(Math.max(1, Math.floor((cell.width - padding.least) / cell.drawn("#")))), scale: 1 }
 +}
 +
 +/** A number with ever fewer decimals, down to none; never as 0, which it is not. */
@@ -479,12 +608,13 @@ index 00000000..fb272b6f
 +    .map((text) => (text.includes(".") ? text.replace(/\.?0+$/, "") : text))
 +}
 +
-+/** A number as a power of ten, as Excel writes it, such as 1.23E+09, rounded to ever fewer digits, two at the least. */
++/** A number as a power of ten, as Excel writes it, such as 1.23E+09, rounded to ever fewer digits. */
 +function powers(value: number) {
-+  return [5, 4, 3, 2, 1].map((digits) => {
++  return [5, 4, 3, 2, 1, 0].map((digits) => {
 +    const [mantissa, exponent] = value.toExponential(digits).split("e")
++    const short = mantissa.includes(".") ? mantissa.replace(/\.?0+$/, "") : mantissa
 +
-+    return `${mantissa.replace(/\.?0+$/, "")}E${exponent[0]}${exponent.slice(1).padStart(2, "0")}`
++    return `${short}E${exponent[0]}${exponent.slice(1).padStart(2, "0")}`
 +  })
 +}
 diff --git a/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts b/packages/gui-plugins/src/microsoft-office/sheet-protocol.ts
@@ -510,6 +640,242 @@ index b314b597..8b4c8720 100644
    /** The frozen panes' size in the frame. */
    readonly frozen: { readonly width: number; readonly height: number }
    /** Where the sheet's last cell ends, past the frozen panes; undefined when the engine cannot tell. */
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-styles.test.ts b/packages/gui-plugins/src/microsoft-office/sheet-styles.test.ts
+new file mode 100644
+index 00000000..f8fc4cdc
+--- /dev/null
++++ b/packages/gui-plugins/src/microsoft-office/sheet-styles.test.ts
+@@ -0,0 +1,79 @@
++import { describe, expect, test } from "bun:test"
++import { formatKey, parseFormat, parseStyles } from "./sheet-styles"
++
++const styles = (
++  cellFormats: string,
++  fonts = `<font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="14"/></font>`,
++) =>
++  `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
++  `<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;₩&quot;#,##0"/></numFmts>` +
++  `<fonts count="2">${fonts}</fonts>` +
++  `<cellStyleXfs count="2"><xf numFmtId="0" fontId="1"/><xf numFmtId="0" fontId="0"/></cellStyleXfs>` +
++  `<cellXfs count="1">${cellFormats}</cellXfs>` +
++  `<cellStyles count="1"><cellStyle name="표준" xfId="1" builtinId="0"/></cellStyles></styleSheet>`
++
++/** What the engine's `captureFormat` gives for a cell. */
++const captured = (number: unknown, font: object = {}, alignment: object = {}) => ({
++  font: { name: "맑은 고딕", size_pt: 11, bold: false, italic: false, ...font },
++  numberFormat: number,
++  alignment: { h: null, v: null, wrap_text: false, shrink_to_fit: false, ...alignment },
++})
++
++function key(value: unknown) {
++  const format = parseFormat(value)
++
++  return format ? formatKey(format) : ""
++}
++
++describe("parseStyles", () => {
++  test("reads the font of the workbook's normal style", () => {
++    expect(parseStyles(styles(""))?.font).toEqual({ family: "맑은 고딕", size: 11, bold: false, italic: false })
++  })
++
++  test("reads elements with a prefix", () => {
++    const xml = styles("").replace(/<(\/?)(?=\w)/g, "<$1x:")
++
++    expect(parseStyles(xml)?.font.family).toBe("맑은 고딕")
++  })
++
++  test("gives nothing when the font has no name", () => {
++    expect(parseStyles(styles("", `<font><b/></font><font><sz val="11"/></font>`))).toBeUndefined()
++    expect(parseStyles("")).toBeUndefined()
++  })
++
++  test("tells the formats that turn their text, as the engine gives them", () => {
++    const turned = parseStyles(
++      styles(
++        `<xf numFmtId="3" fontId="0"/>` +
++          `<xf numFmtId="164" fontId="0"><alignment textRotation="90"/></xf>` +
++          `<xf numFmtId="3" fontId="1"><alignment horizontal="center" textRotation="255" wrapText="1"/></xf>` +
++          `<xf numFmtId="4" fontId="0"><alignment textRotation="0"/></xf>`,
++      ),
++    )?.turned
++
++    expect(turned?.size).toBe(2)
++    expect(turned?.has(key(captured({ kind: "custom", pattern: `"₩"#,##0` })))).toBe(true)
++
++    expect(
++      turned?.has(
++        key(
++          captured(
++            { kind: "builtin", id: 3 },
++            { name: null, size_pt: 14, bold: true },
++            { h: "Center", wrap_text: true },
++          ),
++        ),
++      ),
++    ).toBe(true)
++
++    expect(turned?.has(key(captured({ kind: "builtin", id: 3 })))).toBe(false)
++    expect(turned?.has(key(captured({ kind: "builtin", id: 4 })))).toBe(false)
++  })
++})
++
++describe("parseFormat", () => {
++  test("gives nothing for what is not a format", () => {
++    expect(parseFormat(undefined)).toBeUndefined()
++    expect(parseFormat({ font: {}, alignment: {}, numberFormat: {} })).toBeUndefined()
++  })
++})
+diff --git a/packages/gui-plugins/src/microsoft-office/sheet-styles.ts b/packages/gui-plugins/src/microsoft-office/sheet-styles.ts
+new file mode 100644
+index 00000000..ad6eb41b
+--- /dev/null
++++ b/packages/gui-plugins/src/microsoft-office/sheet-styles.ts
+@@ -0,0 +1,145 @@
++// MultiCode: what a workbook's styles say that the engine does not: the font its columns are measured in, and which
++// cells turn their text. Both decide whether Excel shows a number whole, which `sheet-numbers.ts` has to know.
++
++/** A font as the styles name it; what they leave out is undefined. */
++export type SheetFont = {
++  readonly family: string | undefined
++  /** In points. */
++  readonly size: number | undefined
++  readonly bold: boolean
++  readonly italic: boolean
++}
++
++/** A cell's format, as far as it tells one cell from another here. */
++export type SheetFormat = {
++  readonly font: SheetFont
++  /** The number format's built-in id, or its pattern. */
++  readonly number: string
++  readonly align: string | undefined
++  readonly wrap: boolean
++  readonly shrink: boolean
++}
++
++export type SheetStyles = {
++  /** The workbook's own font: Excel counts a column's width in its digits. */
++  readonly font: SheetFont
++  /** The formats whose text is turned, as `formatKey` writes them. */
++  readonly turned: ReadonlySet<string>
++}
++
++/** The styles of `xl/styles.xml`; undefined when they do not name the workbook's font. */
++export function parseStyles(xml: string): SheetStyles | undefined {
++  const fonts = children(section(xml, "fonts"), "font").map(parseFont)
++  const normal = /<(?:[\w.-]+:)?cellStyle\b[^>]*\bbuiltinId="0"[^>]*>/.exec(section(xml, "cellStyles"))?.[0] ?? ""
++  const base = children(section(xml, "cellStyleXfs"), "xf")[Number(attribute(normal, "xfId") ?? 0)]
++  const font = fonts[Number(attribute(base ?? "", "fontId") ?? 0)]
++
++  if (!font?.family || !font.size) return undefined
++
++  const patterns = new Map(
++    children(section(xml, "numFmts"), "numFmt").map((format) => [
++      attribute(format, "numFmtId"),
++      unescape(attribute(format, "formatCode") ?? ""),
++    ]),
++  )
++
++  const turned = children(section(xml, "cellXfs"), "xf").flatMap((format) => {
++    if (Number(attribute(format, "textRotation") ?? 0) === 0) return []
++
++    const id = attribute(format, "numFmtId") ?? "0"
++
++    return formatKey({
++      font: fonts[Number(attribute(format, "fontId") ?? 0)] ?? font,
++      number: patterns.get(id) ?? id,
++      align: attribute(format, "horizontal"),
++      wrap: isOn(attribute(format, "wrapText")),
++      shrink: isOn(attribute(format, "shrinkToFit")),
++    })
++  })
++
++  return { font, turned: new Set(turned) }
++}
++
++/** The same text for formats that look the same here. */
++export function formatKey(format: SheetFormat) {
++  const { family, size, bold, italic } = format.font
++  // "general" is how a cell without an alignment may say so.
++  const align = format.align?.toLowerCase() ?? "general"
++
++  return JSON.stringify([family, size, bold, italic, format.number, align, format.wrap, format.shrink])
++}
++
++/** A cell's format as the engine's `captureFormat` gives it; undefined when it is not what this knows. */
++export function parseFormat(value: unknown): SheetFormat | undefined {
++  const format = record(value)
++  const font = record(format?.font)
++  const number = record(format?.numberFormat)
++  const alignment = record(format?.alignment)
++  const code = number?.pattern ?? number?.id
++
++  if (!font || !alignment || (typeof code !== "string" && typeof code !== "number")) return undefined
++
++  return {
++    font: {
++      family: typeof font.name === "string" ? font.name : undefined,
++      size: typeof font.size_pt === "number" ? font.size_pt : undefined,
++      bold: font.bold === true,
++      italic: font.italic === true,
++    },
++    number: String(code),
++    align: typeof alignment.h === "string" ? alignment.h : undefined,
++    wrap: alignment.wrap_text === true,
++    shrink: alignment.shrink_to_fit === true,
++  }
++}
++
++function record(value: unknown) {
++  // SAFETY: an object's members can be read by name; each is checked where it is used.
++  return typeof value === "object" && value !== null ? (value as Readonly<Record<string, unknown>>) : undefined
++}
++
++function parseFont(xml: string): SheetFont {
++  const value = (name: string) => {
++    const tag = new RegExp(`<(?:[\\w.-]+:)?${name}(?:\\s[^>]*)?/?>`).exec(xml)?.[0]
++
++    return tag === undefined ? undefined : (attribute(tag, "val") ?? "1")
++  }
++
++  const size = Number(value("sz"))
++
++  return {
++    family: unescape(value("name") ?? "") || undefined,
++    size: size > 0 ? size : undefined,
++    bold: isOn(value("b")),
++    italic: isOn(value("i")),
++  }
++}
++
++/** What an element holds; empty when there is none. */
++function section(xml: string, name: string) {
++  return new RegExp(`<((?:[\\w.-]+:)?)${name}(?:\\s[^>]*)?>([\\s\\S]*?)</\\1${name}>`).exec(xml)?.[2] ?? ""
++}
++
++/** The elements of one name, each whole. */
++function children(xml: string, name: string) {
++  const element = new RegExp(`<((?:[\\w.-]+:)?)${name}(?:\\s[^>]*)?(?:/>|(?<!/)>[\\s\\S]*?</\\1${name}>)`, "g")
++
++  return [...xml.matchAll(element)].map((match) => match[0])
++}
++
++function attribute(xml: string, name: string) {
++  return new RegExp(`\\s${name}="([^"]*)"`).exec(xml)?.[1]
++}
++
++function isOn(value: string | undefined) {
++  return value === "1" || value === "true"
++}
++
++function unescape(text: string) {
++  return text
++    .replaceAll("&lt;", "<")
++    .replaceAll("&gt;", ">")
++    .replaceAll("&quot;", '"')
++    .replaceAll("&apos;", "'")
++    .replaceAll("&amp;", "&")
++}
 diff --git a/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx b/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx
 index 4fbf61cf..69410e41 100644
 --- a/packages/gui-plugins/src/microsoft-office/spreadsheet.tsx
@@ -575,34 +941,49 @@ index 4fbf61cf..69410e41 100644
    const linkAt = (cell: CellAddr): HyperlinkRegion | undefined => {
      if (!shown) return undefined
 diff --git a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
-index 9b257317..48238a2e 100644
+index 9b257317..5b25fbff 100644
 --- a/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
 +++ b/packages/gui-plugins/src/microsoft-office/spreadsheet.worker.ts
-@@ -10,7 +10,7 @@ import {
+@@ -9,11 +9,12 @@ import {
+ } from "@betteroffice/xlsx"
  import type { CellRange } from "@betteroffice/xlsx/headless"
  import { anchorRange, attempt, lastCell, parseRange, parseSpans } from "./sheet-cells"
- import { fillCharts } from "./sheet-charts"
+-import { fillCharts } from "./sheet-charts"
 -import { drawFrame, paintFrame } from "./sheet-frame"
-+import { drawFrame, paintFrame, type ReadNumbers } from "./sheet-frame"
++import { fillCharts, readPart } from "./sheet-charts"
++import { drawFrame, paintFrame, type SheetNumbers } from "./sheet-frame"
  import { activateSheet, showSheet } from "./sheet-activate"
  import { frozenSize } from "./sheet-paint"
  import type { SheetLayout, SheetMethods, SheetTab } from "./sheet-protocol"
-@@ -27,6 +27,8 @@ type Opened = {
++import { formatKey, parseFormat, parseStyles, type SheetFormat, type SheetStyles } from "./sheet-styles"
+ import { serveWorker, Transfer } from "./worker-rpc"
+ 
+ // One worker holds one open workbook: its engine, recalculation, display lists and the painting of its cells. The
+@@ -27,6 +28,10 @@ type Opened = {
    info: SheetInfo
    /** Where each sheet's last cell ends, by sheet and frozen panes' size; measured once, as it costs a frame. */
    readonly ends: Map<string, { readonly x: number; readonly y: number } | undefined>
++  /** The workbook's font and turned cells; undefined when the file does not tell. */
++  readonly styles: SheetStyles | undefined
 +  /** The whole widths of columns seen partly behind frozen ones, by sheet and column. */
 +  readonly widths: Map<string, number | undefined>
    /** The one canvas every frame paints on and hands over as a bitmap. */
    readonly surface: OffscreenCanvas
  }
-@@ -45,7 +47,14 @@ serveWorker<SheetMethods>({
-     const workbook = await openWithCharts(new Uint8Array(input.bytes))
+@@ -42,10 +47,20 @@ serveWorker<SheetMethods>({
+ 
+     await initWasm()
+ 
+-    const workbook = await openWithCharts(new Uint8Array(input.bytes))
++    const bytes = new Uint8Array(input.bytes)
++    const workbook = await openWithCharts(bytes)
++    const styles = await readPart(bytes, "xl/styles.xml").catch(() => undefined)
      const info = workbook.sheetInfo()
  
 -    state.opened = { workbook, sheetIds: info.sheetIds, info, ends: new Map(), surface: new OffscreenCanvas(1, 1) }
 +    state.opened = {
 +      workbook,
++      styles: styles ? parseStyles(styles) : undefined,
 +      sheetIds: info.sheetIds,
 +      info,
 +      ends: new Map(),
@@ -612,7 +993,7 @@ index 9b257317..48238a2e 100644
  
      const tabs = visibleTabs(workbook, info)
      // A workbook saved on a hidden sheet opens on the first visible one, as Excel does.
-@@ -85,7 +94,11 @@ serveWorker<SheetMethods>({
+@@ -85,7 +100,11 @@ serveWorker<SheetMethods>({
  
      if (!context) return undefined
  
@@ -625,7 +1006,7 @@ index 9b257317..48238a2e 100644
  
      const bitmap = surface.transferToImageBitmap()
      const grid = drawn.list.grid
-@@ -97,6 +110,7 @@ serveWorker<SheetMethods>({
+@@ -97,6 +116,7 @@ serveWorker<SheetMethods>({
          viewport: drawn.viewport,
          grid,
          hyperlinks: drawn.list.hyperlinks ?? [],
@@ -633,16 +1014,22 @@ index 9b257317..48238a2e 100644
          frozen: panes,
          end: end(opened, input.sheet, panes),
        },
-@@ -274,6 +288,62 @@ function read(opened: Pick<Opened, "workbook" | "sheetIds">, sheet: number, rang
+@@ -274,6 +294,90 @@ function read(opened: Pick<Opened, "workbook" | "sheetIds">, sheet: number, rang
    return result?.ok ? result.ranges[0]?.cells : undefined
  }
  
-+/** Reads the numbers of the active sheet's cells. */
-+function numbersOf(opened: Opened, sheet: number): ReadNumbers {
++/**
++ * The active sheet's numbers, for `fitNumbers`. A number Excel may show in a way of its own is left out, and so stays as
++ * the engine draws it.
++ */
++function numbersOf(opened: Opened, sheet: number): SheetNumbers | undefined {
 +  const workbook = opened.workbook
++  const styles = opened.styles
 +  const frozen = opened.info.frozenCols
 +
-+  return (cells) => {
++  if (!styles) return undefined
++
++  const read: SheetNumbers["read"] = (cells) => {
 +    const result = attempt(() =>
 +      workbook.readCells({
 +        ranges: cells.map((cell) => ({
@@ -662,17 +1049,39 @@ index 9b257317..48238a2e 100644
 +
 +      if (cell?.value.kind !== "number") return undefined
 +
-+      const format = attempt(() => workbook.selectionFormatting(sheet, cell.a1).numberFormat)
++      const format = attempt(() => parseFormat(workbook.captureFormat(sheet, cell.a1).formats[0]))
++
++      if (!format || !isPlain(format, cell.displayText) || styles.turned.has(formatKey(format))) return undefined
 +
 +      return {
 +        text: cell.displayText,
 +        value: cell.value.value,
-+        // A number in a text cell is written as in one without a format.
-+        general: format === "automatic" || format === "plainText",
++        general: /^(?:0|general)$/i.test(format.number),
++        shrink: format.shrink,
++        // A cell without a font of its own is in the workbook's.
++        font: {
++          ...format.font,
++          family: format.font.family ?? styles.font.family,
++          size: format.font.size ?? styles.font.size,
++        },
 +        column: col === covered ? columnWidth(opened, sheet, col) : undefined,
 +      }
 +    })
 +  }
++
++  return { font: styles.font, read }
++}
++
++/**
++ * Whether Excel lays a number out on one line inside its cell. It may not for one repeated, spread or centered over
++ * cells, for one in a cell of text, and for a format with a line break.
++ */
++function isPlain(format: SheetFormat, text: string) {
++  const align = format.align?.toLowerCase() ?? "general"
++
++  return (
++    ["general", "left", "right", "center"].includes(align) && !/^(?:49|@)$/.test(format.number) && !/[\r\n]/.test(text)
++  )
 +}
 +
 +/**
