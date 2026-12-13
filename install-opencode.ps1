@@ -17,8 +17,8 @@
                               20만으로 보므로, 서버 한도가 6만4천이면 150000 (5만에서 요약)
     contextLimit              서버의 실제 문맥 길이(토큰, 예: 65536). 모델마다 적어 두어, 게이트웨이가 모델의 원래
                               길이(예: 131072)를 알려 줘도 서버 한도 안에서 요약한다
-    browser                   브라우저 제어(install-browser.ps1). true 면 묻지 않고 설치, false 면 묻지도 설치하지도 않음.
-                              없으면 install.cmd 가 설치할지 묻는다
+    browser                   true 면 브라우저 제어(install-browser.ps1)까지 설치. 없거나 false 면 설치하지 않고,
+                              필요할 때 MoruDesk 앱의 버튼으로 설치한다
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
@@ -39,7 +39,7 @@ param(
   [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
   [switch]$NoAutoUpdate,
   [switch]$InstallApp,   # 같은 폴더의 MoruDesk-Setup*.exe 로 앱을 조용히 설치·업데이트 (install.cmd). 더 새 버전이 깔려 있으면 건너뜀
-  [switch]$Browser,      # 브라우저 제어(크롬·Edge)도 묻지 않고 설치
+  [switch]$Browser,      # 브라우저 제어(크롬·Edge)도 설치
   [switch]$Launch        # 끝나면 MoruDesk 앱 실행 (install.cmd)
 )
 
@@ -508,23 +508,15 @@ if ($appManaged) {
 }
 
 # ---------------------------------------------------------------- 5-3. 브라우저 제어 (선택)
-# MoruDesk 가 크롬이나 Edge 에서 웹 작업을 하게 한다. 이미 등록된 PC 에서는 다시 묻지 않는다.
+# MoruDesk 가 크롬이나 Edge 에서 웹 작업을 하게 한다. 묻지 않는다: 처음에는 없이 설치하고, 사용자가 크롬 작업을
+# 시킬 때 앱이 설치 버튼을 보여 준다. 여기서는 -Browser 나 config.json 의 "browser": true 일 때만 설치한다.
 # 실패해도 나머지 설치는 그대로 끝낸다 (install-browser.cmd 로 따로 다시 할 수 있다).
 $browserInstaller = Join-Path $ScriptDir 'install-browser.ps1'
 $mcp = if ($cfg.PSObject.Properties['mcp']) { $cfg.mcp } else { $null }
 $hasBrowse = $mcp -and ($mcp.browse -or $mcp.servers.browse)
-if ((Test-Path -LiteralPath $browserInstaller) -and -not $hasBrowse) {
-  if ($null -eq $BrowserChoice -and $InstallApp -and -not [Console]::IsInputRedirected) {
-    Step '브라우저 제어 (선택)'
-    Write-Host '    MoruDesk 가 이 PC 의 크롬이나 Edge 에서 로그인된 상태 그대로 웹 작업을 할 수 있습니다.'
-    Write-Host '    AI 가 읽은 페이지의 내용은 모델 서버로 보내집니다.'
-    $BrowserChoice = (Read-Host '    설치할까요? (y = 설치, Enter = 건너뜀)').Trim() -in 'y', 'yes', '예', '네', 'ㅛ'
-    if (-not $BrowserChoice) { Ok '건너뜁니다. 나중에 install-browser.cmd 로 설치할 수 있습니다.' }
-  }
-  if ($BrowserChoice) {
-    try { & $browserInstaller }
-    catch { Warn ("브라우저 제어 설치 실패: " + $_.Exception.Message + "  (나중에 install-browser.cmd 로 다시 할 수 있습니다)") }
-  }
+if ($BrowserChoice -and (Test-Path -LiteralPath $browserInstaller) -and -not $hasBrowse) {
+  try { & $browserInstaller }
+  catch { Warn ("브라우저 제어 설치 실패: " + $_.Exception.Message + "  (나중에 install-browser.cmd 로 다시 할 수 있습니다)") }
 }
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
