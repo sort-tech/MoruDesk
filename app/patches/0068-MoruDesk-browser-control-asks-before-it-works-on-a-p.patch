@@ -1,0 +1,137 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 11:51:16 +0900
+Subject: [PATCH] MoruDesk: browser control asks before it works on a page,
+ except in the auto mode
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/runtime/i18n/en.ts                      | 2 ++
+ packages/app/src/runtime/i18n/ko.ts                      | 2 ++
+ packages/app/src/session/requests/multicode-mode.test.ts | 8 ++++++++
+ packages/app/src/session/requests/multicode-mode.ts      | 4 ++--
+ packages/core/test/agent.test.ts                         | 9 +++++++++
+ packages/core/test/plugin/plan.test.ts                   | 8 ++++++++
+ packages/schema/src/agent.ts                             | 3 +++
+ 7 files changed, 34 insertions(+), 2 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 9e33c7ae..e91b9d49 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -1725,6 +1725,8 @@ export const dict = {
+   "settings.permissions.tool.webfetch.description": "Fetch content from a URL",
+   "settings.permissions.tool.websearch.title": "Web Search",
+   "settings.permissions.tool.websearch.description": "Search the web",
++  "settings.permissions.tool.browse_execute.description":
++    "Work in your Chrome or Edge with your logins (open, read, click, type and submit)",
+   "settings.permissions.tool.external_directory.title": "External Directory",
+   "settings.permissions.tool.external_directory.description": "Access files outside the project directory",
+   "settings.permissions.tool.doom_loop.title": "Doom Loop",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 631aa5bb..3e17f467 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -527,6 +527,8 @@ export const dict = {
+   "settings.permissions.tool.webfetch.description": "URL에서 콘텐츠 가져오기",
+   "settings.permissions.tool.websearch.title": "웹 검색",
+   "settings.permissions.tool.websearch.description": "웹 검색",
++  "settings.permissions.tool.browse_execute.description":
++    "로그인된 내 크롬이나 Edge에서 웹 작업 실행 (열기, 읽기, 클릭, 입력, 제출)",
+   "settings.permissions.tool.external_directory.title": "외부 디렉터리",
+   "settings.permissions.tool.external_directory.description": "프로젝트 디렉터리 외부의 파일에 액세스",
+   "settings.permissions.tool.doom_loop.title": "무한 반복",
+diff --git a/packages/app/src/session/requests/multicode-mode.test.ts b/packages/app/src/session/requests/multicode-mode.test.ts
+index 87820ebb..c1050221 100644
+--- a/packages/app/src/session/requests/multicode-mode.test.ts
++++ b/packages/app/src/session/requests/multicode-mode.test.ts
+@@ -51,6 +51,14 @@ describe("multicode approval modes", () => {
+       expect(riskyCommand(command), command).toBe(false)
+   })
+ 
++  test("browser control asks in every mode but auto", () => {
++    const browse = { action: "browse_execute", resources: ["*"], metadata: { input: { code: "await page.click('#send')" } } }
++    expect(modeApproves("manual", browse)).toBe(false)
++    expect(modeApproves("acceptEdits", browse)).toBe(false)
++    expect(modeApproves("auto", browse)).toBe(true)
++    expect(modeApproves("auto", browse, "plan")).toBe(false)
++  })
++
+   test("manual: only looking runs on its own", () => {
+     expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
+     expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
+diff --git a/packages/app/src/session/requests/multicode-mode.ts b/packages/app/src/session/requests/multicode-mode.ts
+index c6d64544..87f38d48 100644
+--- a/packages/app/src/session/requests/multicode-mode.ts
++++ b/packages/app/src/session/requests/multicode-mode.ts
+@@ -51,8 +51,8 @@ function deletes(request: Request) {
+  * Whether the mode approves this request without asking.
+  * - manual: only looking (reading, searching) runs on its own.
+  * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
+- * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
+- *   anything outside the project ask.
++ * - auto: also commands, web lookups, browser control and tools such as image generation, except risky commands;
++ *   deleting a file and anything outside the project ask.
+  * A delete the user did not order never gets here: the server marks it `required`, which no mode answers.
+  * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
+  */
+diff --git a/packages/core/test/agent.test.ts b/packages/core/test/agent.test.ts
+index fe84025d..e34931a4 100644
+--- a/packages/core/test/agent.test.ts
++++ b/packages/core/test/agent.test.ts
+@@ -9,6 +9,7 @@ import { Location } from "@opencode/core/location"
+ import { Permission } from "@opencode/core/permission"
+ import { AgentPlugin } from "@opencode/core/plugin/agent"
+ import { AbsolutePath } from "@opencode/core/schema"
++import { McpTool } from "@opencode/core/tool/mcp"
+ import { Global } from "@opencode/util/global"
+ import { location } from "./fixture/location"
+ import { testEffect } from "./lib/effect"
+@@ -189,6 +190,14 @@ describe("Agent", () => {
+       expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("ask")
+       expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("ask")
+       expect(Permission.evaluate("shell", "ls", permissions).effect).toBe("ask")
++      // Browser control asks before it works on a page, by the name its MCP server is registered under. Other MCP
++      // tools, and listing or opening tabs, stay allowed.
++      const general = (yield* agent.get(Agent.ID.make("general")))?.permissions ?? []
++      for (const rules of [permissions, general]) {
++        expect(Permission.evaluate(McpTool.name("browse", "execute"), "*", rules).effect).toBe("ask")
++        expect(Permission.evaluate(McpTool.name("browse", "tabs"), "*", rules).effect).toBe("allow")
++        expect(Permission.evaluate(McpTool.name("media", "execute"), "*", rules).effect).toBe("allow")
++      }
+       const explore = yield* agent.get(Agent.ID.make("explore"))
+       expect(Permission.evaluate("shell", "git log -5", explore?.permissions ?? []).effect).toBe("ask")
+       expect(Permission.evaluate("edit", "src/index.ts", explore?.permissions ?? []).effect).toBe("deny")
+diff --git a/packages/core/test/plugin/plan.test.ts b/packages/core/test/plugin/plan.test.ts
+index cdb47c17..420cb41d 100644
+--- a/packages/core/test/plugin/plan.test.ts
++++ b/packages/core/test/plugin/plan.test.ts
+@@ -84,6 +84,14 @@ const toolError = (tool: "edit" | "write" | "patch", error: Tool.Error): ToolErr
+ })
+ 
+ describe("plan plugin instructions", () => {
++  it.effect("asks before browser control works on a page", () =>
++    Effect.gen(function* () {
++      const { planAgent } = yield* run()
++      expect(Permission.evaluate("browse_execute", "*", planAgent.permissions).effect).toBe("ask")
++      expect(Permission.evaluate("browse_tabs", "*", planAgent.permissions).effect).toBe("allow")
++    }),
++  )
++
+   it.effect("gives the plan agent its own enter and leave texts without replacing its prompt", () =>
+     Effect.gen(function* () {
+       const { planAgent } = yield* run()
+diff --git a/packages/schema/src/agent.ts b/packages/schema/src/agent.ts
+index d1549833..bf2d3ee7 100644
+--- a/packages/schema/src/agent.ts
++++ b/packages/schema/src/agent.ts
+@@ -59,6 +59,9 @@ export const Info = Schema.Struct({
+             { action: "edit", resource: "*", effect: "ask" },
+             { action: "shell", resource: "*", effect: "ask" },
+             { action: "external_directory", resource: "*", effect: "ask" },
++            // Browser control (`browse`, install-browser.ps1). One tool both reads a page and submits a form with the
++            // user's own logins, so every script asks like a command does.
++            { action: "browse_execute", resource: "*", effect: "ask" },
+             { action: "read", resource: "*.env", effect: "ask" },
+             { action: "read", resource: "*.env.*", effect: "ask" },
+             { action: "read", resource: "*.env.example", effect: "allow" },

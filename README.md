@@ -47,7 +47,7 @@ MoruDesk works on websites for you (opens, reads, clicks, types) in **your own C
 2. Add the **browse** extension on the page that opens in Chrome (or Edge when there is no Chrome). It connects by itself.
 3. Quit MoruDesk completely, start it again, and ask for something like "open example.com in Chrome and summarize it".
 
-- What the AI reads on a page is sent to the model server, and what it submits is really submitted with your account. If that worries you, make a separate Chrome profile and add the extension there.
+- What the AI reads on a page is sent to the model server, and what it submits is really submitted with your account. The Ask first, Accept edits and Plan modes ask before each step on a page; **the Auto mode does not ask.** If that worries you, make a separate Chrome profile and add the extension there.
 - A pinned version of the program is downloaded from npm, checked, and put in `%USERPROFILE%\.local\bin`, with automatic updates off. For a PC without internet, put `browse-windows-x64-baseline-0.4.0.tgz` next to `install-browser.ps1` (the extension still has to come from the web store).
 - The program is not code signed, so Smart App Control or a company policy may block it.
 - Install without asking: `install.cmd -Browser`, or `"browser": true` in `config.json`. Never ask: `"browser": false`.
