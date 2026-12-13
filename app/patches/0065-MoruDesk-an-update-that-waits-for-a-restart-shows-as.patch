@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 09:56:52 +0900
+Subject: [PATCH 65/65] MoruDesk: an update that waits for a restart shows as a
+ labelled button at the top right
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../app/src/runtime/plugin/titlebar-items.css | 17 ++++++++++
+ .../src/runtime/plugin/titlebar-items.lab.tsx |  5 +--
+ .../app/src/runtime/plugin/titlebar-items.tsx | 31 ++++++++++++++++++-
+ packages/app/src/shell/titlebar/titlebar.tsx  |  5 +--
+ packages/gui-plugins/src/updater/i18n/en.ts   |  2 +-
+ packages/gui-plugins/src/updater/i18n/ko.ts   |  2 +-
+ packages/gui-plugins/src/updater/renderer.tsx |  5 +--
+ packages/plugin/src/gui/registries.ts         |  2 ++
+ 8 files changed, 60 insertions(+), 9 deletions(-)
+
+diff --git a/packages/app/src/runtime/plugin/titlebar-items.css b/packages/app/src/runtime/plugin/titlebar-items.css
+index 9f0ba068..85973261 100644
+--- a/packages/app/src/runtime/plugin/titlebar-items.css
++++ b/packages/app/src/runtime/plugin/titlebar-items.css
+@@ -1,3 +1,20 @@
++/* White on these blues keeps a contrast of at least 4.5 in both themes. */
++[data-slot="titlebar-prominent"] {
++  --icon-base: currentColor;
++  color: #ffffff;
++  background-color: #2563eb;
++}
++
++[data-slot="titlebar-prominent"]:active {
++  background-color: #1e40af;
++}
++
++@media (hover: hover) {
++  [data-slot="titlebar-prominent"]:hover:not(:disabled, :active) {
++    background-color: #1d4ed8;
++  }
++}
++
+ [data-slot="titlebar-update"] > button {
+   color: light-dark(var(--v2-blue-700), var(--v2-icon-icon-accent));
+   background-color: light-dark(
+diff --git a/packages/app/src/runtime/plugin/titlebar-items.lab.tsx b/packages/app/src/runtime/plugin/titlebar-items.lab.tsx
+index ea672b21..429c67b9 100644
+--- a/packages/app/src/runtime/plugin/titlebar-items.lab.tsx
++++ b/packages/app/src/runtime/plugin/titlebar-items.lab.tsx
+@@ -15,7 +15,7 @@ const locales = Object.entries(catalogs)
+   }))
+   .sort((a, b) => a.locale.localeCompare(b.locale))
+ 
+-const actions = ["label only", "install", "installing", "toggle off", "toggle on"] as const
++const actions = ["label only", "install", "installing", "toggle off", "toggle on", "prominent"] as const
+ 
+ type Args = { locale: string; layout: string; action: (typeof actions)[number]; label: string }
+ 
+@@ -40,7 +40,8 @@ export default {
+ 
+           const item = (): TitlebarItem => ({
+             id: "update",
+-            label: args.label || entry.labels["status.label"],
++            label: args.label || entry.labels[action() === "prominent" ? "action.installRestart" : "status.label"],
++            prominent: action() === "prominent",
+             get title() {
+               if (action() === "installing") return entry.labels["action.installing"]
+ 
+diff --git a/packages/app/src/runtime/plugin/titlebar-items.tsx b/packages/app/src/runtime/plugin/titlebar-items.tsx
+index a4ebd3e0..f57b5bcc 100644
+--- a/packages/app/src/runtime/plugin/titlebar-items.tsx
++++ b/packages/app/src/runtime/plugin/titlebar-items.tsx
+@@ -27,13 +27,42 @@ export function TitlebarItems(props: { items: ReturnType<typeof useTitlebarItems
+     <For each={props.items.ids()}>
+       {(id) => (
+         <Show when={props.items.item(id)}>
+-          {(item) => <TitlebarItemButton item={item()} vertical={props.vertical} />}
++          {(item) => (
++            <Show when={item().prominent} fallback={<TitlebarItemButton item={item()} vertical={props.vertical} />}>
++              <TitlebarProminentButton item={item()} vertical={props.vertical} />
++            </Show>
++          )}
+         </Show>
+       )}
+     </For>
+   )
+ }
+ 
++/** MultiCode: a filled pill with its label and an arrow, such as the update that only waits for a restart. */
++function TitlebarProminentButton(props: { item: TitlebarItem; vertical?: boolean }) {
++  return (
++    <button
++      type="button"
++      data-slot="titlebar-prominent"
++      class="flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-full ps-3 pe-2.5 text-[12px] leading-4 [font-weight:530] focus-visible:outline-offset-2 disabled:opacity-70 [app-region:no-drag]"
++      classList={{ "self-start": props.vertical, "me-3": !props.vertical }}
++      onClick={() => props.item.run?.()}
++      disabled={!!props.item.busy}
++      aria-busy={!!props.item.busy}
++      aria-label={props.item.title ?? props.item.label}
++      aria-pressed={props.item.pressed}
++    >
++      <span class="truncate">{props.item.label}</span>
++      <Show
++        when={!props.item.busy}
++        fallback={<span ref={syncSpinPhase} data-slot="titlebar-update-loader" aria-hidden="true" />}
++      >
++        <Icon name="arrow-right" class="shrink-0 rtl:-scale-x-100" />
++      </Show>
++    </button>
++  )
++}
++
+ function TitlebarItemButton(props: { item: TitlebarItem; vertical?: boolean }) {
+   const label = () => (
+     <span
+diff --git a/packages/app/src/shell/titlebar/titlebar.tsx b/packages/app/src/shell/titlebar/titlebar.tsx
+index 30bedbae..4c4e1496 100644
+--- a/packages/app/src/shell/titlebar/titlebar.tsx
++++ b/packages/app/src/shell/titlebar/titlebar.tsx
+@@ -1158,7 +1158,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                                         </Match>
+                                       </Switch>
+                                     </div>
+-                                    <Show when={titlebarItems.ids().length > 0}>
++                                    {/* MultiCode: Windows shows these at the top, beside the window controls. */}
++                                    <Show when={titlebarItems.ids().length > 0 && !windows()}>
+                                       <div data-slot="vertical-tabs-footer" class="mt-2 flex w-full shrink-0 flex-col">
+                                         <TitlebarItems items={titlebarItems} vertical />
+                                       </div>
+@@ -1183,7 +1184,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
+                         <Show when={!mobile()}>
+                           <div class="flex-1" />
+                         </Show>
+-                        <Show when={!props.verticalTabs}>
++                        <Show when={!props.verticalTabs || windows()}>
+                           <div class="relative z-20 flex shrink-0 items-center justify-end gap-0 overflow-visible">
+                             <TitlebarItems items={titlebarItems} />
+                           </div>
+diff --git a/packages/gui-plugins/src/updater/i18n/en.ts b/packages/gui-plugins/src/updater/i18n/en.ts
+index 2cf17a10..5eef31c8 100644
+--- a/packages/gui-plugins/src/updater/i18n/en.ts
++++ b/packages/gui-plugins/src/updater/i18n/en.ts
+@@ -4,7 +4,7 @@ export default {
+   "action.unavailable": "Updates unavailable",
+   "action.checking": "Checking…",
+   "action.downloading": "Downloading…",
+-  "action.installRestart": "Install and restart",
++  "action.installRestart": "Restart to update",
+   "action.download": "Download OpenCode",
+   "action.installing": "Installing…",
+   "action.reload": "Reload to update",
+diff --git a/packages/gui-plugins/src/updater/i18n/ko.ts b/packages/gui-plugins/src/updater/i18n/ko.ts
+index 0dd26b83..65fb4e81 100644
+--- a/packages/gui-plugins/src/updater/i18n/ko.ts
++++ b/packages/gui-plugins/src/updater/i18n/ko.ts
+@@ -3,7 +3,7 @@ export default {
+   "action.checkNow": "지금 확인",
+   "action.checking": "확인 중…",
+   "action.downloading": "다운로드 중…",
+-  "action.installRestart": "설치 및 다시 시작",
++  "action.installRestart": "다시 시작하여 업데이트",
+   "action.download": "OpenCode 다운로드",
+   "action.installing": "설치 중…",
+   "toast.latest.title": "최신 상태입니다",
+diff --git a/packages/gui-plugins/src/updater/renderer.tsx b/packages/gui-plugins/src/updater/renderer.tsx
+index 7911936f..546037f6 100644
+--- a/packages/gui-plugins/src/updater/renderer.tsx
++++ b/packages/gui-plugins/src/updater/renderer.tsx
+@@ -81,10 +81,11 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
+ 
+     if (!ready && !installing) return
+ 
++    // MultiCode: the pill says what a click does, instead of an arrow that shows its name on hover.
+     return {
+       id: "update",
+-      label: ctx.t("status.label"),
+-      title: ctx.t(updaterAction(current, windowState()).label),
++      label: ctx.t(updaterAction(current, windowState()).label),
++      prominent: true,
+       busy: installing,
+       run: () => act("install"),
+     }
+diff --git a/packages/plugin/src/gui/registries.ts b/packages/plugin/src/gui/registries.ts
+index 5a61a516..0bbdf968 100644
+--- a/packages/plugin/src/gui/registries.ts
++++ b/packages/plugin/src/gui/registries.ts
+@@ -612,6 +612,8 @@ export interface TitlebarItem {
+   readonly busy?: boolean
+   /** Shows the pill pressed (`aria-pressed`). */
+   readonly pressed?: boolean
++  /** Fills the pill and always shows its label, for something the user is waiting for. `icon` does not show. */
++  readonly prominent?: boolean
+   /** Runs when the user clicks the pill. Omit it for an item that only shows. */
+   run?(): void
+ }

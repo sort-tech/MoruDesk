@@ -1,0 +1,379 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yan <>
+Date: Sun, 13 Dec 2026 11:51:16 +0900
+Subject: [PATCH] MoruDesk: browser control asks before it works on a
+ page, except in the auto mode
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/runtime/i18n/en.ts           | 16 +++++
+ packages/app/src/runtime/i18n/ko.ts           | 16 +++++
+ .../app/src/session/requests/auto-approve.ts  | 19 +++++-
+ .../session/requests/multicode-mode.test.ts   | 68 ++++++++++++++++++-
+ .../src/session/requests/multicode-mode.ts    | 46 ++++++++++++-
+ .../requests/session-permission-dock.tsx      |  7 ++
+ packages/core/test/agent.test.ts              | 18 +++++
+ packages/core/test/plugin/plan.test.ts        |  9 +++
+ packages/schema/src/agent.ts                  |  9 +++
+ 9 files changed, 202 insertions(+), 6 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index 9e33c7ae..c4aac4bc 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -479,6 +479,8 @@ export const dict = {
+   "multicode.media.missing": "The media tools are not installed. Run the MoruDesk install script to add them.",
+   "multicode.composer.image": "Create image",
+   "multicode.permission.deleting": "This deletes files. You did not ask for it, so please confirm.",
++  "multicode.permission.browse":
++    "This works on a web page in your own Chrome or Edge, with your logins. “Allow always” stops asking for this action on every site in this project.",
+   "multicode.mode.title": "Choose mode",
+   "multicode.mode.manual": "Ask first",
+   "multicode.mode.acceptEdits": "Accept edits",
+@@ -1725,6 +1727,20 @@ export const dict = {
+   "settings.permissions.tool.webfetch.description": "Fetch content from a URL",
+   "settings.permissions.tool.websearch.title": "Web Search",
+   "settings.permissions.tool.websearch.description": "Search the web",
++  "settings.permissions.tool.browse_click.description": "Click a button or link on the page",
++  "settings.permissions.tool.browse_fill.description": "Fill in a form on the page, and submit it when “submit” is true",
++  "settings.permissions.tool.browse_type.description": "Type text on the page, and press Enter when “submit” is true",
++  "settings.permissions.tool.browse_press.description": "Press a key on the page (Enter can submit a form)",
++  "settings.permissions.tool.browse_select.description": "Choose from a list on the page",
++  "settings.permissions.tool.browse_drag.description": "Drag something on the page",
++  "settings.permissions.tool.browse_eval.description": "Run a script on the page",
++  "settings.permissions.tool.browse_execute.description": "Run a script that works in the browser (open, read, click, type and submit)",
++  "settings.permissions.tool.browse_dialog.description": "Answer a message box the page opened",
++  "settings.permissions.tool.browse_upload.description": "Attach files from this PC to the page",
++  "settings.permissions.tool.browse_webmcp.description": "Use a tool the page offers",
++  "settings.permissions.tool.browse_settings.description": "Read or change the browser control settings",
++  "settings.permissions.tool.browse_screenshot.description": "Save a picture of the page to a file",
++  "settings.permissions.tool.browse_network.description": "Record what the page sends and receives",
+   "settings.permissions.tool.external_directory.title": "External Directory",
+   "settings.permissions.tool.external_directory.description": "Access files outside the project directory",
+   "settings.permissions.tool.doom_loop.title": "Doom Loop",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 631aa5bb..2421964d 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -233,6 +233,8 @@ export const dict = {
+   "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MoruDesk 설치 스크립트를 실행하면 추가됩니다.",
+   "multicode.composer.image": "이미지 만들기",
+   "multicode.permission.deleting": "파일을 지우는 작업입니다. 직접 시키신 삭제가 아니라서 확인을 받습니다.",
++  "multicode.permission.browse":
++    "로그인된 내 크롬이나 Edge에서 하는 웹 작업입니다. ‘항상 허용’을 누르면 이 프로젝트에서는 모든 사이트에서 이 작업을 묻지 않습니다.",
+   "multicode.mode.title": "모드 선택",
+   "multicode.mode.manual": "수동",
+   "multicode.mode.acceptEdits": "편집 수락",
+@@ -527,6 +529,20 @@ export const dict = {
+   "settings.permissions.tool.webfetch.description": "URL에서 콘텐츠 가져오기",
+   "settings.permissions.tool.websearch.title": "웹 검색",
+   "settings.permissions.tool.websearch.description": "웹 검색",
++  "settings.permissions.tool.browse_click.description": "웹페이지의 단추나 링크 누르기",
++  "settings.permissions.tool.browse_fill.description": "웹페이지의 양식 채우기 (submit이 true이면 제출까지)",
++  "settings.permissions.tool.browse_type.description": "웹페이지에 글자 입력 (submit이 true이면 Enter까지)",
++  "settings.permissions.tool.browse_press.description": "웹페이지에서 키 누르기 (Enter는 양식을 제출할 수 있음)",
++  "settings.permissions.tool.browse_select.description": "웹페이지의 목록에서 고르기",
++  "settings.permissions.tool.browse_drag.description": "웹페이지에서 끌어서 옮기기",
++  "settings.permissions.tool.browse_eval.description": "웹페이지에서 스크립트 실행",
++  "settings.permissions.tool.browse_execute.description": "브라우저를 움직이는 스크립트 실행 (열기, 읽기, 클릭, 입력, 제출)",
++  "settings.permissions.tool.browse_dialog.description": "웹페이지가 띄운 확인 창에 답하기",
++  "settings.permissions.tool.browse_upload.description": "이 PC의 파일을 웹페이지에 첨부",
++  "settings.permissions.tool.browse_webmcp.description": "웹페이지가 제공하는 도구 사용",
++  "settings.permissions.tool.browse_settings.description": "브라우저 제어 설정 보기·바꾸기",
++  "settings.permissions.tool.browse_screenshot.description": "웹페이지 화면을 파일로 저장",
++  "settings.permissions.tool.browse_network.description": "웹페이지가 주고받는 내용 기록",
+   "settings.permissions.tool.external_directory.title": "외부 디렉터리",
+   "settings.permissions.tool.external_directory.description": "프로젝트 디렉터리 외부의 파일에 액세스",
+   "settings.permissions.tool.doom_loop.title": "무한 반복",
+diff --git a/packages/app/src/session/requests/auto-approve.ts b/packages/app/src/session/requests/auto-approve.ts
+index b756e7b9..06246bcc 100644
+--- a/packages/app/src/session/requests/auto-approve.ts
++++ b/packages/app/src/session/requests/auto-approve.ts
+@@ -6,7 +6,7 @@ import { abort } from "@opencode/util/abort"
+ import { uuid } from "@opencode/util/uuid"
+ import type { ServerSDK } from "@/runtime/server/client"
+ import { projectSettingsKey, useSettings } from "@/settings/model"
+-import { modeApproves } from "./multicode-mode"
++import { decide } from "./multicode-mode"
+ import {
+   INITIAL_AUTO_APPROVE_STATE,
+   INITIAL_AUTO_APPROVE_SWEEP_STATE,
+@@ -271,12 +271,25 @@ export function createPermissionAutoApprover(input: { sdk: ServerSDK; data: Data
+   function approve(permission: PermissionRequest, projectID = input.data.session.get(permission.sessionID)?.projectID) {
+     if (permission.metadata?.required === true || !covers(projectID)) return
+ 
+-    const agent = input.data.session.get(permission.sessionID)?.agent
++    if (!approvesAll(projectID)) {
++      const decision = decide(permissions.mode(), permission, permission.sessionID, (id) => input.data.session.get(id))
++
++      if (decision === "ask") return
++
++      if (decision !== "approve") return void load(permission, decision.load)
++    }
+ 
+-    if (!approvesAll(projectID) && !modeApproves(permissions.mode(), permission, agent)) return
+     dispatch(permission.id, { type: "approve", sessionID: permission.sessionID, projectID, runId: uuid() })
+   }
+ 
++  // MultiCode: whether a request may run depends on the sessions it works for. One that cannot be loaded leaves the
++  // request to the user.
++  async function load(permission: PermissionRequest, sessionID: string) {
++    await input.data.session.sync(sessionID).catch(() => undefined)
++
++    if (!scope.signal.aborted && input.data.session.get(sessionID)) approve(permission)
++  }
++
+   return {
+     /** The auto-approve lifecycle of one permission request. Reactive. */
+     state: (requestID: string) => requests[requestID] ?? INITIAL_AUTO_APPROVE_STATE,
+diff --git a/packages/app/src/session/requests/multicode-mode.test.ts b/packages/app/src/session/requests/multicode-mode.test.ts
+index 87820ebb..d306d8e6 100644
+--- a/packages/app/src/session/requests/multicode-mode.test.ts
++++ b/packages/app/src/session/requests/multicode-mode.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, expect, test } from "bun:test"
+-import { modeApproves, riskyCommand } from "./multicode-mode"
++import { decide, modeApproves, riskyCommand } from "./multicode-mode"
+ 
+ const edit = (path: string, status: "added" | "modified" | "deleted" = "modified") => ({
+   action: "edit",
+@@ -51,6 +51,30 @@ describe("multicode approval modes", () => {
+       expect(riskyCommand(command), command).toBe(false)
+   })
+ 
++  test("browser control asks in every mode but auto", () => {
++    const browse = (tool: string, input: Record<string, string | number | boolean> = {}) => ({
++      action: `browse_${tool}`,
++      resources: ["*"],
++      metadata: { input },
++    })
++
++    for (const request of [
++      browse("click", { tab: 1, ref: "e12" }),
++      browse("fill", { tab: 1, ref: "e3", value: "x", submit: true }),
++      browse("execute", { code: "await page.click('#send')" }),
++      browse("a_tool_from_a_newer_version"),
++      browse("screenshot", { tab: 1, path: "C:\\work\\a.png" }),
++    ]) {
++      expect(modeApproves("manual", request), request.action).toBe(false)
++      expect(modeApproves("acceptEdits", request), request.action).toBe(false)
++      expect(modeApproves("auto", request), request.action).toBe(true)
++      expect(modeApproves("auto", request, "plan"), request.action).toBe(false)
++    }
++
++    expect(modeApproves("manual", browse("screenshot", { tab: 1, fullPage: true }))).toBe(true)
++    expect(modeApproves("auto", browse("screenshot", { tab: 1 }), "plan")).toBe(true)
++  })
++
+   test("manual: only looking runs on its own", () => {
+     expect(modeApproves("manual", read("src/a.ts"))).toBe(true)
+     expect(modeApproves("manual", { action: "grep", resources: ["*"] })).toBe(true)
+@@ -95,3 +119,45 @@ describe("multicode approval modes", () => {
+     expect(modeApproves("auto", edit("a.md"), "plan")).toBe(false)
+   })
+ })
++
++describe("a request of a subagent", () => {
++  const click = { action: "browse_click", resources: ["*"], metadata: { input: { tab: 1, ref: "e12" } } }
++  const edit = { action: "edit", resources: ["src/a.ts"] }
++  const shell = { action: "shell", resources: ["python a.py"] }
++  const read = { action: "read", resources: ["src/a.ts"] }
++
++  const sessions = (info: Record<string, { agent?: string; parentID?: string }>) => (id: string) => info[id]
++
++  test("asks when a session it works for is in Plan mode, however far up", () => {
++    const get = sessions({
++      grandchild: { agent: "general", parentID: "child" },
++      child: { agent: "general", parentID: "root" },
++      root: { agent: "plan" },
++    })
++
++    for (const id of ["grandchild", "child", "root"])
++      for (const request of [click, edit, shell]) expect(decide("auto", request, id, get), `${id} ${request.action}`).toBe("ask")
++    expect(decide("auto", read, "grandchild", get)).toBe("approve")
++  })
++
++  test("follows the mode when none of them is in Plan mode", () => {
++    const get = sessions({ child: { agent: "general", parentID: "root" }, root: { agent: "build" } })
++
++    for (const request of [click, edit, shell]) expect(decide("auto", request, "child", get)).toBe("approve")
++    expect(decide("acceptEdits", edit, "child", get)).toBe("approve")
++    expect(decide("acceptEdits", click, "child", get)).toBe("ask")
++    expect(decide("manual", click, "child", get)).toBe("ask")
++    expect(decide("auto", { action: "shell", resources: ["rm -rf x"] }, "child", get)).toBe("ask")
++  })
++
++  test("is not approved before the sessions it works for are known", () => {
++    expect(decide("auto", click, "child", sessions({}))).toEqual({ load: "child" })
++    expect(decide("auto", click, "child", sessions({ child: { agent: "general", parentID: "root" } }))).toEqual({ load: "root" })
++    expect(decide("manual", click, "child", sessions({}))).toBe("ask")
++    expect(decide("auto", read, "child", sessions({}))).toBe("approve")
++  })
++
++  test("a session that names itself as its parent ends", () => {
++    expect(decide("auto", click, "a", sessions({ a: { parentID: "b" }, b: { parentID: "a" } }))).toBe("approve")
++  })
++})
+diff --git a/packages/app/src/session/requests/multicode-mode.ts b/packages/app/src/session/requests/multicode-mode.ts
+index c6d64544..455890c4 100644
+--- a/packages/app/src/session/requests/multicode-mode.ts
++++ b/packages/app/src/session/requests/multicode-mode.ts
+@@ -32,7 +32,16 @@ const LOOK = new Set(["read", "glob", "grep", "skill", "todo", "todowrite", "que
+ /** Secrets and keys stay behind a question in every mode. */
+ const SECRET = /(^|[\\/])(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519)[^\\/]*|credentials(\.json)?)$/i
+ 
++/** A picture of the page only looks; saving it to a file does not. */
++function pictures(request: Request) {
++  const input = request.metadata?.input
++
++  return request.action === "browse_screenshot" && !(!!input && typeof input === "object" && "path" in input && input.path)
++}
++
+ function looks(request: Request) {
++  if (pictures(request)) return true
++
+   return LOOK.has(request.action) && !request.resources.some((resource) => SECRET.test(resource) && !/\.env\.example$/i.test(resource))
+ }
+ 
+@@ -51,8 +60,8 @@ function deletes(request: Request) {
+  * Whether the mode approves this request without asking.
+  * - manual: only looking (reading, searching) runs on its own.
+  * - acceptEdits: also creating and changing files in the project; deleting a file and every command ask.
+- * - auto: also commands, web lookups and tools such as image generation, except risky commands; deleting a file and
+- *   anything outside the project ask.
++ * - auto: also commands, web lookups, browser control and tools such as image generation, except risky commands;
++ *   deleting a file and anything outside the project ask.
+  * A delete the user did not order never gets here: the server marks it `required`, which no mode answers.
+  * - plan (the Plan agent): only looking, whatever the mode; the Plan agent cannot change files anyway.
+  */
+@@ -72,3 +81,36 @@ export function modeApproves(mode: ApprovalMode, request: Request, agent?: strin
+ 
+   return true
+ }
++
++type SessionInfo = { readonly agent?: string; readonly parentID?: string | null }
++
++/**
++ * What the mode does with a request of `sessionID`: approves it, leaves it to the user, or needs `load` first.
++ * A subagent runs as its own agent, so a session that works for one in Plan mode, however far up, counts as Plan too.
++ * A parent this client has not loaded could be in Plan mode, so nothing that would depend on it is approved before.
++ */
++export function decide(
++  mode: ApprovalMode,
++  request: Request,
++  sessionID: string,
++  get: (sessionID: string) => SessionInfo | undefined,
++): "approve" | "ask" | { readonly load: string } {
++  if (modeApproves(mode, request, "plan")) return "approve"
++
++  if (!modeApproves(mode, request)) return "ask"
++
++  const seen = new Set<string>()
++  let id: string | null | undefined = sessionID
++
++  while (id && !seen.has(id)) {
++    const session = get(id)
++
++    if (!session) return { load: id }
++
++    if (session.agent === "plan") return "ask"
++    seen.add(id)
++    id = session.parentID
++  }
++
++  return "approve"
++}
+diff --git a/packages/app/src/session/requests/session-permission-dock.tsx b/packages/app/src/session/requests/session-permission-dock.tsx
+index 0844851f..742bba6f 100644
+--- a/packages/app/src/session/requests/session-permission-dock.tsx
++++ b/packages/app/src/session/requests/session-permission-dock.tsx
+@@ -85,6 +85,13 @@ export function SessionPermissionDock(props: {
+         </Show>
+       </div>
+ 
++      <Show when={props.request.action.startsWith("browse_")}>
++        <div data-slot="permission-row">
++          <span data-slot="permission-spacer" aria-hidden="true" />
++          <div data-slot="permission-hint">{language.t("multicode.permission.browse")}</div>
++        </div>
++      </Show>
++
+       <Show when={deleting().length > 0}>
+         <div data-slot="permission-row">
+           <span data-slot="permission-spacer" aria-hidden="true" />
+diff --git a/packages/core/test/agent.test.ts b/packages/core/test/agent.test.ts
+index fe84025d..b48e804d 100644
+--- a/packages/core/test/agent.test.ts
++++ b/packages/core/test/agent.test.ts
+@@ -9,6 +9,7 @@ import { Location } from "@opencode/core/location"
+ import { Permission } from "@opencode/core/permission"
+ import { AgentPlugin } from "@opencode/core/plugin/agent"
+ import { AbsolutePath } from "@opencode/core/schema"
++import { McpTool } from "@opencode/core/tool/mcp"
+ import { Global } from "@opencode/util/global"
+ import { location } from "./fixture/location"
+ import { testEffect } from "./lib/effect"
+@@ -189,6 +190,23 @@ describe("Agent", () => {
+       expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("ask")
+       expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("ask")
+       expect(Permission.evaluate("shell", "ls", permissions).effect).toBe("ask")
++      // Browser control asks before it works on a page, by the name its MCP server is registered under. The names are
++      // what `browse mcp` 0.4.0 offers OpenCode, and `execute`, which it offers with `--tools execute`.
++      const looks = ["status", "tabs", "handoff", "navigate", "snapshot", "hover", "scroll", "wait_for"]
++      const works = [
++        ...["click", "fill", "type", "press", "select", "drag", "eval", "dialog", "upload", "webmcp", "execute"],
++        ...["settings", "demonstrate", "emulate", "screenshot", "screenshot_diff", "network", "console", "recording"],
++      ]
++      const general = (yield* agent.get(Agent.ID.make("general")))?.permissions ?? []
++      for (const rules of [permissions, general]) {
++        for (const tool of looks)
++          expect(Permission.evaluate(McpTool.name("browse", tool), "*", rules).effect, tool).toBe("allow")
++        for (const tool of [...works, "a_tool_from_a_newer_version"])
++          expect(Permission.evaluate(McpTool.name("browse", tool), "*", rules).effect, tool).toBe("ask")
++        // Other MCP tools and the app's own browser panel keep their rules.
++        expect(Permission.evaluate(McpTool.name("media", "click"), "*", rules).effect).toBe("allow")
++        expect(Permission.evaluate("browser_click", "*", rules).effect).toBe("allow")
++      }
+       const explore = yield* agent.get(Agent.ID.make("explore"))
+       expect(Permission.evaluate("shell", "git log -5", explore?.permissions ?? []).effect).toBe("ask")
+       expect(Permission.evaluate("edit", "src/index.ts", explore?.permissions ?? []).effect).toBe("deny")
+diff --git a/packages/core/test/plugin/plan.test.ts b/packages/core/test/plugin/plan.test.ts
+index cdb47c17..6ef7892a 100644
+--- a/packages/core/test/plugin/plan.test.ts
++++ b/packages/core/test/plugin/plan.test.ts
+@@ -84,6 +84,15 @@ const toolError = (tool: "edit" | "write" | "patch", error: Tool.Error): ToolErr
+ })
+ 
+ describe("plan plugin instructions", () => {
++  it.effect("asks before browser control works on a page", () =>
++    Effect.gen(function* () {
++      const { planAgent } = yield* run()
++      expect(Permission.evaluate("browse_click", "*", planAgent.permissions).effect).toBe("ask")
++      expect(Permission.evaluate("browse_execute", "*", planAgent.permissions).effect).toBe("ask")
++      expect(Permission.evaluate("browse_snapshot", "*", planAgent.permissions).effect).toBe("allow")
++    }),
++  )
++
+   it.effect("gives the plan agent its own enter and leave texts without replacing its prompt", () =>
+     Effect.gen(function* () {
+       const { planAgent } = yield* run()
+diff --git a/packages/schema/src/agent.ts b/packages/schema/src/agent.ts
+index d1549833..a02fa76a 100644
+--- a/packages/schema/src/agent.ts
++++ b/packages/schema/src/agent.ts
+@@ -59,6 +59,15 @@ export const Info = Schema.Struct({
+             { action: "edit", resource: "*", effect: "ask" },
+             { action: "shell", resource: "*", effect: "ask" },
+             { action: "external_directory", resource: "*", effect: "ask" },
++            // Browser control (`browse`, install-browser.ps1) works with the user's own logins, so clicking, typing,
++            // submitting and running scripts ask like a command does. Only what looks is listed here: a tool that a
++            // newer browse adds asks until it is known to be one of these.
++            { action: "browse_*", resource: "*", effect: "ask" },
++            ...["status", "tabs", "navigate", "snapshot", "scroll", "hover", "wait_for", "handoff"].map((tool) => ({
++              action: `browse_${tool}`,
++              resource: "*",
++              effect: "allow" as const,
++            })),
+             { action: "read", resource: "*.env", effect: "ask" },
+             { action: "read", resource: "*.env.*", effect: "ask" },
+             { action: "read", resource: "*.env.example", effect: "allow" },

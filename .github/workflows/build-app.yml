@@ -115,6 +115,13 @@ jobs:
         # brings the instructions, commands, skills and media tool.
         run: echo "MULTICODE_CONFIG_DIR=$(cygpath -w "$GITHUB_WORKSPACE/config")" >> "$GITHUB_ENV"
 
+      - name: Bundle browser control
+        # The app runs this script when someone presses the install button (patch: morudesk-browser-control.ts).
+        run: |
+          mkdir -p "$RUNNER_TEMP/browser-control"
+          cp install-browser.ps1 "$RUNNER_TEMP/browser-control/"
+          echo "MORUDESK_BROWSER_CONTROL_DIR=$(cygpath -w "$RUNNER_TEMP/browser-control")" >> "$GITHUB_ENV"
+
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -170,6 +177,9 @@ jobs:
             test -f "$r/$f" || { echo "missing $f"; exit 1; }
           done
           find "$r" -type f | sed "s|$r/||" | sort
+
+      - name: Check browser control is in the app
+        run: cmp install-browser.ps1 "$RUNNER_TEMP/app/resources/browser-control/install-browser.ps1"
 
       - name: Check the update files are there
         # Installed apps update from latest.yml in the newest release; a release without it stops every update.

@@ -41,6 +41,19 @@
 - 접속할 터널은 기본 `llm-test.opsora.dev`, 이 PC 포트 4100 입니다. 사이트가 다르면 `config.json` 에 `tunnel.hostname`, `tunnel.localport` 를 넣어 배포합니다. (예전 패키지의 `site.txt` 도 계속 읽습니다)
 - `cloudflared.exe` 가 없으면 Cloudflare 공식 GitHub 릴리즈에서 `%LOCALAPPDATA%\MultiCode` 로 자동으로 받습니다.
 
+## 브라우저 제어 (선택)
+MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대로 웹 작업(열기, 읽기, 클릭, 입력)을 합니다. 오픈소스 [browse](https://github.com/anomalyco/browse)(MIT)를 씁니다. 처음에는 없이 설치되고, 필요할 때 추가합니다(Windows 용 MoruDesk 1.0.9 이상).
+1. "내 크롬에서 메일 열어줘"처럼 시키면 입력창 위에 **설치** 버튼이 나옵니다. 설정 → 브라우저에도 같은 버튼이 있고, 설치가 끝나면 사라집니다.
+2. 크롬(없으면 Edge)에 열린 페이지에서 **browse** 확장을 추가합니다. 추가하면 자동으로 연결됩니다.
+3. 요청을 다시 보냅니다.
+
+- AI 가 읽은 페이지 내용은 모델 서버로 보내지고, 로그인된 계정으로 실제 등록·제출이 됩니다. 수동·편집 수락·계획 모드는 누르기·입력·제출처럼 웹페이지를 움직이는 작업 전에 묻고(열기와 읽기는 묻지 않습니다), **자동 모드는 묻지 않습니다.** 걱정되면 크롬에 프로필을 따로 만들어 거기에 확장을 추가하세요.
+- 프로그램은 정해 둔 버전을 npm 에서 받아 내용을 확인한 뒤 `%USERPROFILE%\.local\bin` 에 두고, 자동 업데이트는 끕니다. 인터넷이 안 되는 PC 는 `browse-windows-x64-baseline-0.4.0.tgz` 를 `install-browser.ps1` 옆에 둡니다 (확장은 웹스토어에서 받아야 함).
+- 코드 서명이 없는 프로그램이라 스마트 앱 컨트롤이나 회사 정책이 막을 수 있습니다.
+- 버튼으로 설치하려면 인터넷이 필요합니다. npm 이나 크롬 웹스토어에 접속되지 않는 PC 에는 버튼 대신 그 사실을 알려 줍니다.
+- 앱의 버튼을 쓰지 않으려면 이 저장소를 내려받아(Code → Download ZIP) 압축을 풀고 `install-browser.cmd` 를 더블클릭한 뒤 MoruDesk 를 다시 켭니다. MoruDesk 와 함께 설치하려면 `install.cmd -Browser` 또는 `config.json` 에 `"browser": true`.
+- 제거: `install-browser.cmd -Remove` 후 브라우저에서 browse 확장을 지웁니다.
+
 ## 업데이트
 - **MoruDesk 앱이 설치된 PC:** 앱 자동 업데이트가 config 와 파이썬까지 함께 바꿉니다. 설치 스크립트는 매일 작업을 등록하지 않고, 예전에 등록된 것은 지웁니다.
 - **앱 없이 CLI 만 쓰는 PC:** 설치 시 작업 스케줄러에 `MultiCode-ConfigUpdate` 가 등록되어 매일 09:00 에 이 저장소의 **최신 릴리즈**(릴리즈가 없으면 main 브랜치)로 `config\` 내용을 갱신합니다. `opencode.json` 과 API 키는 건드리지 않습니다.
@@ -117,6 +130,7 @@ install.cmd -SmallModel gemma                # 보조 모델, 고르는 방식�
 install.cmd -ModelPrefix sy                  # 같은 모델이 gb-·sy- 로 둘 다 있을 때 고를 앞글자 (기본값 gb)
 install.cmd -SkipInstall -SkipTest -SkipPython
 install.cmd -PythonZip D:\multicode-python-win64.zip
+install.cmd -Browser                        # 브라우저 제어도 설치
 ```
 키를 스크립트나 이 폴더에 적어 두지 마세요. 사람마다 자기 키를 쓰는 것을 권장합니다.
 

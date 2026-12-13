@@ -17,6 +17,8 @@
                               20만으로 보므로, 서버 한도가 6만4천이면 150000 (5만에서 요약)
     contextLimit              서버의 실제 문맥 길이(토큰, 예: 65536). 모델마다 적어 두어, 게이트웨이가 모델의 원래
                               길이(예: 131072)를 알려 줘도 서버 한도 안에서 요약한다
+    browser                   true 면 브라우저 제어(install-browser.ps1)까지 설치. 없거나 false 면 설치하지 않고,
+                              필요할 때 MoruDesk 앱의 버튼으로 설치한다
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install-opencode.ps1
@@ -37,6 +39,7 @@ param(
   [string]$PythonZip    = '',   # 비우면 이 폴더의 multicode-python-win64.zip, 없으면 GitHub 릴리즈에서 받음
   [switch]$NoAutoUpdate,
   [switch]$InstallApp,   # 같은 폴더의 MoruDesk-Setup*.exe 로 앱을 조용히 설치·업데이트 (install.cmd). 더 새 버전이 깔려 있으면 건너뜀
+  [switch]$Browser,      # 브라우저 제어(크롬·Edge)도 설치
   [switch]$Launch        # 끝나면 MoruDesk 앱 실행 (install.cmd)
 )
 
@@ -94,6 +97,7 @@ $ScriptDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 # 같은 폴더의 config.json: { "gateway": "http://...:4100", "apiKey": "sk-..." }. 인자로 준 값이 먼저다.
 $CompactionBuffer = 0
 $ContextLimit = 0
+$BrowserChoice = if ($Browser) { $true } else { $null }
 $siteConfig = Join-Path $ScriptDir 'config.json'
 if (Test-Path -LiteralPath $siteConfig) {
   try { $site = Get-Content -LiteralPath $siteConfig -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -102,6 +106,7 @@ if (Test-Path -LiteralPath $siteConfig) {
   if (-not $ApiKey -and $site.apiKey -and "$($site.apiKey)" -notmatch '^sk-\.\.\.$') { $ApiKey = "$($site.apiKey)"; $keyFromFile = $true }
   if (-not $PSBoundParameters.ContainsKey('DefaultModel') -and $site.defaultModel) { $DefaultModel = "$($site.defaultModel)" }
   if (-not $PSBoundParameters.ContainsKey('SmallModel') -and $site.smallModel) { $SmallModel = "$($site.smallModel)" }
+  if ($null -eq $BrowserChoice -and $site.browser -is [bool]) { $BrowserChoice = $site.browser }
   if ($site.compactionBuffer) {
     if (-not [int]::TryParse("$($site.compactionBuffer)", [ref]$CompactionBuffer) -or $CompactionBuffer -le 0) {
       throw "config.json 의 compactionBuffer 는 숫자여야 합니다 (예: 150000)."
@@ -500,6 +505,18 @@ if ($appManaged) {
     [IO.File]::WriteAllText($ConfigFile, ($cfg | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
     Ok "media 도구: $mcpPython  (게이트웨이 $GatewayUrl)"
   }
+}
+
+# ---------------------------------------------------------------- 5-3. 브라우저 제어 (선택)
+# MoruDesk 가 크롬이나 Edge 에서 웹 작업을 하게 한다. 묻지 않는다: 처음에는 없이 설치하고, 사용자가 크롬 작업을
+# 시킬 때 앱이 설치 버튼을 보여 준다. 여기서는 -Browser 나 config.json 의 "browser": true 일 때만 설치한다.
+# 실패해도 나머지 설치는 그대로 끝낸다 (install-browser.cmd 로 따로 다시 할 수 있다).
+$browserInstaller = Join-Path $ScriptDir 'install-browser.ps1'
+$mcp = if ($cfg.PSObject.Properties['mcp']) { $cfg.mcp } else { $null }
+$hasBrowse = $mcp -and ($mcp.browse -or $mcp.servers.browse)
+if ($BrowserChoice -and (Test-Path -LiteralPath $browserInstaller) -and -not $hasBrowse) {
+  try { & $browserInstaller }
+  catch { Warn ("브라우저 제어 설치 실패: " + $_.Exception.Message + "  (나중에 install-browser.cmd 로 다시 할 수 있습니다)") }
 }
 
 # ---------------------------------------------------------------- 6. 서버 재시작 + 테스트
