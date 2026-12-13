@@ -1158,7 +1158,8 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                         </Match>
                                       </Switch>
                                     </div>
-                                    <Show when={titlebarItems.ids().length > 0}>
+                                    {/* MultiCode: Windows shows these at the top, beside the window controls. */}
+                                    <Show when={titlebarItems.ids().length > 0 && !windows()}>
                                       <div data-slot="vertical-tabs-footer" class="mt-2 flex w-full shrink-0 flex-col">
                                         <TitlebarItems items={titlebarItems} vertical />
                                       </div>
@@ -1183,7 +1184,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                         <Show when={!mobile()}>
                           <div class="flex-1" />
                         </Show>
-                        <Show when={!props.verticalTabs}>
+                        <Show when={!props.verticalTabs || windows()}>
                           <div class="relative z-20 flex shrink-0 items-center justify-end gap-0 overflow-visible">
                             <TitlebarItems items={titlebarItems} />
                           </div>

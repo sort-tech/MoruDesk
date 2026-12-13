@@ -612,6 +612,8 @@ export interface TitlebarItem {
   readonly busy?: boolean
   /** Shows the pill pressed (`aria-pressed`). */
   readonly pressed?: boolean
+  /** Fills the pill and always shows its label, for something the user is waiting for. `icon` does not show. */
+  readonly prominent?: boolean
   /** Runs when the user clicks the pill. Omit it for an item that only shows. */
   run?(): void
 }

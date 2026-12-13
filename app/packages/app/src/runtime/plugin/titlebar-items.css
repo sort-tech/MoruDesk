@@ -1,3 +1,20 @@
+/* White on these blues keeps a contrast of at least 4.5 in both themes. */
+[data-slot="titlebar-prominent"] {
+  --icon-base: currentColor;
+  color: #ffffff;
+  background-color: #2563eb;
+}
+
+[data-slot="titlebar-prominent"]:active {
+  background-color: #1e40af;
+}
+
+@media (hover: hover) {
+  [data-slot="titlebar-prominent"]:hover:not(:disabled, :active) {
+    background-color: #1d4ed8;
+  }
+}
+
 [data-slot="titlebar-update"] > button {
   color: light-dark(var(--v2-blue-700), var(--v2-icon-icon-accent));
   background-color: light-dark(

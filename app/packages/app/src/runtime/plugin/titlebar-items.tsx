@@ -27,10 +27,39 @@ export function TitlebarItems(props: { items: ReturnType<typeof useTitlebarItems
     <For each={props.items.ids()}>
       {(id) => (
         <Show when={props.items.item(id)}>
-          {(item) => <TitlebarItemButton item={item()} vertical={props.vertical} />}
+          {(item) => (
+            <Show when={item().prominent} fallback={<TitlebarItemButton item={item()} vertical={props.vertical} />}>
+              <TitlebarProminentButton item={item()} vertical={props.vertical} />
+            </Show>
+          )}
         </Show>
       )}
     </For>
+  )
+}
+
+/** MultiCode: a filled pill with its label and an arrow, such as the update that only waits for a restart. */
+function TitlebarProminentButton(props: { item: TitlebarItem; vertical?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-slot="titlebar-prominent"
+      class="flex h-6 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-full ps-3 pe-2.5 text-[12px] leading-4 [font-weight:530] focus-visible:outline-offset-2 disabled:opacity-70 [app-region:no-drag]"
+      classList={{ "self-start": props.vertical, "me-3": !props.vertical }}
+      onClick={() => props.item.run?.()}
+      disabled={!!props.item.busy}
+      aria-busy={!!props.item.busy}
+      aria-label={props.item.title ?? props.item.label}
+      aria-pressed={props.item.pressed}
+    >
+      <span class="truncate">{props.item.label}</span>
+      <Show
+        when={!props.item.busy}
+        fallback={<span ref={syncSpinPhase} data-slot="titlebar-update-loader" aria-hidden="true" />}
+      >
+        <Icon name="arrow-right" class="shrink-0 rtl:-scale-x-100" />
+      </Show>
+    </button>
   )
 }
 

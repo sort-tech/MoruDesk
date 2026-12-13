@@ -4,7 +4,7 @@ export default {
   "action.unavailable": "Updates unavailable",
   "action.checking": "Checking…",
   "action.downloading": "Downloading…",
-  "action.installRestart": "Install and restart",
+  "action.installRestart": "Restart to update",
   "action.download": "Download OpenCode",
   "action.installing": "Installing…",
   "action.reload": "Reload to update",

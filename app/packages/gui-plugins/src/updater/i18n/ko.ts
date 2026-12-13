@@ -3,7 +3,7 @@ export default {
   "action.checkNow": "지금 확인",
   "action.checking": "확인 중…",
   "action.downloading": "다운로드 중…",
-  "action.installRestart": "설치 및 다시 시작",
+  "action.installRestart": "다시 시작하여 업데이트",
   "action.download": "OpenCode 다운로드",
   "action.installing": "설치 중…",
   "toast.latest.title": "최신 상태입니다",

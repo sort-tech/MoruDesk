@@ -81,10 +81,11 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
 
     if (!ready && !installing) return
 
+    // MultiCode: the pill says what a click does, instead of an arrow that shows its name on hover.
     return {
       id: "update",
-      label: ctx.t("status.label"),
-      title: ctx.t(updaterAction(current, windowState()).label),
+      label: ctx.t(updaterAction(current, windowState()).label),
+      prominent: true,
       busy: installing,
       run: () => act("install"),
     }

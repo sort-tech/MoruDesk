@@ -15,7 +15,7 @@ const locales = Object.entries(catalogs)
   }))
   .sort((a, b) => a.locale.localeCompare(b.locale))
 
-const actions = ["label only", "install", "installing", "toggle off", "toggle on"] as const
+const actions = ["label only", "install", "installing", "toggle off", "toggle on", "prominent"] as const
 
 type Args = { locale: string; layout: string; action: (typeof actions)[number]; label: string }
 
@@ -40,7 +40,8 @@ export default {
 
           const item = (): TitlebarItem => ({
             id: "update",
-            label: args.label || entry.labels["status.label"],
+            label: args.label || entry.labels[action() === "prominent" ? "action.installRestart" : "status.label"],
+            prominent: action() === "prominent",
             get title() {
               if (action() === "installing") return entry.labels["action.installing"]
 
