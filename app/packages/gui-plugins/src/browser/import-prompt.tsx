@@ -187,13 +187,13 @@ export function SignInOffer(props: { variant: "bar" | "card"; imported: () => vo
         <section
           data-component="browser-signins"
           aria-label={ctx.t("signins.title")}
-          class="flex shrink-0 items-center gap-3 border-b-[0.5px] border-v2-border-border-muted bg-v2-background-bg-layer-01 px-3 py-2"
+          class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b-[0.5px] border-v2-border-border-muted bg-v2-background-bg-layer-01 px-3 py-2"
         >
           <Glyph image={first().source.icon} fallback="outline-globe" />
           <Show
             when={message()}
             fallback={
-              <p class="min-w-0 flex-1 text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-base">
+              <p class="min-w-32 flex-1 break-keep text-[13px] leading-[var(--line-height-compact)] text-v2-text-text-base">
                 {ctx.t("signins.bar", { browser: choiceLabel(first()) })}
               </p>
             }
@@ -201,7 +201,7 @@ export function SignInOffer(props: { variant: "bar" | "card"; imported: () => vo
             {(current) => (
               <p
                 role={current().error ? "alert" : "status"}
-                class="min-w-0 flex-1 text-[13px] leading-[var(--line-height-compact)]"
+                class="min-w-32 flex-1 break-keep text-[13px] leading-[var(--line-height-compact)]"
                 classList={{ "text-v2-state-fg-danger": current().error, "text-v2-text-text-base": !current().error }}
               >
                 {current().text}
