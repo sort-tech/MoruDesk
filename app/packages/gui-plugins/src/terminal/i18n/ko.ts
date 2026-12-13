@@ -25,4 +25,6 @@ export default {
   "quote.addWithoutComment": "댓글 없이 인용",
   "quote.tooLong": "선택 영역이 너무 깁니다",
   "quote.label": "터미널",
+  "link.confirm": "이 터미널 링크를 열까요?",
+  "link.open": "링크 열기",
 }

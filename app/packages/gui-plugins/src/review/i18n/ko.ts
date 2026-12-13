@@ -20,4 +20,9 @@ export default {
   "load.failed": "변경 사항을 불러올 수 없습니다",
   "load.timeout": "서버 응답 시간이 초과되었습니다",
   offline: "이 서버에 연결할 수 없습니다",
+  "sidebar.noChanges": "변경된 파일이 없습니다. 파일 열기로 워크스페이스를 둘러보세요.",
+  "sidebar.unavailable": "파일 목록을 사용할 수 없습니다.",
+  "comment.send": "댓글 보내기",
+  "comment.steer": "댓글로 방향 지시",
+  "comment.queue": "댓글을 큐에 추가",
 }

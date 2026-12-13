@@ -53,4 +53,12 @@ export default {
   "search.failed": "파일을 검색할 수 없습니다",
   "search.timeout": "서버 응답 시간이 초과되었습니다",
   "search.offline": "이 서버에 연결할 수 없습니다",
+  "tab.activity": "에이전트 활동",
+  "open.app.windowsTerminal": "Windows Terminal",
+  "preview.unavailable":
+    "이 워크스페이스 파일을 브라우저 창에서 열 수 없습니다. 브라우저 플러그인을 확인한 후 다시 시도하세요.",
+  "preview.outside": "이 HTML 파일은 현재 세션의 워크스페이스 밖에 있어 브라우저 창에서 열 수 없습니다.",
+  "comment.send": "댓글 보내기",
+  "comment.steer": "댓글로 방향 지시",
+  "comment.queue": "댓글을 큐에 추가",
 }

@@ -32,4 +32,20 @@ describe("dictionaries", () => {
 
     expect(nested).toEqual([])
   })
+
+  // MoruDesk: Korean is the language most people use it in, and a key it lacks shows in English.
+  test("Korean has every English message, with the same placeholders", async () => {
+    const pairs = await Promise.all([
+      Promise.all([import("./en"), import("./ko")]),
+      Promise.all([import("@opencode/ui/i18n/en"), import("@opencode/ui/i18n/ko")]),
+    ])
+
+    expect(pairs.flatMap(([en, ko]) => untranslated(en.dict, ko.dict))).toEqual([])
+  })
 })
+
+function untranslated(en: Record<string, string>, ko: Record<string, string>) {
+  const placeholders = (text: string) => [...new Set(text.match(/{{\s*\w+\s*}}/g))].sort().join()
+
+  return Object.keys(en).filter((key) => ko[key] === undefined || placeholders(ko[key]) !== placeholders(en[key]))
+}
