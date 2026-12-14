@@ -451,6 +451,19 @@ describe("server connect form", () => {
     expect(view({ kind: "connect", url: "http://localhost:4096" }).draft.url).toBe("http://localhost:4096")
   })
 
+  test("without pairing, every form starts on the address and password", () => {
+    const start = (target: ServerConnectTarget) =>
+      selectServerConnectView(startServerConnect(target, "none", false).state, context)
+
+    expect(start({ kind: "add" }).draft.method).toBe("password")
+    expect(start({ kind: "connect", url: "http://localhost:4096" }).draft).toMatchObject({
+      method: "password",
+      url: "http://localhost:4096",
+    })
+    expect(start(edit({ unauthorized: true })).draft).toMatchObject({ method: "password", url: "http://old:4096" })
+    expect(start({ kind: "add" })).toMatchObject({ showScan: false, cameraHint: undefined })
+  })
+
   test.each([
     {
       name: "a remote HTTP address from an HTTPS page",

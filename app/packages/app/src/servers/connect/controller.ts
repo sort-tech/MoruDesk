@@ -31,7 +31,12 @@ export type ServerConnectControllerOptions =
       readonly closing?: Accessor<boolean>
     }
 
+// MoruDesk servers turn pairing off, so the form asks only for an address and password, and never for the camera.
+const PAIRING: boolean = false
+
 type ServerConnectIO = {
+  /** Offers the pairing link next to the password. */
+  pairing: boolean
   camera: ServerCameraSupport
   probeCamera: () => Promise<boolean>
   pageHref?: string
@@ -44,7 +49,8 @@ function useServerConnectIO(): ServerConnectIO {
   const platform = usePlatform()
 
   return {
-    camera: cameraSupport(platform.platform),
+    pairing: PAIRING,
+    camera: PAIRING ? cameraSupport(platform.platform) : "none",
     probeCamera,
     pageHref: platform.platform === "web" ? location.href : undefined,
     check: useCheckServerHealth(),
@@ -57,7 +63,7 @@ export function createServerConnectController(options: ServerConnectControllerOp
   const language = useLanguage()
   // Shared with the scanner, so a retry after a failed check reuses the token of a spent one-time code.
   const redeem = useRedeemPairing(io.exchange, io.pageHref)
-  const initial = startServerConnect(options.target, io.camera)
+  const initial = startServerConnect(options.target, io.camera, io.pairing)
   const [machine, setMachine] = createSignal(initial.state)
   let timer: ReturnType<typeof setTimeout> | undefined
   let cameraTimer: ReturnType<typeof setTimeout> | undefined
@@ -210,7 +216,7 @@ export function createServerConnectController(options: ServerConnectControllerOp
     }),
   )
 
-  return { view, dispatch, redeem }
+  return { view, dispatch, redeem, pairing: io.pairing }
 }
 
 function cameraSupport(platform: string): ServerCameraSupport {

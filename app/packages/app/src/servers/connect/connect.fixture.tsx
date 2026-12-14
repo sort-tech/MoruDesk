@@ -123,6 +123,7 @@ function createPreviewForm(
   let exchange = preset.exchange
 
   const form = createServerConnectController(options, {
+    pairing: true,
     camera: preset.camera === "probing" ? "probe" : (preset.camera ?? "probe"),
     probeCamera: () => (preset.camera === "probing" ? pending : Promise.resolve(true)),
     pageHref: "https://lab.example.test",

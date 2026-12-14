@@ -146,11 +146,13 @@ export function ConnectServerForm(props: {
             </Button>
           </Show>
           <Show when={view().cameraHint}>{(hint) => <p>{hint()}</p>}</Show>
-          <ConnectMethodSwitch
-            method={view().draft.method}
-            disabled={view().disabled}
-            onChange={(method) => form.dispatch({ type: "method.changed", method })}
-          />
+          <Show when={form.pairing}>
+            <ConnectMethodSwitch
+              method={view().draft.method}
+              disabled={view().disabled}
+              onChange={(method) => form.dispatch({ type: "method.changed", method })}
+            />
+          </Show>
           <Show when={view().draft.method === "link"}>
             <footer>
               <p>{language.t("server.connect.pair.link")}</p>

@@ -202,13 +202,15 @@ export function DialogServer(props: {
               </Button>
             </Show>
             <Show when={view().cameraHint}>{(hint) => <span class="settings-server-dialog-hint">{hint()}</span>}</Show>
-            <ConnectMethodSwitch
-              method={view().draft.method}
-              disabled={view().disabled}
-              align="start"
-              class="-mt-4"
-              onChange={(method) => form.dispatch({ type: "method.changed", method })}
-            />
+            <Show when={form.pairing}>
+              <ConnectMethodSwitch
+                method={view().draft.method}
+                disabled={view().disabled}
+                align="start"
+                class="-mt-4"
+                onChange={(method) => form.dispatch({ type: "method.changed", method })}
+              />
+            </Show>
           </div>
         </Show>
       </DialogBody>

@@ -160,7 +160,8 @@ export const options = Effect.fnUntraced(function* (input: { readonly checkVersi
 const matchesStar = /^\**[*?]\**$/
 
 // Read-only policy check against an already-running service (never starts one or mints a pairing code) so a deny
-// policy fails before the consent prompt, tunnel provisioning, restart, or saving remote=true.
+// policy fails before the consent prompt, tunnel provisioning, restart, or saving remote=true. Like the server, MoruDesk
+// keeps remote access off unless a statement allows it.
 export const assertRemoteAllowed = Effect.fn("cli.service-config.assert-remote-allowed")(function* (
   client?: ReturnType<typeof OpenCode.make>,
 ) {
@@ -179,8 +180,10 @@ export const assertRemoteAllowed = Effect.fn("cli.service-config.assert-remote-a
     .toReversed()
     .flatMap((entry) => entry.info.policies ?? [])
     .findLast((item) => item.action === "experimental.server.pair" && matchesStar.test(item.resource))
-  if (policy?.effect === "deny")
-    return yield* Effect.fail(new Error("Blocked by configuration policy: remote access is turned off"))
+  if (policy?.effect !== "allow")
+    return yield* Effect.fail(
+      new Error(`${policy ? "Blocked by configuration policy" : "MoruDesk"}: remote access is turned off`),
+    )
 })
 
 export const read = Effect.fn("cli.service-config.read")(function* () {

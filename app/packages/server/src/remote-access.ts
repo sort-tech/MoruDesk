@@ -12,7 +12,8 @@ import { ServerAuth } from "./auth"
 import { pairedRequest } from "./middleware/authorization"
 
 /**
- * Reads the `experimental.server.pair` statement denying remote access, if any. Managed policy is server-wide, so it is
+ * Why remote access is turned off, if it is. MoruDesk keeps it off unless an `experimental.server.pair` statement allows
+ * it, so a server that had it on before turns it off too. Managed policy is server-wide, so it is
  * read from the server's base config Location as loaded now: a Console workspace's policy counts once its plugin has
  * loaded it.
  */
@@ -23,7 +24,10 @@ export const make = Effect.gen(function* () {
     Effect.map((entries) => ManagedPolicy.match(ManagedPolicy.statements(entries), "experimental.server.pair", "*")),
     Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(global.config) }))),
     Effect.orDie,
-    Effect.map((policy) => (policy?.effect === "deny" ? `${policy.message}: remote access is turned off` : undefined)),
+    Effect.map((policy) => {
+      if (policy?.effect === "allow") return undefined
+      return `${policy?.message ?? "MoruDesk"}: remote access is turned off`
+    }),
   )
 })
 

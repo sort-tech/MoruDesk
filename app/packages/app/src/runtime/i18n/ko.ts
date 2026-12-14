@@ -1257,8 +1257,7 @@ export const dict = {
   "server.connect.link.legacy":
     "이 페어링 코드는 이전 버전의 OpenCode에서 생성되었습니다. 서버의 OpenCode를 업데이트한 후 opencode pair를 다시 실행하세요.",
   "server.connect.camera.native": "이 페이지는 HTTP에서 카메라를 사용할 수 없습니다. 위에 페어링 링크를 붙여넣으세요.",
-  "dialog.server.signedOut":
-    "이 서버의 로그인이 더 이상 유효하지 않습니다. 새 페어링 링크를 붙여넣거나 서버 비밀번호를 입력하세요.",
+  "dialog.server.signedOut": "이 서버의 로그인이 더 이상 유효하지 않습니다. 서버 비밀번호를 다시 입력하세요.",
   "toast.permissions.autoaccept.project.title": "이 프로젝트의 권한 자동 수락 중",
   "toast.permissions.autoaccept.project.description": "이 프로젝트의 권한 요청이 자동으로 승인됩니다",
   "toast.language.loadFailed.title": "{{language}} 언어를 불러오지 못했습니다",

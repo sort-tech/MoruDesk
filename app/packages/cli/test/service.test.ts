@@ -482,11 +482,20 @@ test.concurrent("concurrent service processes elect one server", async () => {
   }
 }, 120_000)
 
-test.concurrent("a policy that turns off remote access refuses it before the CLI changes anything", async () => {
-  const content = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] })
+test.concurrent("a policy that turns off remote access refuses it before the CLI changes anything", () =>
+  refusesRemoteAccess(
+    JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] }),
+    "Blocked by configuration policy: remote access is turned off",
+  ), 45_000)
+
+test.concurrent("MoruDesk refuses pairing and remote access without a policy", () =>
+  refusesRemoteAccess("{}", "MoruDesk: remote access is turned off"), 45_000)
+
+async function refusesRemoteAccess(content: string, message: string) {
   const service = await startManagedService("opencode-service-remote-policy-", false, content)
   try {
     for (const args of [
+      ["pair"],
       ["pair", "--remote", "--yes"],
       ["service", "set", "remote", "true"],
     ]) {
@@ -502,7 +511,7 @@ test.concurrent("a policy that turns off remote access refuses it before the CLI
         child.exited,
       ])
       expect(exitCode).not.toBe(0)
-      expect(stdout + stderr).toContain("Blocked by configuration policy: remote access is turned off")
+      expect(stdout + stderr).toContain(message)
     }
     const config = JSON.parse(
       await fs.readFile(path.join(service.root, "config", "opencode", "service-local.json"), "utf8"),
@@ -512,7 +521,7 @@ test.concurrent("a policy that turns off remote access refuses it before the CLI
   } finally {
     await stopManagedService(service)
   }
-}, 45_000)
+}
 
 test.concurrent("configured managed service port overrides the channel default", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "opencode-service-port-"))

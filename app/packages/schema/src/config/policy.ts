@@ -13,7 +13,8 @@ export type Effect = typeof Effect.Type
  * - `experimental.permission.save`: resource as for `tool.use`; `deny` turns off Allow always and ignores saved
  *   approvals without turning already-allowed calls into prompts.
  * - `experimental.server.pair`: resource is `*`; `deny` turns off remote access to the server: pairing, paired
- *   devices, connections from other machines, and the remote access tunnel.
+ *   devices, connections from other machines, and the remote access tunnel. MoruDesk turns it off without a statement;
+ *   `allow` turns it on.
  * - `integration.connect`: resource is an integration ID; controls which integrations can be listed and connected.
  * - `integration.use`: resource is `<integration>#<account>`, or the bare integration ID when the providers, models,
  *   web search, MCP servers, or config an integration supplies come from no account (env keys, local config, the

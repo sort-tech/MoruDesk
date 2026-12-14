@@ -125,8 +125,16 @@ export type ServerConnectTransition = {
 export function startServerConnect(
   target: ServerConnectTarget,
   support: ServerCameraSupport = "none",
+  pairing = true,
 ): ServerConnectTransition {
-  const base = { status: "editing", attempt: 0, cameraAttempt: 0, target, draft: initialDraft(target) } as const
+  const draft: ServerConnectDraft = { ...initialDraft(target), ...(pairing ? {} : { method: "password" }) }
+  const base = {
+    status: "editing",
+    attempt: 0,
+    cameraAttempt: 0,
+    target,
+    draft,
+  } as const
 
   if (support === "probe")
     return {

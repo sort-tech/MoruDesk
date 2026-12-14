@@ -178,6 +178,13 @@ it.live("pairing links sign in browsers with a cookie and API clients with a tok
       database: { path: ":memory:" },
       // Pairing reads managed policy, which loads config.
       models: { fetch: false },
+      // MoruDesk pairs only where a policy allows it.
+      config: {
+        project: false,
+        content: JSON.stringify({
+          policies: [{ action: "experimental.server.pair", resource: "*", effect: "allow" }],
+        }),
+      },
     })
     const base = HttpServer.formatAddress(server.address)
     const request = (pathname: string, init?: RequestInit) =>

@@ -8,6 +8,7 @@ import { ServerProcess } from "../src/process"
 import { createRoutes } from "../src/routes"
 
 const deny = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "deny" }] })
+const allow = JSON.stringify({ policies: [{ action: "experimental.server.pair", resource: "*", effect: "allow" }] })
 const message = "Blocked by configuration policy: remote access is turned off"
 const password = `Basic ${btoa("opencode:secret")}`
 const token = ServerAuth.issueSession({ password: Option.some("secret"), username: "opencode" })
@@ -69,9 +70,25 @@ it.live("experimental.server.pair deny refuses pairing, paired devices and other
   }),
 )
 
-it.live("remote access works without the policy", () =>
+it.live("remote access is off without a policy", () =>
   Effect.gen(function* () {
     const request = yield* routes("{}")
+    const forbidden = {
+      status: 403,
+      body: { _tag: "ForbiddenError", message: "MoruDesk: remote access is turned off" },
+    }
+
+    expect(yield* request("/api/pair", { method: "POST", authorization: password })).toMatchObject(forbidden)
+    expect(yield* request("/auth/connect/code")).toMatchObject(forbidden)
+    expect(yield* request("/api/info", { authorization: session })).toMatchObject(forbidden)
+    expect(yield* request("/api/info", { authorization: password, peer: "192.168.1.20" })).toMatchObject(forbidden)
+    expect((yield* request("/api/info", { authorization: password })).status).toBe(200)
+  }),
+)
+
+it.live("remote access works when a policy allows it", () =>
+  Effect.gen(function* () {
+    const request = yield* routes(allow)
 
     expect((yield* request("/api/pair", { method: "POST", authorization: password })).status).toBe(200)
     expect((yield* request("/api/info", { authorization: session })).status).toBe(200)

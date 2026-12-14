@@ -36,6 +36,13 @@ describe("web UI", () => {
           password: "secret",
           database: { path: ":memory:" },
           models: { fetch: false },
+          // MoruDesk pairs only where a policy allows it.
+          config: {
+            project: false,
+            content: JSON.stringify({
+              policies: [{ action: "experimental.server.pair", resource: "*", effect: "allow" }],
+            }),
+          },
         },
         undefined,
         transform,
