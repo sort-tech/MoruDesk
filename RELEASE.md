@@ -56,7 +56,7 @@ gh run list -R sort-tech/MoruDesk -w build-app -L 3
 
 | 파일 | 용도 |
 |---|---|
-| `MoruDesk-Setup-1.0.3.exe` | 새로 설치하는 PC 에 전달. 배포 폴더(`install.cmd`·`connect.cmd` 옆)에 이 이름 그대로 둡니다 |
+| `MoruDesk-Setup-1.0.3.exe` | 새로 설치하는 PC 에 전달. 배포 폴더에 이 이름 그대로 둡니다 |
 | `latest.yml` | 설치된 앱의 자동 업데이트가 읽음 — **없으면 자동 업데이트가 안 됨** |
 | `*.blockmap` | 자동 업데이트 때 바뀐 부분만 받기 |
 | `multicode-python-win64.zip`, `.version` | 휴대용 파이썬 (앱 안에도 들어 있음) |
