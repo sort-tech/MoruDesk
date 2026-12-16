@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MoruDesk <noreply@github.com>
+Date: Thu, 17 Dec 2026 01:01:59 +0900
+Subject: [PATCH] MoruDesk: no voice input tip popping up
+
+The "type with your voice" tip asked people to install Hex, a Mac app, and came back on every
+start until someone closed it, Windows included. The app shows no tips now.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ packages/app/src/tips/model.ts | 30 ++++--------------------------
+ 1 file changed, 4 insertions(+), 26 deletions(-)
+
+diff --git a/packages/app/src/tips/model.ts b/packages/app/src/tips/model.ts
+index 50cb29c7..da0729a8 100644
+--- a/packages/app/src/tips/model.ts
++++ b/packages/app/src/tips/model.ts
+@@ -1,11 +1,9 @@
+-import { createMediaQuery } from "@solid-primitives/media"
+ import { showToast, toaster } from "@opencode/ui/toast"
+ import { Schema } from "effect"
+ import { createEffect, createMemo, createSignal, onCleanup } from "solid-js"
+ import { useLanguage } from "@/runtime/i18n/language"
+ import { Persistence } from "@/runtime/persistence/schema"
+ import { Persist, persisted } from "@/runtime/persistence/storage"
+-import { usePlatform } from "@/runtime/platform/platform"
+ import { ServerConnection, useServers } from "@/runtime/server/registry"
+ import { useGlobal } from "@/runtime/server/runtime"
+ import { FIRST_TIP_DELAY_MS, selectTip, TIP_INTERVAL_MS, type Tip } from "./queue"
+@@ -24,8 +22,6 @@ export function createTipToasts() {
+   const global = useGlobal()
+   const servers = useServers()
+   const language = useLanguage()
+-  const platform = usePlatform()
+-  const touch = createMediaQuery("(hover: none)")
+ 
+   const server = createMemo(() => {
+     const conn = servers.visible.find(servers.current) ?? servers.visible[0]
+@@ -35,14 +31,8 @@ export function createTipToasts() {
+ 
+   const location = () => server()?.data.location
+   const [awake, setAwake] = createSignal(false)
+-  const [hexInstalled, setHexInstalled] = createSignal<boolean>()
+ 
+-  const startup = setTimeout(() => {
+-    setAwake(true)
+-
+-    if (!platform.checkAppExists) return setHexInstalled(false)
+-    void platform.checkAppExists("hex").then(setHexInstalled, () => setHexInstalled(false))
+-  }, STARTUP_DELAY)
++  const startup = setTimeout(() => setAwake(true), STARTUP_DELAY)
+ 
+   onCleanup(() => clearTimeout(startup))
+   createEffect(() => {
+@@ -56,21 +46,9 @@ export function createTipToasts() {
+       .catch(() => undefined)
+   })
+ 
+-  // MoruDesk: no tip for browser control. The chat and Settings > Browser offer it when someone asks for it.
+-  const tips: Tip[] = [
+-    {
+-      id: "hex",
+-      title: "tips.hex.title",
+-      description: "tips.hex.description",
+-      when: () => !touch() && hexInstalled() === false,
+-      action: {
+-        label: "tips.hex.install",
+-        // anoma.ly/hex 404s with a query string; the trailing slash is required.
+-        run: () =>
+-          platform.openExternal("https://anoma.ly/hex/?utm_source=opencode-desktop&utm_campaign=tip-hex"),
+-      },
+-    },
+-  ]
++  // MoruDesk: no tips. Browser control is offered by the chat and Settings > Browser when someone asks for it,
++  // and the voice input tip (Hex) kept popping up for a Mac app most people here do not use.
++  const tips: Tip[] = []
+ 
+   const [history, setHistory, , loaded] = persisted({ ...Persist.global("tips.queue"), sync: true }, History, {
+     current: "",
+-- 
+2.50.1 (Apple Git-155)
+
