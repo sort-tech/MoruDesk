@@ -210,7 +210,11 @@ const layer = Layer.effect(
       const cwd = yield* sessionCwd.current(session.id)
       const loaded = yield* Effect.all(
         {
-          builtins: builtins.load({ cwd: cwd && SessionCwd.describe(cwd, environment.id) }),
+          builtins: builtins.load({
+            cwd: cwd && SessionCwd.describe(cwd, environment.id),
+            // MoruDesk: a subagent writes into the scripts folder of the conversation that started it
+            session: session.parentID ?? session.id,
+          }),
           cwd: cwdInstructions.load(cwd, session.id),
           discovery: discovery.load(),
           skills: skillInstructions.load(policy),

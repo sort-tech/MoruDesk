@@ -1,5 +1,7 @@
 import { describe, expect } from "bun:test"
+import fs from "fs"
 import os from "os"
+import path from "path"
 import { Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -54,6 +56,21 @@ describe("InstructionBuiltIns", () => {
           "</env>",
         ].join("\n"),
       )
+    }),
+  )
+
+  it.effect("names the conversation's scripts folder under the app's temporary folder and makes it", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(timestamp)
+      const context = yield* InstructionBuiltIns.Service
+      const initialized = yield* readInitial(yield* context.load({ session: "ses_abc" }))
+      const folder = path.join(temporary, "work", "ses_abc")
+
+      expect(initialized.text).toContain(`  Scripts folder for this conversation: ${folder}. Save the scripts you write`)
+      expect(fs.statSync(folder).isDirectory()).toBe(true)
+      expect(InstructionBuiltIns.scriptsFolder(temporary, "../x")).toBe(path.join(temporary, "work", "___x"))
+      fs.rmSync(folder, { recursive: true, force: true })
+      fs.rmSync(path.join(temporary, "work", "___x"), { recursive: true, force: true })
     }),
   )
 
