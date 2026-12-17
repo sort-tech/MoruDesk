@@ -5,7 +5,7 @@ description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, �
 
 # 한글 문서 만들기 / 읽기 / 고치기
 
-- 스크립트는 `.morudesk/make_hwp.py` 로 저장하고 `mc-python .morudesk/make_hwp.py` 로 실행한다. (`.morudesk` 는 사용자에게 안 보이는 숨김 폴더. 결과 파일만 `generated/` 에 둔다. 고칠 때는 같은 스크립트를 고친다)
+- 스크립트는 스크립트 폴더에 `make_hwp.py` 로 저장하고 `mc-python "<스크립트 폴더>\make_hwp.py"` 로 실행한다. (스크립트 폴더는 환경 정보의 `Scripts folder for this conversation` 경로로, 사용자에게 안 보인다. 작업 폴더에서 실행하므로 결과는 `generated/…` 로 저장한다. 고칠 때는 같은 스크립트를 고친다)
 - 라이브러리(`hwpx`)는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 - 원본은 덮어쓰지 말고 `generated/` 에 새 이름으로 저장한다.
 
