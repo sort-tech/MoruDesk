@@ -1,10 +1,28 @@
-# MoruDesk: OpenCode + in-house LiteLLM gateway
+# MoruDesk
 
 **English** | [한국어](README.ko.md)
 
-A Windows desktop app that connects [OpenCode](https://opencode.ai) to an in-house LiteLLM gateway and comes with commands, skills and image/video tools for everyday users.
+**An open-source AI desktop app for Windows that works with your own LiteLLM gateway.** Work on Korean office documents (HWPX/HWP), Word, Excel, PowerPoint and PDF files, analyze data and draw charts, all by chatting. Built on [OpenCode](https://opencode.ai).
 
-For the full build-out (how to apply it by hand, custom app patches included), see [GUIDE.md](GUIDE.md) (Korean).
+**[⬇ Download for Windows](https://github.com/sort-tech/MoruDesk/releases/latest)** · [Connect your LiteLLM](#connect-your-litellm) · [App features](#app-features) · [Report a problem](#reporting-problems)
+
+![MoruDesk's new-session screen with cards for Hangul documents, summaries, polishing, Excel and charts, comparing documents and translation](images/new-session.en.png)
+
+- **Korean documents:** writes official documents and reports as `.hwpx`, reads `.hwp` and `.hwpx`, and compares two documents side by side.
+- **Excel and data:** aggregates CSV and Excel files with Python and draws charts. Python comes with the app, so there is nothing else to install.
+- **Models from your server:** chat, image, video and speech models are read from your own LiteLLM gateway.
+- **You approve what runs:** approval modes set how much file editing and command running you hand over.
+
+The built-in instructions make the assistant answer in Korean by default. To change that, edit `%USERPROFILE%\.config\opencode\AGENTS.md`.
+
+## Connect your LiteLLM
+You need a Windows PC, a running [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) and an API key for it.
+
+1. Download `MoruDesk-Setup-x.y.z.exe` from the [latest release](https://github.com/sort-tech/MoruDesk/releases/latest) and install it.
+2. In the app, open **Settings → Providers → LiteLLM gateway** and save the address (for example `http://litellm.example.com:4000`) and the API key.
+3. Once the model list fills in, start a new session and pick a card or just ask.
+
+Image, video and speech features work only when the gateway has such models. To hand out the address and key to many PCs at once, use the [deploy folder](#install) below. For applying the settings by hand and the app patches, see [GUIDE.md](GUIDE.md) (Korean).
 
 ## Install
 **Installing `MoruDesk-Setup-x.y.z.exe` from the [latest release](https://github.com/sort-tech/MoruDesk/releases/latest) is all it takes (Windows).** When the app starts, it puts the instructions, commands, skills and image/video/speech tools (`config\`) into `%USERPROFILE%\.config\opencode` and registers the `media` tool in `opencode.json`. Then save the address and key under Settings → Providers → LiteLLM gateway, and the app reads the chat models and the image, video and speech models from the gateway.
