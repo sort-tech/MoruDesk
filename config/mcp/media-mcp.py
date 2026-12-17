@@ -128,22 +128,19 @@ def key():
     return k
 
 
-WORK = ".morudesk"   # 스크립트·중간 파일을 두는 숨김 폴더 (지침과 mc-python 의 sitecustomize 가 같은 이름을 쓴다)
-
-
-def hide(folder):
-    """윈도우에서 폴더에 숨김 속성을 붙인다. 안 되면 그냥 둔다."""
-    if os.name != "nt":
-        return
+def notes_file(image):
+    """read_image 가 읽은 글(.md)을 둘 곳. 사용자 폴더에는 두지 않는다.
+    대화의 스크립트 폴더(앱 임시 폴더 %TEMP%\\opencode 안)의 그림이면 그 옆, 아니면 앱 임시 폴더의 read 에
+    그림 경로로 구별한 이름(같은 이름의 다른 그림과 섞이지 않게)으로 둔다."""
+    import hashlib
+    import tempfile
+    app_tmp = Path(tempfile.gettempdir()) / "opencode"
     try:
-        import ctypes
-        k = ctypes.windll.kernel32
-        k.GetFileAttributesW.restype = ctypes.c_uint32
-        a = k.GetFileAttributesW(str(folder))
-        if a != 0xFFFFFFFF and not a & 0x2:
-            k.SetFileAttributesW(str(folder), a | 0x2)
-    except Exception:
-        pass
+        image.resolve().relative_to(app_tmp.resolve())
+        return image.with_suffix(".md")
+    except ValueError:
+        tag = hashlib.sha1(str(image.resolve()).encode("utf-8")).hexdigest()[:8]
+        return app_tmp / "read" / f"{image.stem}-{tag}.md"
 
 
 def out_dir(folder):
@@ -296,7 +293,8 @@ def refuse_chart(prompt, decorative):
     if _DATA_FILE.search(prompt) or (_CHART.search(prompt) and not decorative):
         raise RuntimeError(
             "차트·그래프는 이 도구로 만들지 않습니다. 이미지 모델은 파일을 읽지 못해 값이 모두 지어낸 그림이 됩니다. "
-            ".morudesk/차트.py 를 write 로 저장하고 mc-python .morudesk/차트.py 로 실행해 그리세요: "
+            "스크립트 폴더(환경 정보의 Scripts folder for this conversation)에 차트.py 를 write 로 저장하고 "
+            "작업 폴더에서 mc-python 으로 실행해 그리세요: "
             "import mc_data as mc, matplotlib.pyplot as plt → df = mc.drop_total_rows(mc.clean_columns(mc.read(파일))) → "
             "df['금액'] = mc.to_number(df['금액']) → 집계 → mc.chart_style(); fig, ax = plt.subplots(); ax.plot(...) 또는 ax.bar(...) → "
             "mc.save_chart(fig, '이름.png')"
@@ -375,18 +373,15 @@ def call(name, a):
         text = ((reply.get("choices") or [{}])[0].get("message") or {}).get("content")
         if not text:
             raise RuntimeError("모델이 빈 답을 돌려주었습니다. 이미지를 더 크게(해상도 높게) 해서 다시 해 보세요.")
-        # 읽은 글을 <그림 폴더>/.morudesk/<그림 이름>.md 로 남긴다: 표를 스크립트에 손으로 옮겨 적지 않고
-        # mc.from_markdown(경로) 로 읽게. 중간 파일이라 사용자에게 안 보이는 숨김 폴더에 두고, 사용자 폴더의
-        # 같은 이름 .md 도 덮어쓰지 않는다. 그림이 이미 .morudesk 안에 있으면 그 옆에 둔다.
-        folder = f.parent if f.parent.name.lower() == WORK else f.parent / WORK
-        saved = folder / f"{f.stem}.md"
+        # 읽은 글을 .md 로 남긴다: 표를 스크립트에 손으로 옮겨 적지 않고 mc.from_markdown(경로) 로 읽게.
+        # 중간 파일이라 사용자 폴더가 아닌 앱 임시 폴더에 둔다 (notes_file).
+        saved = notes_file(f)
         try:
-            folder.mkdir(parents=True, exist_ok=True)
-            hide(folder)
+            saved.parent.mkdir(parents=True, exist_ok=True)
             saved.write_text(text, encoding="utf-8")
             note = (
-                f"\n\n(저장: {saved})\n표를 엑셀로 옮길 때는 직접 표를 해석하는 코드를 쓰지 말고 아래 코드를 .morudesk/표.py 로 저장해 "
-                "`mc-python .morudesk/표.py` 로 실행하세요. 구분선(---)·합계 행·괄호/△ 음수를 알아서 처리합니다.\n"
+                f"\n\n(저장: {saved})\n표를 엑셀로 옮길 때는 직접 표를 해석하는 코드를 쓰지 말고 아래 코드를 스크립트 폴더(환경 정보의 "
+                "Scripts folder for this conversation)에 표.py 로 저장해 작업 폴더에서 mc-python 으로 실행하세요. 구분선(---)·합계 행·괄호/△ 음수를 알아서 처리합니다.\n"
                 "```python\n"
                 "import sys, os\n"
                 "sys.path.insert(0, os.path.join(os.environ.get(\"XDG_CONFIG_HOME\") or os.path.expanduser(\"~/.config\"), "

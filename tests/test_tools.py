@@ -366,6 +366,20 @@ class Media(unittest.TestCase):
             self.assertEqual(self.media.download("http://example.com/a.png"), b"png")
 
 
+    def test_read_image_notes_stay_out_of_the_user_folder(self):
+        """read_image 가 읽은 글(.md)은 사용자 폴더가 아니라 앱 임시 폴더(opencode)에 남는다."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("tempfile.gettempdir", return_value=tmp):
+            scripts = Path(tmp, "opencode", "work", "ses_1")
+            scripts.mkdir(parents=True)
+            page = scripts / "스캔_1쪽.png"
+            self.assertEqual(self.media.notes_file(page), scripts / "스캔_1쪽.md")
+            with tempfile.TemporaryDirectory() as user:
+                a, b = Path(user, "사진.png"), Path(user, "다른", "사진.png")
+                na, nb = self.media.notes_file(a), self.media.notes_file(b)
+                self.assertEqual(na.parent, Path(tmp, "opencode", "read"))
+                self.assertTrue(na.name.startswith("사진-") and na.suffix == ".md")
+                self.assertNotEqual(na, nb)
+
     def test_image_tool_refuses_data_charts(self):
         refused = [
             "Line chart showing monthly sales from 매출.csv, months on x-axis", "bar graph of revenue by region", "월별 매출 추이 그래프",
