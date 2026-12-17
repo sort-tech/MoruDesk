@@ -399,14 +399,34 @@ class Startup(unittest.TestCase):
         skills.mkdir(parents=True)
         shutil.copy(ROOT / "config/skills/data-analysis/mc_data.py", skills)
 
-    def run_script(self, code, **env):
-        script = self.home / "s.py"
+    def run_script(self, code, script=None, **env):
+        script = script or self.home / "s.py"
+        script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(code, encoding="utf-8")
         settings = {"PYTHONPATH": str(self.home / "site"), "XDG_CONFIG_HOME": str(self.home / "config"), "MULTICODE_FONTS": str(self.home / "fonts"),
                     "PYTHONUTF8": "1", "MPLBACKEND": "Agg", "MPLCONFIGDIR": str(self.home / "mpl"), "PYTHONDONTWRITEBYTECODE": "1"}
         done = subprocess.run([sys.executable, str(script)], cwd=self.home, env={**os.environ, **settings, **env}, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout, done.stderr
+
+    def test_scripts_folder_is_hidden_and_results_stay_in_generated(self):
+        """지침대로 .morudesk/분석.py 를 작업 폴더에서 실행하면 .morudesk 는 숨김이 되고 결과는 generated/ 에 생긴다."""
+        code = (
+            "import os, sys, sitecustomize, mc_data as mc, pandas as pd\n"
+            "print([str(p) for p in sitecustomize._work_folders(os.getcwd(), sys.argv[0])])\n"
+            "mc.save(pd.DataFrame({'a': [1]}), '결과.xlsx')\n"
+        )
+        out, _ = self.run_script(code, script=self.home / ".morudesk" / "분석.py")
+        self.assertIn(repr([str(self.home.resolve() / ".morudesk")]), out)
+        self.assertTrue((self.home / "generated" / "결과.xlsx").exists())
+        self.assertFalse((self.home / ".morudesk" / "generated").exists())
+        if os.name == "nt":
+            import ctypes
+            self.assertTrue(ctypes.windll.kernel32.GetFileAttributesW(str(self.home / ".morudesk")) & 0x2)
+
+    def test_other_scripts_hide_nothing(self):
+        out, _ = self.run_script("import os, sys, sitecustomize\nprint([p.exists() for p in sitecustomize._work_folders(os.getcwd(), sys.argv[0])])")
+        self.assertIn("[False]", out)
 
     def test_plain_pandas_is_told_about_totals_and_text_numbers(self):
         (self.home / "매출.csv").write_bytes('지역,금액\n서울,"1,000"\n부산,"(2,000)"\n서울 소계,"1,000"\n'.encode("cp949"))

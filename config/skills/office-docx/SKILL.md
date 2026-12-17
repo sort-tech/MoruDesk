@@ -5,7 +5,7 @@ description: 워드(.docx) 문서(보고서, 기안문, 회의록, 안내문 등
 
 # 워드 문서 만들기 / 읽기
 
-- 스크립트는 `generated/make_docx.py` 로 저장하고 `mc-python generated/make_docx.py` 로 실행한다.
+- 스크립트는 `.morudesk/make_docx.py` 로 저장하고 `mc-python .morudesk/make_docx.py` 로 실행한다. (`.morudesk` 는 사용자에게 안 보이는 숨김 폴더. 결과 파일만 `generated/` 에 둔다. 고칠 때는 같은 스크립트를 고친다)
 - 다른 형식으로 바꾸기(한글 .hwpx, PDF, 예전 .doc → .docx)는 코드를 짜지 말고 `mc-python -m mc_convert "원본" .hwpx` (결과 확장자만 바꾼다: .hwpx, .pdf, .docx) 를 실행한다. `[안 됨]` 이 나오면 그 안내를 사용자에게 그대로 전한다.
 - 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 
