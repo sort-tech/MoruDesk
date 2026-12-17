@@ -5,7 +5,7 @@ description: PDF 파일의 글자·표를 뽑아 읽고 요약하거나, 표를 
 
 # PDF 읽기 / 표 뽑기 / 스캔본 / 합치기·나누기
 
-- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다. 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
+- 스크립트와 쪽 그림 같은 중간 파일은 `.morudesk/` 에 저장하고 `mc-python .morudesk/이름.py` 로 실행한다. (숨김 폴더. 결과 파일만 `generated/` 에. 고칠 때는 같은 스크립트를 고친다) 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 - 워드·엑셀·파워포인트·한글 파일을 PDF 로 저장할 때는 `mc-python -m mc_convert "원본" .pdf` 를 실행한다(그 PC 의 오피스·한글로 저장). `[안 됨]` 이 나오면 그 안내를 사용자에게 그대로 전한다.
 - 길면 쪽 단위로 나눠 읽고, 요약·인용할 때는 쪽 번호를 같이 적는다.
 
@@ -67,21 +67,21 @@ with pd.ExcelWriter("generated/예산_표.xlsx") as w:
 import pypdfium2 as pdfium
 from pathlib import Path
 pdf = pdfium.PdfDocument(r"C:\자료\스캔.pdf")
-Path("generated").mkdir(exist_ok=True)
+Path(".morudesk").mkdir(exist_ok=True)              # 쪽 그림은 중간 파일이라 숨김 폴더에
 for no in [3, 4]:                                   # 읽을 쪽 번호
     img = pdf[no - 1].render(scale=200 / 72).to_pil()   # 200dpi
-    path = Path(f"generated/스캔_{no}쪽.png").resolve()
+    path = Path(f".morudesk/스캔_{no}쪽.png").resolve()
     img.save(path)
     print(path)
 ```
 그다음 쪽마다 `read_image` 도구에 출력된 절대 경로를 넣는다. 질문을 생략하면 글자와 표를 그대로(표는 마크다운 표로) 옮겨 준다. 특정 내용만 필요하면 question 에 적는다 (예: "합계 행의 금액만").
-- 읽은 글은 `generated/<그림 이름>.md` 로 저장된다 (예: `generated/스캔_1쪽.md`). 큰 그림은 도구가 알아서 줄여 보낸다.
+- 읽은 글은 그림 옆 `.morudesk/<그림 이름>.md` 로 저장된다 (예: `.morudesk/스캔_1쪽.md`). 큰 그림은 도구가 알아서 줄여 보낸다.
 - 표를 엑셀로 옮길 때는 숫자를 스크립트에 손으로 옮겨 적지 말고 그 `.md` 를 읽는다:
 ```python
 import sys, os
 sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
 import mc_data as mc
-df = mc.from_markdown("generated/스캔_1쪽.md")          # 첫 번째 표. 숫자 열은 숫자로 ("(30,000)"·"△5,000" = 음수)
+df = mc.from_markdown(".morudesk/스캔_1쪽.md")          # 첫 번째 표. 숫자 열은 숫자로 ("(30,000)"·"△5,000" = 음수)
 본문 = mc.drop_total_rows(df)                             # 합계 행 빼고
 mc.check_total("매출", df.loc[mc.total_rows(df), "매출"].sum(), 본문["매출"].sum())  # 표의 합계와 맞는지
 mc.save(df, "스캔_1쪽_표.xlsx")
