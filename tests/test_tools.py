@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -252,6 +253,92 @@ class Compare(unittest.TestCase):
                 self.assertIn("바뀐 곳: 모두 4곳 (변경 2, 삭제 1, 추가 1)", said)
                 self.assertIn("창고 \\| **1,800** | 창고 \\| **1,950**", said)
                 self.assertTrue(any("1,380원으로 한다." in line for line in self.mc.lines_of(out)), ext)
+
+
+class Convert(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mc = load("mc_convert", ROOT / "config/skills/data-analysis/mc_convert.py")
+
+    def hangul(self, folder):
+        """제목, 문단, 칸을 합친 표가 있는 .hwp (한글 2014 이후가 여는 형식)"""
+        from hwpx import HwpxDocument
+        doc = HwpxDocument.new()
+        doc.add_paragraph("특근 확인서")
+        t = doc.add_table(3, 3)
+        for r, row in enumerate([["성명", "일자", "시간"], ["홍길동", "12-12", "4시간"], ["김철수", "12-13", "6시간"]]):
+            for c, v in enumerate(row):
+                t.cell(r, c).text = v
+        t.merge_cells(1, 1, 2, 1)
+        doc.add_paragraph("표 다음 문단")
+        path = Path(folder, "확인서.hwp")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")        # .hwp 저장은 실험 기능이라는 알림
+            doc.save(str(path), format="hwp")
+        return path
+
+    @staticmethod
+    def grid(path):
+        from hwpx import HwpxDocument
+        doc = HwpxDocument.open(str(path))
+        return doc.text.plain(), [[(g.anchor, g.span) for g in t.iter_grid() if g.is_anchor] for p in doc.paragraphs for t in p.tables]
+
+    def test_hangul_to_word_and_back_keeps_text_order_and_merged_cells(self):
+        from docx import Document
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = self.hangul(d)
+            (docx, note), _ = quiet(self.mc.convert, src, ".docx")
+            self.assertEqual(docx, Path("generated/확인서.docx"))
+            self.assertIn("표 1", note)
+            body = Document(str(docx))
+            self.assertEqual([p.text for p in body.paragraphs if p.text], ["특근 확인서", "표 다음 문단"])
+            self.assertIs(body.tables[0].cell(1, 1)._tc, body.tables[0].cell(2, 1)._tc)
+            (back, _), _ = quiet(self.mc.convert, docx, "generated/다시.hwpx")
+            text, tables = self.grid(back)
+            self.assertLess(text.index("특근 확인서"), text.index("홍길동"))
+            self.assertLess(text.index("홍길동"), text.index("표 다음 문단"))
+            self.assertEqual(tables, self.grid(src)[1])
+            (hwpx, note), _ = quiet(self.mc.convert, src, ".hwpx")
+            self.assertEqual(self.grid(hwpx), self.grid(src))
+
+    def test_locked_documents_are_refused_with_what_to_do(self):
+        import struct
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            data = bytearray(self.hangul(d).read_bytes())
+            at = data.find(b"HWP Document File") + 36
+            for name, bit, words in (("배포용", 2, "배포용"), ("암호", 1, "암호"), ("보안", 4, "DRM")):
+                locked = bytearray(data)
+                struct.pack_into("<I", locked, at, struct.unpack_from("<I", locked, at)[0] | 1 << bit)
+                Path(d, name + ".hwp").write_bytes(locked)
+                with self.assertRaises(self.mc.Refused) as e:
+                    self.mc.convert(Path(d, name + ".hwp"), ".docx")
+                self.assertIn(words, str(e.exception))
+            Path(d, "암호.docx").write_bytes(self.mc.OLE + bytes(600))
+            with self.assertRaisesRegex(self.mc.Refused, "암호"):
+                self.mc.convert(Path(d, "암호.docx"), ".hwpx")
+
+    @unittest.skipIf(sys.platform == "win32", "윈도우에서는 MS 오피스·한글이 있으면 실제로 바꾼다")
+    def test_without_office_or_hangul_it_says_how_to_save_it(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = self.hangul(d)
+            Path(d, "예전.doc").write_bytes(self.mc.OLE + bytes(600))
+            for path, out, words in ((src, ".pdf", "PDF로 저장하기"), (Path(d, "예전.doc"), ".docx", "다른 이름으로 저장 → .docx")):
+                (code, said) = quiet(self.mc.main, [str(path), out])
+                self.assertEqual(code, 2)
+                self.assertTrue(said.startswith("[안 됨]"), said)
+                self.assertIn(words, said)
+            self.assertFalse(Path("generated/확인서.pdf").exists())
+
+    def test_output_names(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = Path(d, "보고서.docx")
+            self.assertEqual(self.mc.target(src, ".hwpx"), Path("generated/보고서.hwpx"))
+            self.assertEqual(self.mc.target(src, "결과.hwpx"), Path("generated/결과.hwpx"))
+            self.assertEqual(self.mc.target(src, "out/결과.hwpx"), Path("out/결과.hwpx"))
+            with self.assertRaises(self.mc.Refused):
+                self.mc.target(Path("generated/결과.docx").resolve(), "generated/결과.docx")
+            with self.assertRaisesRegex(self.mc.Refused, "없습니다"):
+                self.mc.route(Path("a.hwp"), Path("a.txt"))
 
 
 class Media(unittest.TestCase):

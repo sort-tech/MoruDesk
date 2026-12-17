@@ -1,12 +1,12 @@
 ---
 name: office-hwp
-description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, 보고서, 확인서, 신청서 양식 등)를 새로 만들거나, 내용을 읽거나, 고치거나, HWP↔HWPX 로 바꿀 때 사용. 한글 프로그램 없이 python-hwpx 로 작업하고, 한글이 설치된 윈도우 PC 에서만 한글을 직접 조종하는 방법을 덧붙인다.
+description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, 보고서, 확인서, 신청서 양식 등)를 새로 만들거나, 내용을 읽거나, 고치거나, HWP↔HWPX 로 바꾸거나, 워드(.docx)와 서로 바꾸거나, PDF 로 저장할 때 사용. 한글 프로그램 없이 python-hwpx 로 작업하고, 한글이 설치된 윈도우 PC 에서만 한글을 직접 조종하는 방법을 덧붙인다.
 ---
 
 # 한글 문서 만들기 / 읽기 / 고치기
 
 - 스크립트는 `generated/make_hwp.py` 처럼 저장하고 `mc-python generated/make_hwp.py` 로 실행한다.
-- 라이브러리(`hwpx`)는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 사용자에게 MoruDesk 설치(install.cmd)를 다시 실행하라고 안내한다.
+- 라이브러리(`hwpx`)는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 - 원본은 덮어쓰지 말고 `generated/` 에 새 이름으로 저장한다.
 
 ## 어떤 방법을 쓸까
@@ -15,8 +15,9 @@ description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, �
 | 새 문서 만들기, 읽기, 글자·표·누름틀 고치기 | **1. python-hwpx** (기본, 한글 없어도 됨) |
 | 예전 `.hwp` 읽기 | 1번 — `HwpxDocument.open("파일.hwp")` 가 그대로 읽는다 |
 | `.hwp` → `.hwpx` 로 바꾸기 | 1번 — `.hwp` 를 열어 `.hwpx` 로 저장 (모양·표·그림 유지) |
+| 한글 ↔ 워드(`.docx`)로 바꾸기, PDF 로 저장 | `mc-python -m mc_convert` — 아래 "한글 ↔ 워드, PDF 로 저장" |
 | 결과를 `.hwp` 로 저장 | 1번의 `format="hwp"` (실험 기능). 꼭 `.hwpx` 사본도 함께 저장 |
-| PDF 로 저장, 한글 화면에서 직접 작업 | **2. 한글 직접 조종** (한글이 설치된 윈도우 PC 만) |
+| 한글 화면에서 직접 작업(누름틀·모두 바꾸기를 보면서) | **2. 한글 직접 조종** (한글이 설치된 윈도우 PC 만) |
 
 결과는 기본으로 **`.hwpx`** 로 저장한다. 한글 2014 이후 버전은 모두 연다. 사용자가 `.hwp` 를 원할 때만 `.hwp` 도 만든다.
 
@@ -97,6 +98,17 @@ print("바꾼 곳:", n)
 from hwpx import HwpxDocument
 HwpxDocument.open("예전문서.hwp").save("generated/예전문서.hwpx")
 ```
+
+### 한글 ↔ 워드, PDF 로 저장
+코드를 짜지 말고 변환 도구를 **직접 실행**한다. 결과는 `generated/원본이름.확장자`.
+```
+mc-python -m mc_convert "원본.hwp" .docx      # 한글(.hwp .hwpx) → 워드. 본문과 표(합친 칸 포함)
+mc-python -m mc_convert "원본.docx" .hwpx     # 워드 → 한글
+mc-python -m mc_convert "원본.hwp" .hwpx      # .hwp → .hwpx (모양 그대로)
+mc-python -m mc_convert "원본.hwp" .pdf       # 이 PC 에 한글이 있을 때만
+```
+- 한글↔워드는 글꼴·크기 같은 모양이 기본 모양으로 바뀐다. 모양까지 그대로 필요하면 원래 프로그램에서 "다른 이름으로 저장" 하라고 안내한다.
+- `[안 됨]` 으로 시작하는 안내(배포용·암호 문서, 이 PC 에 한글 없음)가 나오면 다른 방법을 찾지 말고 그 안내를 사용자에게 그대로 전한다.
 
 ## 2. 한글 직접 조종 (한글이 설치된 윈도우 PC 만)
 PDF 로 저장하거나, 사용자가 보는 한글 화면에서 작업해야 할 때만 쓴다. 한글 창이 실제로 열리므로 먼저 사용자에게 알리고, 작업 중에는 그 한글 창을 건드리지 말라고 말한다.

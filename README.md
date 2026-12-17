@@ -71,6 +71,7 @@ For the details of each patch, see [app/README.md](app/README.md) (Korean).
 | Command | `/summarize` | Summarizes a file (Hangul included) or pasted text |
 | Command | `/polish` | Polishes wording in an official tone, drafts replies |
 | Command | `/compare` | Compares two documents (Hangul, Word, PDF, Excel), old against new. The `mc_compare` tool finds the changes and can save them as .docx, .xlsx or .hwpx |
+| Tool | `mc_convert` | Converts documents: Hangul↔Word, .hwp→.hwpx, and through the PC's own Office or Hangul, PDF and old .doc/.ppt/.xls → new formats. For distribution or password-protected files, and anything it cannot do, it tells the user what to do |
 | Command | `/translate` | Korean ↔ English translation |
 | Command | `/email` | Drafts a work email |
 | Command | `/minutes` | Meeting notes → minutes as a Word file |

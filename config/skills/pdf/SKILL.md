@@ -5,7 +5,8 @@ description: PDF 파일의 글자·표를 뽑아 읽고 요약하거나, 표를 
 
 # PDF 읽기 / 표 뽑기 / 스캔본 / 합치기·나누기
 
-- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다. 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 MoruDesk 를 다시 설치하라고 안내한다.
+- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다. 라이브러리는 mc-python 에 들어 있다. `mc-python` 이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
+- 워드·엑셀·파워포인트·한글 파일을 PDF 로 저장할 때는 `mc-python -m mc_convert "원본" .pdf` 를 실행한다(그 PC 의 오피스·한글로 저장). `[안 됨]` 이 나오면 그 안내를 사용자에게 그대로 전한다.
 - 길면 쪽 단위로 나눠 읽고, 요약·인용할 때는 쪽 번호를 같이 적는다.
 
 ## 1. 먼저 글자가 있는 PDF 인지 본다 (빠름)
