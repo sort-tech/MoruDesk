@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -254,6 +255,92 @@ class Compare(unittest.TestCase):
                 self.assertTrue(any("1,380원으로 한다." in line for line in self.mc.lines_of(out)), ext)
 
 
+class Convert(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mc = load("mc_convert", ROOT / "config/skills/data-analysis/mc_convert.py")
+
+    def hangul(self, folder):
+        """제목, 문단, 칸을 합친 표가 있는 .hwp (한글 2014 이후가 여는 형식)"""
+        from hwpx import HwpxDocument
+        doc = HwpxDocument.new()
+        doc.add_paragraph("특근 확인서")
+        t = doc.add_table(3, 3)
+        for r, row in enumerate([["성명", "일자", "시간"], ["홍길동", "12-12", "4시간"], ["김철수", "12-13", "6시간"]]):
+            for c, v in enumerate(row):
+                t.cell(r, c).text = v
+        t.merge_cells(1, 1, 2, 1)
+        doc.add_paragraph("표 다음 문단")
+        path = Path(folder, "확인서.hwp")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")        # .hwp 저장은 실험 기능이라는 알림
+            doc.save(str(path), format="hwp")
+        return path
+
+    @staticmethod
+    def grid(path):
+        from hwpx import HwpxDocument
+        doc = HwpxDocument.open(str(path))
+        return doc.text.plain(), [[(g.anchor, g.span) for g in t.iter_grid() if g.is_anchor] for p in doc.paragraphs for t in p.tables]
+
+    def test_hangul_to_word_and_back_keeps_text_order_and_merged_cells(self):
+        from docx import Document
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = self.hangul(d)
+            (docx, note), _ = quiet(self.mc.convert, src, ".docx")
+            self.assertEqual(docx, Path("generated/확인서.docx"))
+            self.assertIn("표 1", note)
+            body = Document(str(docx))
+            self.assertEqual([p.text for p in body.paragraphs if p.text], ["특근 확인서", "표 다음 문단"])
+            self.assertIs(body.tables[0].cell(1, 1)._tc, body.tables[0].cell(2, 1)._tc)
+            (back, _), _ = quiet(self.mc.convert, docx, "generated/다시.hwpx")
+            text, tables = self.grid(back)
+            self.assertLess(text.index("특근 확인서"), text.index("홍길동"))
+            self.assertLess(text.index("홍길동"), text.index("표 다음 문단"))
+            self.assertEqual(tables, self.grid(src)[1])
+            (hwpx, note), _ = quiet(self.mc.convert, src, ".hwpx")
+            self.assertEqual(self.grid(hwpx), self.grid(src))
+
+    def test_locked_documents_are_refused_with_what_to_do(self):
+        import struct
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            data = bytearray(self.hangul(d).read_bytes())
+            at = data.find(b"HWP Document File") + 36
+            for name, bit, words in (("배포용", 2, "배포용"), ("암호", 1, "암호"), ("보안", 4, "DRM")):
+                locked = bytearray(data)
+                struct.pack_into("<I", locked, at, struct.unpack_from("<I", locked, at)[0] | 1 << bit)
+                Path(d, name + ".hwp").write_bytes(locked)
+                with self.assertRaises(self.mc.Refused) as e:
+                    self.mc.convert(Path(d, name + ".hwp"), ".docx")
+                self.assertIn(words, str(e.exception))
+            Path(d, "암호.docx").write_bytes(self.mc.OLE + bytes(600))
+            with self.assertRaisesRegex(self.mc.Refused, "암호"):
+                self.mc.convert(Path(d, "암호.docx"), ".hwpx")
+
+    @unittest.skipIf(sys.platform == "win32", "윈도우에서는 MS 오피스·한글이 있으면 실제로 바꾼다")
+    def test_without_office_or_hangul_it_says_how_to_save_it(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = self.hangul(d)
+            Path(d, "예전.doc").write_bytes(self.mc.OLE + bytes(600))
+            for path, out, words in ((src, ".pdf", "PDF로 저장하기"), (Path(d, "예전.doc"), ".docx", "다른 이름으로 저장 → .docx")):
+                (code, said) = quiet(self.mc.main, [str(path), out])
+                self.assertEqual(code, 2)
+                self.assertTrue(said.startswith("[안 됨]"), said)
+                self.assertIn(words, said)
+            self.assertFalse(Path("generated/확인서.pdf").exists())
+
+    def test_output_names(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            src = Path(d, "보고서.docx")
+            self.assertEqual(self.mc.target(src, ".hwpx"), Path("generated/보고서.hwpx"))
+            self.assertEqual(self.mc.target(src, "결과.hwpx"), Path("generated/결과.hwpx"))
+            self.assertEqual(self.mc.target(src, "out/결과.hwpx"), Path("out/결과.hwpx"))
+            with self.assertRaises(self.mc.Refused):
+                self.mc.target(Path("generated/결과.docx").resolve(), "generated/결과.docx")
+            with self.assertRaisesRegex(self.mc.Refused, "없습니다"):
+                self.mc.route(Path("a.hwp"), Path("a.txt"))
+
+
 class Media(unittest.TestCase):
     def setUp(self):
         self.media = load("media_mcp", ROOT / "config/mcp/media-mcp.py")
@@ -278,6 +365,20 @@ class Media(unittest.TestCase):
         with mock.patch.object(self.media.DIRECT, "open", side_effect=urllib.error.URLError("x")), mock.patch("urllib.request.urlopen", return_value=res):
             self.assertEqual(self.media.download("http://example.com/a.png"), b"png")
 
+
+    def test_read_image_notes_stay_out_of_the_user_folder(self):
+        """read_image 가 읽은 글(.md)은 사용자 폴더가 아니라 앱 임시 폴더(opencode)에 남는다."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("tempfile.gettempdir", return_value=tmp):
+            scripts = Path(tmp, "opencode", "work", "ses_1")
+            scripts.mkdir(parents=True)
+            page = scripts / "스캔_1쪽.png"
+            self.assertEqual(self.media.notes_file(page), scripts / "스캔_1쪽.md")
+            with tempfile.TemporaryDirectory() as user:
+                a, b = Path(user, "사진.png"), Path(user, "다른", "사진.png")
+                na, nb = self.media.notes_file(a), self.media.notes_file(b)
+                self.assertEqual(na.parent, Path(tmp, "opencode", "read"))
+                self.assertTrue(na.name.startswith("사진-") and na.suffix == ".md")
+                self.assertNotEqual(na, nb)
 
     def test_image_tool_refuses_data_charts(self):
         refused = [
@@ -312,14 +413,34 @@ class Startup(unittest.TestCase):
         skills.mkdir(parents=True)
         shutil.copy(ROOT / "config/skills/data-analysis/mc_data.py", skills)
 
-    def run_script(self, code, **env):
-        script = self.home / "s.py"
+    def run_script(self, code, script=None, **env):
+        script = script or self.home / "s.py"
+        script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(code, encoding="utf-8")
         settings = {"PYTHONPATH": str(self.home / "site"), "XDG_CONFIG_HOME": str(self.home / "config"), "MULTICODE_FONTS": str(self.home / "fonts"),
                     "PYTHONUTF8": "1", "MPLBACKEND": "Agg", "MPLCONFIGDIR": str(self.home / "mpl"), "PYTHONDONTWRITEBYTECODE": "1"}
         done = subprocess.run([sys.executable, str(script)], cwd=self.home, env={**os.environ, **settings, **env}, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout, done.stderr
+
+    def test_scripts_folder_is_hidden_and_results_stay_in_generated(self):
+        """지침대로 .morudesk/분석.py 를 작업 폴더에서 실행하면 .morudesk 는 숨김이 되고 결과는 generated/ 에 생긴다."""
+        code = (
+            "import os, sys, sitecustomize, mc_data as mc, pandas as pd\n"
+            "print([str(p) for p in sitecustomize._work_folders(os.getcwd(), sys.argv[0])])\n"
+            "mc.save(pd.DataFrame({'a': [1]}), '결과.xlsx')\n"
+        )
+        out, _ = self.run_script(code, script=self.home / ".morudesk" / "분석.py")
+        self.assertIn(repr([str(self.home.resolve() / ".morudesk")]), out)
+        self.assertTrue((self.home / "generated" / "결과.xlsx").exists())
+        self.assertFalse((self.home / ".morudesk" / "generated").exists())
+        if os.name == "nt":
+            import ctypes
+            self.assertTrue(ctypes.windll.kernel32.GetFileAttributesW(str(self.home / ".morudesk")) & 0x2)
+
+    def test_other_scripts_hide_nothing(self):
+        out, _ = self.run_script("import os, sys, sitecustomize\nprint([p.exists() for p in sitecustomize._work_folders(os.getcwd(), sys.argv[0])])")
+        self.assertIn("[False]", out)
 
     def test_plain_pandas_is_told_about_totals_and_text_numbers(self):
         (self.home / "매출.csv").write_bytes('지역,금액\n서울,"1,000"\n부산,"(2,000)"\n서울 소계,"1,000"\n'.encode("cp949"))

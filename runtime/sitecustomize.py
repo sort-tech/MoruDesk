@@ -3,6 +3,7 @@
 #  - 그래프: 어떤 글꼴을 고르든 한글은 들어 있는 Pretendard 로 그린다.
 #  - 그래프 저장: fig.savefig·plt.savefig 도 mc.save_chart 와 같은 검사를 거친다.
 #  - import mc_data 가 경로 설정 없이 된다 (data-analysis 스킬 폴더).
+#  - 작업 폴더의 .morudesk (지침이 스크립트·중간 파일을 두는 곳)를 윈도우 숨김 폴더로 만든다. 사용자에게는 결과물만 보인다.
 #  - 스크립트가 직접 부른 read_csv·read_excel·read_html 결과에 글자로 된 숫자, 소계·합계 행, 안 읽은 시트가 있으면
 #    stderr 로 알린다. 글자인 금액이 이어 붙은 표("551,00040,000")는 엑셀·CSV 로 저장하지 못하게 한다. 값은 바꾸지 않는다. 그냥 두면 오류로 끝날 때만(CP949 CSV, 확장자만 .xls 인 파일) 대신 읽어 준다.
 # 여기서 난 오류로 사용자의 스크립트가 멈추면 안 되므로 모두 try 로 감싼다. 끄기: 환경변수 MC_PYTHON_PLAIN=1
@@ -246,6 +247,52 @@ def _patch_openpyxl(openpyxl):
         return book
 
     openpyxl.load_workbook = load_workbook
+
+
+# ---------------------------------------------------------------- 작업 파일 숨기기
+# 지침은 스크립트(.py)와 중간 파일(스캔 쪽 그림 등)을 작업 폴더의 .morudesk 에 두게 한다. 사용자가 고른 폴더에는
+# 결과물(generated)만 보이도록, 실행할 때와 끝날 때 그 폴더에 숨김 속성을 붙인다. 모델이 따로 할 일은 없다.
+WORK = ".morudesk"
+
+
+def _work_folders(cwd, argv0):
+    """숨길 폴더: 지금 폴더의 .morudesk 와, 실행한 스크립트가 들어 있는 .morudesk."""
+    from pathlib import Path
+    found = [Path(cwd) / WORK]
+    if argv0 and argv0 not in ("-c", "-m", "-"):
+        try:
+            script = Path(cwd, argv0).resolve()
+            found += [p for p in script.parents if p.name.lower() == WORK]
+        except Exception:
+            pass
+    out = []
+    for p in found:
+        if p not in out:
+            out.append(p)
+    return out
+
+
+def _hide_work_folders():
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.GetFileAttributesW.restype = ctypes.c_uint32
+        for folder in _work_folders(os.getcwd(), sys.argv[0] if sys.argv else ""):
+            a = k.GetFileAttributesW(str(folder))
+            if a != 0xFFFFFFFF and a & 0x10 and not a & 0x2:      # 있는 폴더이고 아직 숨김이 아니면
+                k.SetFileAttributesW(str(folder), a | 0x2)
+    except Exception:
+        pass
+
+
+try:
+    import atexit
+    _hide_work_folders()
+    atexit.register(_hide_work_folders)      # 스크립트가 .morudesk 를 처음 만든 경우
+except Exception:
+    pass
 
 
 # ---------------------------------------------------------------- 불러올 때 끼워 넣기

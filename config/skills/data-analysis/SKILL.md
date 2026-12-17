@@ -11,7 +11,7 @@ description: CSV·TSV·엑셀·JSON·parquet 데이터 파일을 읽어 집계·
 ## 순서
 1. **구조 확인** — `mc.preview(경로)` 로 크기·인코딩·열·앞 5줄·행 수만 본다. 파일 전체를 읽기 도구로 열지 않는다.
 2. **할 일 정리** — 원하는 결과(무엇으로 묶어 무엇을 합/평균/개수 낼지)를 한 줄로 정리한다. 애매하면 가장 그럴듯하게 정하고 그렇게 했다고 말한다.
-3. **코드 작성·실행** — `generated/분석.py` 에 저장하고 `mc-python generated/분석.py` 로 실행한다. 요약 표(수십 줄 이하)만 `print` 한다.
+3. **코드 작성·실행** — 스크립트 폴더(환경 정보의 `Scripts folder for this conversation`)에 `분석.py` 로 저장하고, 작업 폴더에서 `mc-python "<스크립트 폴더>\분석.py"` 로 실행한다 (사용자에게 안 보이는 폴더. 고칠 때는 같은 파일을 고친다). 요약 표(수십 줄 이하)만 `print` 한다.
 4. **검산** — 원본 합계와 결과 합계를 `mc.check_total` 로 비교한다. "불일치" 가 나오면 원인을 찾아 고친 뒤 다시 실행한다.
 5. **저장** — 표는 `mc.save(df, "이름.xlsx")`(또는 .csv), 그래프는 PNG, 대시보드는 HTML 로 `generated/` 에 저장한다.
 6. **보고** — 핵심 숫자 3~5개, 저장한 파일 경로, 계산 방법(무엇으로 묶었는지, 빼거나 비운 값을 어떻게 했는지)을 쉬운 말로 알려준다.
@@ -37,7 +37,7 @@ sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.exp
 | 읽기 (CSV 인코딩·구분자 자동, 빠른 pyarrow / 엑셀은 calamine) | `df = mc.read(path)` · 엑셀 시트: `mc.read(path, sheet="시트명")` · 모든 시트: `sheet=None` · 제목 줄이 있으면 `header=2` |
 | 열 이름 공백 정리 | `df = mc.clean_columns(df)` |
 | 글자 숫자 → 숫자 (`1,200` `￦1,200` `1,200원` `(1,200)`·`△1,200`=음수, `-`=빈 값) | `df["금액"] = mc.to_number(df["금액"])` |
-| 마크다운 표 → 표 (read_image 가 저장한 `.md`, 숫자 열은 숫자로) | `df = mc.from_markdown("generated/스캔_1쪽.md")` |
+| 마크다운 표 → 표 (read_image 가 저장한 `.md`, 숫자 열은 숫자로) | `df = mc.from_markdown(r"read_image 가 알려 준 .md 경로")` |
 | 날짜 (`2026.01.05` `20260105` `2026/1/5`) | `df["일자"] = mc.to_date(df["일자"])` |
 | 소계·합계·총계 행 빼기 (안 빼면 두 번 더해짐) | `df = mc.drop_total_rows(df)` |
 | 엑셀 병합 셀 채우기 | `df = mc.fill_merged(df, ["지역", "부서"])` |

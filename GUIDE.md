@@ -2,7 +2,7 @@
 
 공식 OpenCode(데스크톱 2.4.6 / CLI v2.4.6, Windows)에 사내 LiteLLM 게이트웨이를 붙이고, 일반 사용자용 기능을 얹은 과정을 처음부터 그대로 따라 할 수 있게 정리한 문서입니다.
 
-- 1~8장: **설정만으로** 하는 작업. 공식 앱을 그대로 쓰며, 이 저장소의 `install.cmd` 가 전부 자동으로 해 줍니다.
+- 1~8장: **설정만으로** 하는 작업. 공식 앱을 그대로 씁니다. MoruDesk 앱을 설치하면 앱이 대신 해 줍니다.
 - 9장: **앱 자체를 고치는** 작업(입력창 버튼, 설정 화면, 업데이트 주소). 소스 패치 + 빌드가 필요합니다.
 
 > 이 문서와 저장소에는 API 키·비밀번호를 넣지 않습니다. 키는 사람마다 발급받아 각자 PC의 환경변수에만 둡니다.
@@ -181,7 +181,7 @@ description: 업무 이메일 초안 작성
 
 ### 6-2. 왜 MCP 서버인가
 
-> 지금은 **`config/mcp/media-mcp.py`**(파이썬 표준 라이브러리만 사용, 음성 `generate_speech` 포함)를 휴대용 파이썬으로 실행합니다. 앱은 켜질 때, `install.cmd` 는 설치할 때 이것으로 등록합니다. 아래 PowerShell 판(`media-mcp.ps1`, 이미지·영상만)은 예전 설치와의 호환을 위해 남겨 둔 것입니다.
+> 지금은 **`config/mcp/media-mcp.py`**(파이썬 표준 라이브러리만 사용, 음성 `generate_speech` 포함)를 휴대용 파이썬으로 실행합니다. 앱이 켜질 때 이것으로 등록합니다. 아래 PowerShell 판(`media-mcp.ps1`, 이미지·영상만)은 예전 설치와의 호환을 위해 남겨 둔 것입니다.
 
 v1 방식의 `tool\*.ts` 커스텀 도구는 v2.4.6 에서 로드되지 않았습니다. 그래서 버전 영향을 덜 받는 **MCP 서버**로 만들었고, PC 에 추가 설치가 필요 없도록 **PowerShell** 로 작성했습니다: [`config/mcp/media-mcp.ps1`](config/mcp/media-mcp.ps1)
 
@@ -255,7 +255,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 | 방법 | 대상 | 동작 |
 |---|---|---|
 | **앱 setup(.exe)** (권장) | MoruDesk 데스크톱 앱 사용자 | setup 안에 파이썬이 들어 있음(`resources\python`). 앱이 켜질 때 `mc-python` 을 만들고 PATH 에 넣음 (패치 0004) |
-| **`multicode-python-win64.zip`** | 앱 없이 OpenCode CLI 만 쓰는 PC, 라이브러리만 빨리 바꿀 때 | `install.cmd`(→ `install-python.ps1`)가 `%LOCALAPPDATA%\MultiCode\python` 에 풂. 앱에 파이썬이 있으면 건너뜀 |
+| **`multicode-python-win64.zip`** | 앱 없이 OpenCode CLI 만 쓰는 PC, 라이브러리만 빨리 바꿀 때 | `install-python.ps1` 이 `%LOCALAPPDATA%\MultiCode\python` 에 풂. 앱에 파이썬이 있으면 건너뜀 |
 
 ### 7-1. 휴대용 파이썬 구성
 
@@ -282,7 +282,7 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 ### 7-3. 설치 (`install-python.ps1`)
 
 묶음을 찾는 순서:
-1. `-Zip` 인자, 또는 `install.cmd` 옆의 `multicode-python-win64.zip` (인터넷이 안 되는 PC)
+1. `-Zip` 인자, 또는 `install-python.ps1` 옆의 `multicode-python-win64.zip` (인터넷이 안 되는 PC)
 2. GitHub 릴리즈 `python-runtime` 에서 내려받기 (`.version` 이 설치된 버전과 같으면 받지 않음)
 3. 둘 다 안 되고 PC 에 Python 이 있으면 그 Python 에 pip 로 라이브러리 설치 (예전 방식)
 
@@ -292,34 +292,17 @@ PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCod
 
 ---
 
-## 8. 설치 패키지와 자동 업데이트
-
-1~7장을 한 번에 하는 것이 이 저장소의 설치 패키지입니다.
+## 8. 저장소의 파일과 자동 업데이트
 
 ```
-install.cmd               더블클릭 실행 (install-opencode.ps1 -InstallApp -Launch: 옆에 setup 이 있으면 그 버전으로 앱 설치·업데이트, 끝나면 앱 실행)
-config.example.json       config.json 예시 (gateway, apiKey. 다른 터널을 쓸 때만 tunnel). 실제 config.json 은 키가 있어 저장소에 올리지 않음
-install-opencode.ps1      설치 본체
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
+install-browser.ps1       브라우저 제어(선택): browse 설치, opencode.json 등록, 크롬·Edge 확장 연결. 앱에 들어가 설치 버튼이 실행함. 버전을 올릴 때는 $Version 과 $Sha256 을 함께 바꿈
 update-config.ps1         config\ 자동 업데이트
 runtime\                  휴대용 파이썬 묶음 만들기 (build-python.sh, requirements.txt)
 config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더로 복사됨
 ```
 
-`install-opencode.ps1` 순서:
-
-1. 게이트웨이 `/health/liveliness` 확인
-2. 키: `-ApiKey` → 같은 폴더 `config.json` 의 `apiKey`(주소는 `gateway`) → 입력(화면에 안 보임. 저장된 `LITELLM_BASE_URL` 이 이번 `-GatewayUrl` 과 같을 때만 저장된 키를 재사용, 다르면 새로 물음) → `/v1/models` 로 검증 → `/v1/model/info` 의 `mode` 로 이미지/영상 모델 제외 → 환경변수 `LITELLM_API_KEY`, `LITELLM_BASE_URL` 등록
-3. OpenCode 찾기(PATH, 데스크톱 앱 CLI, npm). 없으면 `npm install -g opencode-ai`, npm 도 없으면 데스크톱 앱 설치 안내
-4. `opencode.json` 백업(`.bak-날짜`) 후 `provider.litellm`, `mcp.media`, `enabled_providers`, `model`, `small_model` 만 갱신 (다른 설정은 유지)
-5. `config\` 내용을 설정 폴더로 복사
-6. `update-config.ps1` 복사 + 작업 스케줄러 `MultiCode-ConfigUpdate` (매일 09:00) 등록 — 앱 없이 CLI 만 쓰는 PC 만. 앱이 설치돼 있으면 등록하지 않고 예전 작업은 지움(앱 업데이트가 config·파이썬을 바꿈)
-7. 휴대용 파이썬 설치 (`install-python.ps1`, 7장) — 앱이 설치돼 있으면 앱의 파이썬을 쓰므로 건너뜀
-8. `opencode service restart` 후 테스트 질문
-
-기본 모델: 게이트웨이 채팅 모델 중 이름이 `-DefaultModel`(기본 `gpt-oss`)과 같거나 그 글자가 들어간 첫 모델(`sy-gpt-oss`, `gb-gpt-oss-120b` 등, 앞뒤 이름이 바뀌어도 됨), 없으면 목록의 첫 모델. 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) `-ModelPrefix`(기본 `gb`, 일반용)의 것을 고름. 보조 모델은 `-SmallModel`(기본 `gemma`)로 같은 방식. 둘 다 `config.json` 의 `defaultModel`, `smallModel` 로도 정할 수 있음 (인자가 먼저). `compactionBuffer` 를 넣으면 `opencode.json` 의 `compaction.buffer` 로, `contextLimit` 을 넣으면 모든 채팅 모델의 `limit.context` 로 적음. 저장된 키가 거부되면(401/403) 새 키를 묻고, 키 입력은 세 번까지.
-
-옵션: `-ApiKey`, `-GatewayUrl`, `-DefaultModel`, `-SmallModel`, `-ModelPrefix`, `-ProviderName`, `-SkipInstall`, `-SkipTest`, `-SkipPython`, `-PythonZip`, `-NoAutoUpdate`
+주소와 키를 한 번에 넣는 배포 폴더의 설치·연결 스크립트는 이 저장소에 두지 않습니다.
 
 자동 업데이트(`update-config.ps1`, 앱 없이 CLI 만 쓰는 PC):
 - GitHub `sort-tech/MoruDesk` 의 최신 릴리즈(없으면 main) zip 을 받아 `config\` 만 설정 폴더에 덮어씁니다. `opencode.json` 과 키는 건드리지 않습니다.
@@ -329,30 +312,6 @@ config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더
 - 비공개 저장소로 바꾸면 PC 마다 `MULTICODE_GITHUB_TOKEN` 환경변수(읽기 전용 토큰)가 필요합니다.
 
 PowerShell 스크립트 작성 시 주의: Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 ANSI 로 읽으므로 한글이 들어간 `.ps1` 은 **UTF-8 BOM** 으로 저장합니다. `opencode.json` 은 BOM 없이 저장합니다.
-
-### 외부 테스트용 터널 접속 (`connect.cmd`)
-
-사내망 밖의 테스트 유저는 Cloudflare Tunnel + Access(이메일 1회용 번호)로 게이트웨이에 붙습니다. 테스트 유저 PC 에서는 게이트웨이가 항상 `http://127.0.0.1:<localport>` 로 보이므로, 도메인이 바뀌어도 설치 설정은 같습니다.
-
-관리자 쪽 (Cloudflare 대시보드, 사이트마다 한 번):
-
-1. Zero Trust → Access controls → Applications: Self-hosted 앱 생성. 대상 `llm-test.opsora.dev`, 정책 Include → Emails 에 테스트 유저 이메일, 세션 24시간. **경로보다 앱을 먼저** 만들어 보호 없이 열리는 틈을 없앱니다.
-2. Networking → Tunnels → `gb10` → Routes → Published application: `llm-test.opsora.dev` → `tcp://host.docker.internal:4100`. (GB10 의 cloudflared 는 Docker 안에서 돌므로 `localhost` 가 아니라 `host.docker.internal`. GB10 의 LiteLLM 4100 은 `0.0.0.0` 으로 열려 있어야 합니다.)
-3. 테스트 유저마다 LiteLLM 키 발급(모델 제한, 만료, rpm 제한) 후 따로 전달. 1회용 번호는 터널 출입만 막고, 키는 그대로 필요합니다.
-
-테스트 유저 쪽: `connect.cmd` 더블클릭. 순서는 다음과 같습니다.
-
-앱이 없거나 옆의 `MoruDesk-Setup*.exe` 보다 오래됐으면 먼저 설치합니다.
-
-1. 터널 주소: 기본 `llm-test.opsora.dev`·포트 4100. `config.json` 의 `tunnel.hostname`·`tunnel.localport`(없으면 예전 `site.txt`)나 `-Hostname`, `-LocalPort` 인자로 바꿀 수 있음
-2. `cloudflared.exe` 찾기 (스크립트 옆 → `%LOCALAPPDATA%\MultiCode` → PATH), 없으면 공식 릴리즈에서 받기
-3. `cloudflared access login https://<hostname>` → 브라우저에서 이메일·1회용 번호 입력
-4. `cloudflared access tcp --hostname <hostname> --url 127.0.0.1:<localport>` 를 최소화 창(`MoruDesk tunnel`)으로 실행
-5. `/health/liveliness` 응답 확인. 다시 실행했을 때 예전 터널이 응답하지 않으면(로그인 만료, 서버 중단) 그 `cloudflared` 를 닫고 2번부터 다시 함
-6. 저장된 `LITELLM_BASE_URL` 이나 `opencode.json` 의 `baseURL` 이 이 주소가 아니거나, `config.json` 의 키가 저장된 키와 다르면 `install-opencode.ps1 -GatewayUrl http://127.0.0.1:<localport>` 실행 (`config.json` 의 `apiKey`, 없으면 키 입력)
-7. OpenCode 데스크톱 앱 실행
-
-옵션: `-NoInstall`, `-NoLaunch`
 
 ---
 

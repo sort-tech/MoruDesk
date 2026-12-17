@@ -6,10 +6,11 @@ description: 엑셀(.xlsx) 파일을 읽어 정리·집계하거나, 서식 있�
 # 엑셀 읽기 / 집계 / 만들기
 
 - 계산은 머릿속으로 하지 말고 반드시 파이썬으로 실제 실행해서 숫자를 얻는다.
-- 스크립트는 `generated/` 에 저장하고 `mc-python 경로` 로 실행한다.
-- 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 사용자에게 MoruDesk 설치(install.cmd)를 다시 실행하라고 안내한다.
+- 스크립트는 스크립트 폴더에 저장하고 `mc-python "<스크립트 폴더>\이름.py"` 로 실행한다. (스크립트 폴더는 환경 정보의 `Scripts folder for this conversation` 경로로, 사용자에게 안 보인다. 작업 폴더에서 실행하므로 결과는 `generated/…` 로 저장한다. 고칠 때는 같은 스크립트를 고친다)
+- 다른 형식으로 바꾸기(PDF, 예전 .xls → .xlsx)는 코드를 짜지 말고 `mc-python -m mc_convert "원본" .pdf` (결과 확장자만 바꾼다: .pdf, .xlsx) 를 실행한다. `[안 됨]` 이 나오면 그 안내를 사용자에게 그대로 전한다.
+- 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 - CSV 이거나 파일이 크면(수만 행 이상, 10MB 이상) data-analysis 스킬의 방법을 따른다.
-- 스캔 PDF·그림을 read_image 로 읽어 생긴 `generated/<그림 이름>.md` 의 표는 직접 해석하지 말고 data-analysis 의 `mc.from_markdown(".md 경로")` 로 읽는다 (read_image 결과에 붙은 코드를 그대로 쓴다). 구분선·합계 행·`(30,000)`·`△5,000` 음수를 알아서 처리한다.
+- 스캔 PDF·그림을 read_image 로 읽어 생긴 `.md`(도구가 경로를 알려 줌) 의 표는 직접 해석하지 말고 data-analysis 의 `mc.from_markdown(".md 경로")` 로 읽는다 (read_image 결과에 붙은 코드를 그대로 쓴다). 구분선·합계 행·`(30,000)`·`△5,000` 음수를 알아서 처리한다.
 
 ## 읽고 요약
 ```python

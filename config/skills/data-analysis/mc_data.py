@@ -1,7 +1,7 @@
 # MoruDesk 데이터 분석 공용 함수. 스킬(data-analysis)이 안내하는 방법을 함수로 묶어, 모델이 매번 새로 짜다
 # 틀리기 쉬운 부분(인코딩, 글자 숫자, 소계 행, 병합 셀, 한글 그래프, 저장 형식, 검산)을 한 가지 방법으로 맞춘다.
 #
-# 쓰는 법 (generated/분석.py 맨 위):
+# 쓰는 법 (스크립트 폴더의 분석.py 맨 위):
 #   import sys, os; sys.path.insert(0, os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "opencode", "skills", "data-analysis"))
 #   import mc_data as mc
 #
