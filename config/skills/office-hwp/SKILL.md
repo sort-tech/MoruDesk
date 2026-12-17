@@ -1,6 +1,6 @@
 ---
 name: office-hwp
-description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, 보고서, 확인서, 신청서 양식 등)를 새로 만들거나, 내용을 읽거나, 고치거나, HWP↔HWPX 로 바꿀 때 사용. 한글 프로그램 없이 python-hwpx 로 작업하고, 한글이 설치된 윈도우 PC 에서만 한글을 직접 조종하는 방법을 덧붙인다.
+description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, 보고서, 확인서, 신청서 양식 등)를 새로 만들거나, 내용을 읽거나, 고치거나, HWP↔HWPX 로 바꾸거나, 워드(.docx)로 바꿀 때 사용. 한글 프로그램 없이 python-hwpx 로 작업하고, 한글이 설치된 윈도우 PC 에서만 한글을 직접 조종하는 방법을 덧붙인다.
 ---
 
 # 한글 문서 만들기 / 읽기 / 고치기
@@ -15,6 +15,7 @@ description: 한글(아래아한글) 문서(.hwp, .hwpx — 공문, 기안문, �
 | 새 문서 만들기, 읽기, 글자·표·누름틀 고치기 | **1. python-hwpx** (기본, 한글 없어도 됨) |
 | 예전 `.hwp` 읽기 | 1번 — `HwpxDocument.open("파일.hwp")` 가 그대로 읽는다 |
 | `.hwp` → `.hwpx` 로 바꾸기 | 1번 — `.hwp` 를 열어 `.hwpx` 로 저장 (모양·표·그림 유지) |
+| 한글 → 워드(`.docx`)로 바꾸기 | 1번 — 아래 "한글 → 워드" 스크립트 (본문과 표, 합친 칸 유지) |
 | 결과를 `.hwp` 로 저장 | 1번의 `format="hwp"` (실험 기능). 꼭 `.hwpx` 사본도 함께 저장 |
 | PDF 로 저장, 한글 화면에서 직접 작업 | **2. 한글 직접 조종** (한글이 설치된 윈도우 PC 만) |
 
@@ -97,6 +98,39 @@ print("바꾼 곳:", n)
 from hwpx import HwpxDocument
 HwpxDocument.open("예전문서.hwp").save("generated/예전문서.hwpx")
 ```
+
+### 한글 → 워드(.docx)
+아래를 `generated/hwp_to_docx.py` 로 저장하고 `mc-python generated/hwp_to_docx.py "원본.hwp"` 로 **직접 실행**한다. `.hwpx` 도 된다. 결과는 `generated/원본이름.docx`.
+```python
+import sys
+from pathlib import Path
+from hwpx import HwpxDocument
+from docx import Document
+
+src = Path(sys.argv[1])
+hw = HwpxDocument.open(str(src))            # .hwp 도 그대로 열린다
+out = Document()
+for p in hw.paragraphs:                      # 본문 순서대로
+    if p.text.strip():
+        out.add_paragraph(p.text)
+    for t in p.tables:                       # 이 문단 안에 있는 표
+        w = out.add_table(rows=t.row_count, cols=t.column_count)
+        w.style = "Table Grid"
+        for g in t.iter_grid():
+            if not g.is_anchor:              # 합친 칸은 첫 칸에서 한 번만
+                continue
+            (r, c), (rs, cs) = g.anchor, g.span
+            cell = w.cell(r, c)
+            if rs > 1 or cs > 1:
+                cell = cell.merge(w.cell(r + rs - 1, c + cs - 1))
+            cell.text = g.cell.text
+Path("generated").mkdir(exist_ok=True)
+dst = Path("generated") / (src.stem + ".docx")
+out.save(dst)
+print("저장:", dst.resolve(), "| 문단", len(out.paragraphs), "| 표", len(out.tables))
+```
+- 글자와 표 내용, 합친 칸은 옮겨지고 글꼴·크기·색 같은 모양은 워드 기본으로 바뀐다. 모양까지 그대로 필요하면 한글에서 "다른 이름으로 저장 → Word 문서" 를 하라고 안내한다.
+- 끝나면 표가 몇 개 옮겨졌는지 출력 결과로 확인하고 경로를 알려준다.
 
 ## 2. 한글 직접 조종 (한글이 설치된 윈도우 PC 만)
 PDF 로 저장하거나, 사용자가 보는 한글 화면에서 작업해야 할 때만 쓴다. 한글 창이 실제로 열리므로 먼저 사용자에게 알리고, 작업 중에는 그 한글 창을 건드리지 말라고 말한다.

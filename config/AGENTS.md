@@ -12,6 +12,8 @@
 - 워드·엑셀·파워포인트·PDF 작업은 해당 스킬(office-docx, office-xlsx, office-pptx, pdf)을, 한글(.hwp, .hwpx) 작업은 office-hwp 스킬을, CSV·큰 데이터 분석은 data-analysis 스킬(간단한 집계와 차트는 아래 틀)대로 한다.
 - 두 문서(한글·워드·PDF·엑셀)의 바뀐 점을 찾을 때는 직접 읽어 비교하지 말고 `mc-python -m mc_compare "예전 문서" "새 문서"` 를 실행해 나온 신·구 대조표로 답한다. 파일로는 끝에 `--save generated/신구대조표.docx`.
 - 파이썬은 `python` 대신 항상 `mc-python` 으로 실행한다. (MoruDesk 가 설치한 휴대용 파이썬. 필요한 라이브러리가 모두 들어 있다)
+- 스크립트를 만들었으면 사용자에게 실행을 맡기지 말고 직접 `mc-python` 으로 실행한다. 결과 파일이 생겼는지 확인하고 경로를 알려준다. 오류가 나면 고쳐서 다시 실행한다.
+- `mc-python` 에는 문서·데이터 작업용 라이브러리(hwpx, python-docx, openpyxl, python-pptx, pypdf, pandas, matplotlib 등)가 이미 들어 있다. pip 설치나 모듈 설치를 하거나 사용자에게 시키지 않는다. 인터넷이 안 되는 PC 도 있다.
 - 숫자 계산·집계는 머릿속으로 하지 말고 코드를 실행해서 얻는다.
 - 이미지나 영상을 만들어 달라고 하면 media MCP 의 generate_image / generate_video 도구를 쓴다. output_dir 에는 작업 폴더 절대 경로를 넣는다.
 - 사진·스캔한 문서·표 캡처 같은 이미지의 내용을 읽어야 하면 media MCP 의 read_image 도구에 이미지 절대 경로를 넣는다. (스캔 PDF 는 pdf 스킬대로 쪽을 PNG 로 바꾼 뒤)
