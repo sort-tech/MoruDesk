@@ -47,7 +47,7 @@ test("a shimmer keeps sweeping while active under reduced motion and stops at on
 
 test("spinner and loader stay animated under reduced motion", async ({ mount, page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await mount("components-spinner--soft-radar")
+  await mount("components-spinner--dot-wave")
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce")
 
   const spinnerMask = await page

@@ -1,10 +1,10 @@
 import { splitProps, type ComponentProps, type JSX } from "solid-js"
 
-// Every AI activity spinner (busy session tabs, the activity chip, subagents, tool cards) shows Soft Radar. Non-AI
-// loading uses Loader.
+// Every AI activity spinner (busy session tabs, the activity chip, subagents, tool cards) shows the dot wave: three
+// dots that rise and brighten one after another. Non-AI loading uses Loader.
 
 /**
- * Soft Radar, painted by one element through a CSS mask whose frames are a pre-rendered APNG (spinner-frames.css).
+ * The dot wave, painted by one element through a CSS mask whose frames are a pre-rendered APNG (spinner-frames.css).
  * `width` and `height` size it like an SVG's attributes, below any CSS size.
  *
  * Keep every spinner to one element with no CSS animation, whatever the design. Lists show many at once (20 subagent
@@ -14,8 +14,8 @@ import { splitProps, type ComponentProps, type JSX } from "solid-js"
  * 1 FPS with 20 subagents (#65634). This is the third time the cost has been removed: a baked APNG (#42952) was
  * replaced by per-dot CSS when a new design shipped (#58010, #58578, #61562), then by one mask strip (#65634).
  *
- * To change the look, change the dots in `spinner-radar.ts` and run `bun run generate:spinner` in packages/ui. The
- * frames come from those dots, and `spinner-radar.test.ts` fails if the committed frames no longer match them.
+ * To change the look, change the wave in `spinner-wave.ts` and run `bun run generate:spinner` in packages/ui. The
+ * frames come from those dots, and `spinner-wave.test.ts` fails if the committed frames no longer match them.
  */
 export function Spinner(
   props: Omit<ComponentProps<"span">, "style"> & {

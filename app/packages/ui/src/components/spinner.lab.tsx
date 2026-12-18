@@ -1,14 +1,14 @@
 import { Spinner } from "./spinner"
 
 const docs = `### Overview
-Dot-matrix indicator for AI activity: a running session, turn, subagent or tool. Busy session tabs, \`ActivityRing\`
+Dot-wave indicator for AI activity: a running session, turn, subagent or tool. Busy session tabs, \`ActivityRing\`
 and the session progress indicator render it. Other loading states use \`Loader\`.
 
 ### Variants and states
-- Soft Radar: a lit head sweeps each ring of a 5×5 grid, leaving a fading trail, around a steady centre.
+- Dot wave: three dots rise and brighten one after another, left to right, every 1.2 s.
 
 ### Behavior
-- One element painted through a CSS mask whose frames are a pre-rendered 90 fps APNG, so it runs no CSS animation and
+- One element painted through a CSS mask whose frames are a pre-rendered 50 fps APNG, so it runs no CSS animation and
   every spinner on screen shares one loop and stays in phase.
 - Keeps animating under reduced motion so active work never reads as stalled.
 
@@ -37,4 +37,4 @@ export default {
   },
 }
 
-export const SoftRadar = {}
+export const DotWave = {}
