@@ -1,0 +1,2217 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MoruDesk <noreply@github.com>
+Date: Sat, 19 Dec 2026 12:39:54 +0900
+Subject: [PATCH] MoruDesk: the AI's help and report skills, pairing and About
+ say MoruDesk
+
+The AI's built-in help skill is named MoruDesk and tells it to call the app MoruDesk; its docs stay OpenCode's, which MoruDesk is built on. The report skill files issues to sort-tech/MoruDesk instead of anomalyco/opencode, and leaves out keys, internal addresses and user names since that repository is public. Pairing (hidden since 0071) names MoruDesk in every language. The About description is MoruDesk's own (other languages called the app OpenCode, the open source coding agent); its OpenCode copyright and trademark lines stay. Two log messages no longer name the OpenCode CLI.
+---
+ packages/app/src/runtime/i18n/am.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ar.ts            |  6 +++---
+ packages/app/src/runtime/i18n/az.ts            |  6 +++---
+ packages/app/src/runtime/i18n/bg.ts            |  6 +++---
+ packages/app/src/runtime/i18n/bn.ts            |  6 +++---
+ packages/app/src/runtime/i18n/br.ts            |  6 +++---
+ packages/app/src/runtime/i18n/bs.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ca.ts            |  6 +++---
+ packages/app/src/runtime/i18n/cs.ts            |  6 +++---
+ packages/app/src/runtime/i18n/da.ts            |  6 +++---
+ packages/app/src/runtime/i18n/de.ts            |  6 +++---
+ packages/app/src/runtime/i18n/dv.ts            |  6 +++---
+ packages/app/src/runtime/i18n/dz.ts            |  6 +++---
+ packages/app/src/runtime/i18n/el.ts            |  6 +++---
+ packages/app/src/runtime/i18n/en.ts            |  6 +++---
+ packages/app/src/runtime/i18n/es.ts            |  6 +++---
+ packages/app/src/runtime/i18n/et.ts            |  6 +++---
+ packages/app/src/runtime/i18n/fa.ts            |  6 +++---
+ packages/app/src/runtime/i18n/fi.ts            |  6 +++---
+ packages/app/src/runtime/i18n/fo.ts            |  6 +++---
+ packages/app/src/runtime/i18n/fr.ts            |  6 +++---
+ packages/app/src/runtime/i18n/he.ts            |  6 +++---
+ packages/app/src/runtime/i18n/hi.ts            |  6 +++---
+ packages/app/src/runtime/i18n/hr.ts            |  6 +++---
+ packages/app/src/runtime/i18n/hu.ts            |  6 +++---
+ packages/app/src/runtime/i18n/hy.ts            |  6 +++---
+ packages/app/src/runtime/i18n/id.ts            |  6 +++---
+ packages/app/src/runtime/i18n/is.ts            |  6 +++---
+ packages/app/src/runtime/i18n/it.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ja.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ka.ts            |  6 +++---
+ packages/app/src/runtime/i18n/km.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ko.ts            |  6 +++---
+ packages/app/src/runtime/i18n/lo.ts            |  6 +++---
+ packages/app/src/runtime/i18n/lt.ts            |  6 +++---
+ packages/app/src/runtime/i18n/lv.ts            |  6 +++---
+ packages/app/src/runtime/i18n/mk.ts            |  6 +++---
+ packages/app/src/runtime/i18n/mn.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ms.ts            |  6 +++---
+ packages/app/src/runtime/i18n/my.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ne.ts            |  6 +++---
+ packages/app/src/runtime/i18n/nl.ts            |  6 +++---
+ packages/app/src/runtime/i18n/no.ts            |  6 +++---
+ packages/app/src/runtime/i18n/pa.ts            |  6 +++---
+ packages/app/src/runtime/i18n/pl.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ro.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ru.ts            |  6 +++---
+ packages/app/src/runtime/i18n/si.ts            |  6 +++---
+ packages/app/src/runtime/i18n/sk.ts            |  6 +++---
+ packages/app/src/runtime/i18n/sl.ts            |  6 +++---
+ packages/app/src/runtime/i18n/sq.ts            |  6 +++---
+ packages/app/src/runtime/i18n/sr.ts            |  6 +++---
+ packages/app/src/runtime/i18n/sv.ts            |  6 +++---
+ packages/app/src/runtime/i18n/tg.ts            |  6 +++---
+ packages/app/src/runtime/i18n/th.ts            |  6 +++---
+ packages/app/src/runtime/i18n/tk.ts            |  6 +++---
+ packages/app/src/runtime/i18n/tr.ts            |  6 +++---
+ packages/app/src/runtime/i18n/uk.ts            |  6 +++---
+ packages/app/src/runtime/i18n/ur.ts            |  6 +++---
+ packages/app/src/runtime/i18n/uz.ts            |  6 +++---
+ packages/app/src/runtime/i18n/vi.ts            |  6 +++---
+ packages/app/src/runtime/i18n/zh.ts            |  6 +++---
+ packages/app/src/runtime/i18n/zht.ts           |  6 +++---
+ packages/core/src/plugin/skill.ts              |  6 +++---
+ packages/core/src/plugin/skill/opencode.md     |  4 +++-
+ packages/core/src/plugin/skill/report.md       | 12 ++++++------
+ packages/core/test/plugin/skill.test.ts        |  6 +++---
+ packages/desktop/src/main/storage/index.ts     |  2 +-
+ packages/desktop/src/main/storage/migration.ts |  2 +-
+ packages/gui-plugins/src/pairing/i18n/en.ts    |  8 ++++----
+ packages/gui-plugins/src/pairing/i18n/ko.ts    |  6 +++---
+ 71 files changed, 213 insertions(+), 211 deletions(-)
+
+diff --git a/packages/app/src/runtime/i18n/am.ts b/packages/app/src/runtime/i18n/am.ts
+index 90bfd748..e5d83663 100644
+--- a/packages/app/src/runtime/i18n/am.ts
++++ b/packages/app/src/runtime/i18n/am.ts
+@@ -660,7 +660,7 @@ export const dict = {
+   "settings.about.firstPublished": "መጀመሪያ የታተመው በሚዙሪ፣ አሜሪካ",
+   "settings.about.firstIllustrated": "መጀመሪያ ምስል የተሰራለት በለንደን፣ እንግሊዝ",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode፣ ክፍት ምንጭ የኮድ ወኪል",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode የAnomaly Innovations, Inc. የተመዘገበ የንግድ ምልክት ነው።",
+   "settings.about.typeset": "በInter እና OpenMono ተሰድሯል",
+   "settings.about.tagline": "ያለ እርስዎ AI ምርጥ ሶፍትዌር መገንባት አይችልም",
+@@ -710,7 +710,7 @@ export const dict = {
+   "server.connect.failed": "መገናኘት አልተቻለም። የአገልጋዩን አድራሻ እና የይለፍ ቃል ያረጋግጡ እና ከዚያ እንደገና ይሞክሩ።",
+   "server.connect.scan": "QR ኮድ ይቃኙ",
+   "server.connect.scan.description": "ካሜራዎን opencode pair ወደሚያሳየው QR ኮድ ያነጣጥሩ።",
+-  "server.connect.scan.invalid": "ይህ የOpenCode ማጣመሪያ ኮድ አይደለም። opencode pair የሚያሳየውን ኮድ ይቃኙ።",
++  "server.connect.scan.invalid": "ይህ የMoruDesk ማጣመሪያ ኮድ አይደለም። opencode pair የሚያሳየውን ኮድ ይቃኙ።",
+   "server.connect.camera": "ማጣመር ካሜራ",
+   "server.connect.camera.starting": "ካሜራ በመክፈት ላይ...",
+   "server.connect.mixedContent": "ከዚህ ኤችቲቲፒኤስ አገልጋይ ጋር ከኤችቲቲፒኤስ ገጽ ጋር መገናኘት አልተቻለም። በምትኩ የኤችቲቲፒኤስ አገልጋይ አድራሻ ይጠቀሙ።",
+@@ -1026,7 +1026,7 @@ export const dict = {
+   "server.connect.link.expired": "ይህ የማጣመሪያ አገናኝ ጊዜው አልፎበታል ወይም ቀድሞ ጥቅም ላይ ውሏል። አዲስ ለማግኘት opencode pair ያሂዱ።",
+   "server.connect.link.unreachable": "{{url}}ን መድረስ አልተቻለም። ይህ መሣሪያ አገልጋዩን መድረስ መቻሉን ያረጋግጡ፣ ከዚያ እንደገና ይሞክሩ።",
+   "server.connect.link.legacy":
+-    "ይህ የማጣመሪያ ኮድ ከቆየ የOpenCode ስሪት ነው። በአገልጋዩ ላይ OpenCodeን ያዘምኑ፣ ከዚያ opencode pair እንደገና ያሂዱ።",
++    "ይህ የማጣመሪያ ኮድ ከቆየ የMoruDesk ስሪት ነው። በአገልጋዩ ላይ MoruDeskን ያዘምኑ፣ ከዚያ opencode pair እንደገና ያሂዱ።",
+   "server.connect.camera.native": "ይህ ገጽ በHTTP ላይ ካሜራውን መጠቀም አይችልም። ከላይ የማጣመሪያ አገናኙን ይለጥፉ።",
+   "dialog.server.signedOut": "ለዚህ አገልጋይ ያለዎት መግቢያ ከአሁን በኋላ የሚሰራ አይደለም። አዲስ የማጣመሪያ አገናኝ ይለጥፉ ወይም የአገልጋዩን የይለፍ ቃል ያስገቡ።",
+   "toast.permissions.autoaccept.project.title": "ለዚህ ፕሮጀክት ፍቃዶችን በራስ-ሰር በመቀበል ላይ",
+diff --git a/packages/app/src/runtime/i18n/ar.ts b/packages/app/src/runtime/i18n/ar.ts
+index 4462bbc9..8165cb4c 100644
+--- a/packages/app/src/runtime/i18n/ar.ts
++++ b/packages/app/src/runtime/i18n/ar.ts
+@@ -724,7 +724,7 @@ export const dict = {
+   "settings.about.firstPublished": "نُشر أول مرة في \u2068Missouri, USA\u2069",
+   "settings.about.firstIllustrated": "رُسم أول مرة في \u2068London, England\u2069",
+   "settings.about.website": "\u2068www.opencode.ai\u2069",
+-  "settings.about.description": "\u2068OpenCode\u2069، وكيل البرمجة مفتوح المصدر",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "\u2068OpenCode\u2069 علامة تجارية مسجلة لشركة \u2068Anomaly Innovations, Inc.\u2069",
+   "settings.about.typeset": "منضّد بخطي \u2068Inter\u2069 و\u2068OpenMono\u2069",
+   "settings.about.tagline": "لا يستطيع الذكاء الاصطناعي بناء برمجيات رائعة من دونك",
+@@ -767,7 +767,7 @@ export const dict = {
+   "server.connect.failed": "تعذر الاتصال. تحقق من عنوان الخادم وكلمة المرور، ثم أعد المحاولة.",
+   "server.connect.scan": "مسح رمز QR",
+   "server.connect.scan.description": "وجّه الكاميرا نحو رمز QR الذي يعرضه opencode pair.",
+-  "server.connect.scan.invalid": "هذا ليس رمز إقران OpenCode. امسح الرمز الذي يعرضه opencode pair.",
++  "server.connect.scan.invalid": "هذا ليس رمز إقران MoruDesk. امسح الرمز الذي يعرضه opencode pair.",
+   "server.connect.camera": "كاميرا الإقران",
+   "server.connect.camera.starting": "جارٍ فتح الكاميرا…",
+   "server.connect.mixedContent": "تعذر الاتصال بخادم HTTP هذا من صفحة HTTPS. استخدم عنوان خادم HTTPS بدلًا منه.",
+@@ -1120,7 +1120,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "تعذر الوصول إلى {{url}}. تأكد من أن هذا الجهاز يمكنه الوصول إلى الخادم، ثم حاول مرة أخرى.",
+   "server.connect.link.legacy":
+-    "رمز الإقران هذا من إصدار أقدم من OpenCode. حدّث OpenCode على الخادم، ثم شغّل opencode pair مرة أخرى.",
++    "رمز الإقران هذا من إصدار أقدم من MoruDesk. حدّث MoruDesk على الخادم، ثم شغّل opencode pair مرة أخرى.",
+   "server.connect.camera.native": "لا يمكن لهذه الصفحة استخدام الكاميرا عبر HTTP. الصق رابط الإقران أعلاه.",
+   "dialog.server.signedOut":
+     "لم يعد تسجيل دخولك إلى هذا الخادم صالحًا. الصق رابط إقران جديدًا، أو أدخل كلمة مرور الخادم.",
+diff --git a/packages/app/src/runtime/i18n/az.ts b/packages/app/src/runtime/i18n/az.ts
+index d4afa41e..2701943f 100644
+--- a/packages/app/src/runtime/i18n/az.ts
++++ b/packages/app/src/runtime/i18n/az.ts
+@@ -679,7 +679,7 @@ export const dict = {
+   "settings.about.firstPublished": "İlk dəfə Missuri, ABŞ-da nəşr olunub",
+   "settings.about.firstIllustrated": "İlk dəfə London, İngiltərədə illüstrasiya olunub",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, açıq mənbəli kodlaşdırma agenti",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. şirkətinin qeydiyyatdan keçmiş ticarət nişanıdır.",
+   "settings.about.typeset": "Inter və OpenMono şriftləri ilə tərtib olunub",
+   "settings.about.tagline": "Siz olmadan AI möhtəşəm proqram təminatı yarada bilməz",
+@@ -731,7 +731,7 @@ export const dict = {
+   "server.connect.failed": "Bağlana bilmədik. Server ünvanını və şifrəni yoxlayın, sonra yenidən cəhd edin.",
+   "server.connect.scan": "QR kodu skan edin",
+   "server.connect.scan.description": "Kameranızı opencode pair tərəfindən göstərilən QR koda yönəldin.",
+-  "server.connect.scan.invalid": "Bu, OpenCode qoşulma kodu deyil. opencode pair tərəfindən göstərilən kodu skan edin.",
++  "server.connect.scan.invalid": "Bu, MoruDesk qoşulma kodu deyil. opencode pair tərəfindən göstərilən kodu skan edin.",
+   "server.connect.camera": "Kamera cütləşdirilir",
+   "server.connect.camera.starting": "Kamera açılır…",
+   "server.connect.mixedContent":
+@@ -1077,7 +1077,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} ünvanına çatmaq mümkün olmadı. Bu cihazın serverə çata bildiyini yoxlayıb yenidən cəhd edin.",
+   "server.connect.link.legacy":
+-    "Bu cütləşdirmə kodu OpenCode-un köhnə versiyasındandır. Serverdə OpenCode-u yeniləyin, sonra opencode pair-i yenidən işlədin.",
++    "Bu cütləşdirmə kodu MoruDesk-un köhnə versiyasındandır. Serverdə MoruDesk-u yeniləyin, sonra opencode pair-i yenidən işlədin.",
+   "server.connect.camera.native":
+     "Bu səhifə HTTP üzərindən kameradan istifadə edə bilməz. Cütləşdirmə linkini yuxarıya yapışdırın.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/bg.ts b/packages/app/src/runtime/i18n/bg.ts
+index 7fed2ada..a24e9fff 100644
+--- a/packages/app/src/runtime/i18n/bg.ts
++++ b/packages/app/src/runtime/i18n/bg.ts
+@@ -678,7 +678,7 @@ export const dict = {
+   "settings.about.firstPublished": "Първо публикувано в Мисури, САЩ",
+   "settings.about.firstIllustrated": "Първо илюстрирано в Лондон, Англия",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агентът за кодиране с отворен код",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode е регистрирана търговска марка на Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Набор в Inter и OpenMono",
+   "settings.about.tagline": "AI не може да създаде страхотен софтуер без вас",
+@@ -731,7 +731,7 @@ export const dict = {
+   "server.connect.failed": "Свързването е неуспешно. Проверете адреса и паролата на сървъра и опитайте отново.",
+   "server.connect.scan": "Сканиране на QR код",
+   "server.connect.scan.description": "Насочете камерата към QR кода, показан от opencode pair.",
+-  "server.connect.scan.invalid": "Това не е код за сдвояване с OpenCode. Сканирайте кода, показан от opencode pair.",
++  "server.connect.scan.invalid": "Това не е код за сдвояване с MoruDesk. Сканирайте кода, показан от opencode pair.",
+   "server.connect.camera": "Камера за сдвояване",
+   "server.connect.camera.starting": "Отваряне на камерата…",
+   "server.connect.mixedContent":
+@@ -1084,7 +1084,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Няма връзка с {{url}}. Проверете дали това устройство има достъп до сървъра и опитайте отново.",
+   "server.connect.link.legacy":
+-    "Този код за сдвояване е от по-стара версия на OpenCode. Актуализирайте OpenCode на сървъра и изпълнете opencode pair отново.",
++    "Този код за сдвояване е от по-стара версия на MoruDesk. Актуализирайте MoruDesk на сървъра и изпълнете opencode pair отново.",
+   "server.connect.camera.native":
+     "Тази страница не може да използва камерата през HTTP. Поставете връзката за сдвояване по-горе.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/bn.ts b/packages/app/src/runtime/i18n/bn.ts
+index 934f83d4..6f8fb3f3 100644
+--- a/packages/app/src/runtime/i18n/bn.ts
++++ b/packages/app/src/runtime/i18n/bn.ts
+@@ -677,7 +677,7 @@ export const dict = {
+   "settings.about.firstPublished": "প্রথম প্রকাশিত মিসৌরি, যুক্তরাষ্ট্রে",
+   "settings.about.firstIllustrated": "প্রথম অলংকৃত লন্ডন, ইংল্যান্ডে",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ওপেন সোর্স কোডিং এজেন্ট",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc.-এর নিবন্ধিত ট্রেডমার্ক।",
+   "settings.about.typeset": "Inter এবং OpenMono-তে টাইপসেট",
+   "settings.about.tagline": "আপনাকে ছাড়া AI দারুণ সফটওয়্যার তৈরি করতে পারে না",
+@@ -732,7 +732,7 @@ export const dict = {
+   "server.connect.failed": "সংযোগ করা যায়নি। সার্ভার ঠিকানা এবং পাসওয়ার্ড পরীক্ষা করুন, তারপর আবার চেষ্টা করুন.",
+   "server.connect.scan": "QR কোড স্ক্যান করুন",
+   "server.connect.scan.description": "আপনার ক্যামেরাকে ওপেনকোড পেয়ার দ্বারা দেখানো QR কোডে নির্দেশ করুন৷",
+-  "server.connect.scan.invalid": "এটি একটি OpenCode পেয়ারিং কোড নয়৷ ওপেনকোড পেয়ার দ্বারা দেখানো কোডটি স্ক্যান করুন।",
++  "server.connect.scan.invalid": "এটি একটি MoruDesk পেয়ারিং কোড নয়৷ ওপেনকোড পেয়ার দ্বারা দেখানো কোডটি স্ক্যান করুন।",
+   "server.connect.camera": "পেয়ারিং ক্যামেরা",
+   "server.connect.camera.starting": "ক্যামেরা খোলা হচ্ছে...",
+   "server.connect.mixedContent":
+@@ -1077,7 +1077,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}}-এ পৌঁছানো যায়নি। এই ডিভাইস সার্ভারে পৌঁছাতে পারে কিনা পরীক্ষা করুন, তারপর আবার চেষ্টা করুন।",
+   "server.connect.link.legacy":
+-    "এই পেয়ারিং কোডটি OpenCode-এর একটি পুরোনো সংস্করণের। সার্ভারে OpenCode আপডেট করুন, তারপর আবার opencode pair চালান।",
++    "এই পেয়ারিং কোডটি MoruDesk-এর একটি পুরোনো সংস্করণের। সার্ভারে MoruDesk আপডেট করুন, তারপর আবার opencode pair চালান।",
+   "server.connect.camera.native": "এই পৃষ্ঠা HTTP-তে ক্যামেরা ব্যবহার করতে পারে না। উপরে পেয়ারিং লিঙ্কটি পেস্ট করুন।",
+   "dialog.server.signedOut":
+     "এই সার্ভারের জন্য আপনার সাইন-ইন আর বৈধ নয়। একটি নতুন পেয়ারিং লিঙ্ক পেস্ট করুন, অথবা সার্ভারের পাসওয়ার্ড লিখুন।",
+diff --git a/packages/app/src/runtime/i18n/br.ts b/packages/app/src/runtime/i18n/br.ts
+index ebd7adaa..e1029930 100644
+--- a/packages/app/src/runtime/i18n/br.ts
++++ b/packages/app/src/runtime/i18n/br.ts
+@@ -25,7 +25,7 @@ export const dict = {
+   "server.connect.scan": "Digitalize o código QR",
+   "server.connect.scan.description": "Aponte sua câmera para o código QR mostrado por opencode pair.",
+   "server.connect.scan.invalid":
+-    "Este não é um código de emparelhamento OpenCode. Digitalize o código mostrado por opencode pair.",
++    "Este não é um código de emparelhamento MoruDesk. Digitalize o código mostrado por opencode pair.",
+   "server.connect.camera": "Câmera de emparelhamento",
+   "server.connect.camera.starting": "Abrindo a câmera…",
+   "server.connect.mixedContent":
+@@ -154,7 +154,7 @@ export const dict = {
+   "settings.about.firstPublished": "Publicado pela primeira vez no Missouri, EUA",
+   "settings.about.firstIllustrated": "Ilustrado pela primeira vez em Londres, Inglaterra",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, o agente de programação de código aberto",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode é uma marca registrada da Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Composto em Inter e OpenMono",
+   "settings.about.tagline": "A IA não consegue criar um ótimo software sem você",
+@@ -1111,7 +1111,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Não foi possível acessar {{url}}. Verifique se este dispositivo consegue alcançar o servidor e tente novamente.",
+   "server.connect.link.legacy":
+-    "Este código de emparelhamento é de uma versão mais antiga do OpenCode. Atualize o OpenCode no servidor e execute opencode pair novamente.",
++    "Este código de emparelhamento é de uma versão mais antiga do MoruDesk. Atualize o MoruDesk no servidor e execute opencode pair novamente.",
+   "server.connect.camera.native": "Esta página não pode usar a câmera via HTTP. Cole o link de emparelhamento acima.",
+   "dialog.server.signedOut":
+     "Seu login neste servidor não é mais válido. Cole um novo link de emparelhamento ou insira a senha do servidor.",
+diff --git a/packages/app/src/runtime/i18n/bs.ts b/packages/app/src/runtime/i18n/bs.ts
+index 343aba4f..3731391d 100644
+--- a/packages/app/src/runtime/i18n/bs.ts
++++ b/packages/app/src/runtime/i18n/bs.ts
+@@ -739,7 +739,7 @@ export const dict = {
+   "settings.about.firstPublished": "Prvi put objavljeno u Missouriju, SAD",
+   "settings.about.firstIllustrated": "Prvi put ilustrovan u Londonu, Engleska",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agent za kodiranje otvorenog koda",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode je registrovani zaštitni znak Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Postavljen u Inter i OpenMono",
+   "settings.about.tagline": "AI ne može napraviti odličan softver bez vas",
+@@ -794,7 +794,7 @@ export const dict = {
+   "server.connect.failed": "Povezivanje nije uspjelo. Provjerite adresu servera i lozinku, pa pokušajte ponovo.",
+   "server.connect.scan": "Skeniraj QR kod",
+   "server.connect.scan.description": "Usmjerite kameru prema QR kodu koji prikazuje opencode pair.",
+-  "server.connect.scan.invalid": "Ovo nije OpenCode kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
++  "server.connect.scan.invalid": "Ovo nije MoruDesk kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
+   "server.connect.camera": "Kamera za uparivanje",
+   "server.connect.camera.starting": "Otvaranje kamere…",
+   "server.connect.mixedContent":
+@@ -1149,7 +1149,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nije moguće pristupiti {{url}}. Provjerite može li ovaj uređaj pristupiti serveru, zatim pokušajte ponovo.",
+   "server.connect.link.legacy":
+-    "Ovaj kod za uparivanje je iz starije verzije OpenCode-a. Ažurirajte OpenCode na serveru, zatim ponovo pokrenite opencode pair.",
++    "Ovaj kod za uparivanje je iz starije verzije MoruDesk-a. Ažurirajte MoruDesk na serveru, zatim ponovo pokrenite opencode pair.",
+   "server.connect.camera.native":
+     "Ova stranica ne može koristiti kameru preko HTTP-a. Zalijepite link za uparivanje iznad.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ca.ts b/packages/app/src/runtime/i18n/ca.ts
+index 0d7f0d43..5f74adbb 100644
+--- a/packages/app/src/runtime/i18n/ca.ts
++++ b/packages/app/src/runtime/i18n/ca.ts
+@@ -681,7 +681,7 @@ export const dict = {
+   "settings.about.firstPublished": "Publicat per primera vegada a Missouri, EUA",
+   "settings.about.firstIllustrated": "Il·lustrat per primera vegada a Londres, Anglaterra",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, l'agent de codificació de codi obert",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode és una marca registrada de Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Tipografia en Inter i OpenMono",
+   "settings.about.tagline": "La IA no pot crear un gran programari sense tu",
+@@ -731,7 +731,7 @@ export const dict = {
+   "server.connect.scan": "Escaneja el codi QR",
+   "server.connect.scan.description": "Apunteu la càmera al codi QR que mostra opencode pair.",
+   "server.connect.scan.invalid":
+-    "Aquest no és un codi d'aparellament OpenCode. Escaneja el codi mostrat per opencode pair.",
++    "Aquest no és un codi d'aparellament MoruDesk. Escaneja el codi mostrat per opencode pair.",
+   "server.connect.camera": "Càmera d'aparellament",
+   "server.connect.camera.starting": "Obertura de la càmera...",
+   "server.connect.mixedContent":
+@@ -1104,7 +1104,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "No s'ha pogut accedir a {{url}}. Comproveu que aquest dispositiu pot accedir al servidor i torneu-ho a provar.",
+   "server.connect.link.legacy":
+-    "Aquest codi d'aparellament és d'una versió antiga d'OpenCode. Actualitzeu OpenCode al servidor i torneu a executar opencode pair.",
++    "Aquest codi d'aparellament és d'una versió antiga d'MoruDesk. Actualitzeu MoruDesk al servidor i torneu a executar opencode pair.",
+   "server.connect.camera.native":
+     "Aquesta pàgina no pot utilitzar la càmera per HTTP. Enganxeu l'enllaç d'aparellament a dalt.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/cs.ts b/packages/app/src/runtime/i18n/cs.ts
+index b209bcaf..b5845b2b 100644
+--- a/packages/app/src/runtime/i18n/cs.ts
++++ b/packages/app/src/runtime/i18n/cs.ts
+@@ -683,7 +683,7 @@ export const dict = {
+   "settings.about.firstPublished": "Poprvé publikováno v Missouri, USA",
+   "settings.about.firstIllustrated": "Poprvé ilustrováno v Londýně, Anglie",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, open source kódovací agent",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode je registrovaná ochranná známka společnosti Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typová sada v Inter a OpenMono",
+   "settings.about.tagline": "AI nemůže vytvořit skvělý software bez vás",
+@@ -740,7 +740,7 @@ export const dict = {
+   "server.connect.failed": "Připojení se nezdařilo. Zkontrolujte adresu serveru a heslo a zkuste to znovu.",
+   "server.connect.scan": "Naskenovat QR kód",
+   "server.connect.scan.description": "Namiřte kameru na QR kód zobrazený příkazem opencode pair.",
+-  "server.connect.scan.invalid": "Toto není párovací kód OpenCode. Naskenujte kód zobrazený příkazem opencode pair.",
++  "server.connect.scan.invalid": "Toto není párovací kód MoruDesk. Naskenujte kód zobrazený příkazem opencode pair.",
+   "server.connect.camera": "Kamera pro párování",
+   "server.connect.camera.starting": "Otevírání kamery…",
+   "server.connect.mixedContent":
+@@ -1097,7 +1097,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} není dostupné. Ověřte, že se toto zařízení může spojit se serverem, a zkuste to znovu.",
+   "server.connect.link.legacy":
+-    "Tento párovací kód pochází ze starší verze OpenCode. Aktualizujte OpenCode na serveru a znovu spusťte opencode pair.",
++    "Tento párovací kód pochází ze starší verze MoruDesk. Aktualizujte MoruDesk na serveru a znovu spusťte opencode pair.",
+   "server.connect.camera.native": "Tato stránka nemůže přes HTTP použít kameru. Vložte párovací odkaz výše.",
+   "dialog.server.signedOut":
+     "Vaše přihlášení k tomuto serveru již není platné. Vložte nový párovací odkaz nebo zadejte heslo serveru.",
+diff --git a/packages/app/src/runtime/i18n/da.ts b/packages/app/src/runtime/i18n/da.ts
+index e5cdd491..5413fc7f 100644
+--- a/packages/app/src/runtime/i18n/da.ts
++++ b/packages/app/src/runtime/i18n/da.ts
+@@ -25,7 +25,7 @@ export const dict = {
+     "Kunne ikke oprette forbindelse. Tjek serveradressen og adgangskoden, og prøv derefter igen.",
+   "server.connect.scan": "Scan QR kode",
+   "server.connect.scan.description": "Ret dit kamera mod QR-koden vist af opencode pair.",
+-  "server.connect.scan.invalid": "Dette er ikke en OpenCode-parringskode. Scan koden vist af opencode pair.",
++  "server.connect.scan.invalid": "Dette er ikke en MoruDesk-parringskode. Scan koden vist af opencode pair.",
+   "server.connect.camera": "Parring af kamera",
+   "server.connect.camera.starting": "Åbner kamera...",
+   "server.connect.mixedContent":
+@@ -143,7 +143,7 @@ export const dict = {
+   "settings.about.firstPublished": "Først udgivet i Missouri, USA",
+   "settings.about.firstIllustrated": "Først illustreret i London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, open source-kodningsagenten",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode er et registreret varemærke tilhørende Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Sat med Inter og OpenMono",
+   "settings.about.tagline": "AI kan ikke bygge fantastisk software uden dig",
+@@ -1129,7 +1129,7 @@ export const dict = {
+     "Dette parringslink er udløbet eller allerede brugt. Kør opencode pair for at få et nyt.",
+   "server.connect.link.unreachable": "Kunne ikke nå {{url}}. Tjek, at denne enhed kan nå serveren, og prøv igen.",
+   "server.connect.link.legacy":
+-    "Denne parringskode er fra en ældre version af OpenCode. Opdater OpenCode på serveren, og kør derefter opencode pair igen.",
++    "Denne parringskode er fra en ældre version af MoruDesk. Opdater MoruDesk på serveren, og kør derefter opencode pair igen.",
+   "server.connect.camera.native": "Denne side kan ikke bruge kameraet over HTTP. Indsæt parringslinket ovenfor.",
+   "dialog.server.signedOut":
+     "Dit login til denne server er ikke længere gyldigt. Indsæt et nyt parringslink, eller indtast serverens adgangskode.",
+diff --git a/packages/app/src/runtime/i18n/de.ts b/packages/app/src/runtime/i18n/de.ts
+index 2a3b8189..0560ff01 100644
+--- a/packages/app/src/runtime/i18n/de.ts
++++ b/packages/app/src/runtime/i18n/de.ts
+@@ -30,7 +30,7 @@ export const dict = {
+   "server.connect.scan": "Scannen Sie den QR-Code",
+   "server.connect.scan.description": "Richten Sie Ihre Kamera auf den von opencode pair angezeigten Code QR.",
+   "server.connect.scan.invalid":
+-    "Dies ist kein OpenCode-Pairing-Code. Scannen Sie den von opencode pair angezeigten Code.",
++    "Dies ist kein MoruDesk-Pairing-Code. Scannen Sie den von opencode pair angezeigten Code.",
+   "server.connect.camera": "Kamera koppeln",
+   "server.connect.camera.starting": "Kamera wird geöffnet…",
+   "server.connect.mixedContent":
+@@ -156,7 +156,7 @@ export const dict = {
+   "settings.about.firstPublished": "Erstmals veröffentlicht in Missouri, USA",
+   "settings.about.firstIllustrated": "Erstmals illustriert in London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, der Open-Source-Coding-Agent",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode ist eine eingetragene Marke von Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Gesetzt in Inter und OpenMono",
+   "settings.about.tagline": "KI kann ohne Sie keine großartige Software entwickeln",
+@@ -1106,7 +1106,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} ist nicht erreichbar. Prüfen Sie, ob dieses Gerät den Server erreichen kann, und versuchen Sie es erneut.",
+   "server.connect.link.legacy":
+-    "Dieser Kopplungscode stammt aus einer älteren OpenCode-Version. Aktualisieren Sie OpenCode auf dem Server und führen Sie dann erneut opencode pair aus.",
++    "Dieser Kopplungscode stammt aus einer älteren MoruDesk-Version. Aktualisieren Sie MoruDesk auf dem Server und führen Sie dann erneut opencode pair aus.",
+   "server.connect.camera.native":
+     "Diese Seite kann die Kamera über HTTP nicht verwenden. Fügen Sie oben den Kopplungslink ein.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/dv.ts b/packages/app/src/runtime/i18n/dv.ts
+index e2d587e3..3a8ba8eb 100644
+--- a/packages/app/src/runtime/i18n/dv.ts
++++ b/packages/app/src/runtime/i18n/dv.ts
+@@ -689,7 +689,7 @@ export const dict = {
+   "settings.about.firstPublished": "ފުރަތަމަ ޗާޕުކުރީ އެމެރިކާގެ މިޒޫރީގައެވެ",
+   "settings.about.firstIllustrated": "ފުރަތަމަ ކުރެހީ އިނގިރޭސިވިލާތުގެ ލަންޑަންގައެވެ",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode، އޯޕަން ސޯސް ކޯޑިންގ އޭޖެންޓް",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode އަކީ Anomaly Innovations, Inc. ގެ ރަޖިސްޓަރޑް ޓްރޭޑްމާކެވެ.",
+   "settings.about.typeset": "Inter އަދި OpenMono އިން ޓައިޕްސެޓްކޮށްފައި",
+   "settings.about.tagline": "ތިބާ ނެތި AI އަށް ރަނގަޅު ސޮފްޓްވެއަރ ނުހެދޭނެ",
+@@ -746,7 +746,7 @@ export const dict = {
+     "ގުޅެވޭ ގޮތެއް ނުވިއެވެ. ސަރވަރ އެޑްރެހާއި ޕާސްވޯޑް ޗެކްކޮށްލުމަށްފަހު އަލުން މަސައްކަތް ކުރާށެވެ.",
+   "server.connect.scan": "QR ކޯޑް ސްކޭން ކުރާށެވެ",
+   "server.connect.scan.description": "އޮޕަންކޯޑް ޖޯޑުން ދައްކާ QR ކޯޑަށް ކެމެރާ އިޝާރާތް ކުރާށެވެ.",
+-  "server.connect.scan.invalid": "މިއީ OpenCode ޖޯޑު ކޯޑެއް ނޫނެވެ. އޮޕަންކޯޑް ޕެއާ އިން ދައްކާ ކޯޑް ސްކޭން ކުރާށެވެ.",
++  "server.connect.scan.invalid": "މިއީ MoruDesk ޖޯޑު ކޯޑެއް ނޫނެވެ. އޮޕަންކޯޑް ޕެއާ އިން ދައްކާ ކޯޑް ސްކޭން ކުރާށެވެ.",
+   "server.connect.camera": "ޕެއަރިންގ ކެމެރާ",
+   "server.connect.camera.starting": "ކެމެރާ ހުޅުވަނީ...",
+   "server.connect.mixedContent":
+@@ -1110,7 +1110,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "⁨{{url}}⁩ އާ ނުގުޅުނެވެ. މި ޑިވައިސްއަށް ސަރވަރާ ގުޅޭކަން ޗެކްކޮށް، އަލުން ޖައްސަވާ.",
+   "server.connect.link.legacy":
+-    "މި ޕެއަރިންގ ކޯޑަކީ OpenCode ގެ ކުރީގެ ވަރޝަނެއްގެ ކޯޑެކެވެ. ސަރވަރގައި OpenCode އަޕްޑޭޓްކޮށް، ދެން opencode pair އަލުން ހިންގާށެވެ.",
++    "މި ޕެއަރިންގ ކޯޑަކީ MoruDesk ގެ ކުރީގެ ވަރޝަނެއްގެ ކޯޑެކެވެ. ސަރވަރގައި MoruDesk އަޕްޑޭޓްކޮށް، ދެން opencode pair އަލުން ހިންގާށެވެ.",
+   "server.connect.camera.native":
+     "މި ޕޭޖަށް HTTP މެދުވެރިކޮށް ކެމެރާ ބޭނުން ނުކުރެވޭނެއެވެ. މަތީގައި ޕެއަރިންގ ލިންކް ޕޭސްޓް ކުރާށެވެ.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/dz.ts b/packages/app/src/runtime/i18n/dz.ts
+index 27ea2bec..dcdd6347 100644
+--- a/packages/app/src/runtime/i18n/dz.ts
++++ b/packages/app/src/runtime/i18n/dz.ts
+@@ -684,7 +684,7 @@ export const dict = {
+   "settings.about.firstPublished": "འགོ་དང་པ་ ཡུ་ཨེས་ཨེ་གི་ མི་སོ་རི་ལུ་ དཔར་བསྐྲུན་འབད་ཡོདཔ།",
+   "settings.about.firstIllustrated": "འགོ་དང་པ་ ཨིང་ལེནཌ་གི་ ལོན་ཌོན་ལུ་ པར་རིས་བཀོད་ཡོདཔ།",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ཁ་ཕྱེ་ཡོད་པའི་ཐོན་ཁུངས་གསང་ཡིག་ལས་ཚབ་པ།",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode འདི་ Anomaly Innovations, Inc གི་ཐོ་བཀོད་ཚོང་རྟགས་ཅིག་ཨིན།",
+   "settings.about.typeset": "ཨིན་ཊར་དང་ OpenMono ནང་ཡིག་དཔར་གཞི་སྒྲིག།",
+   "settings.about.tagline": "ཁྱོད་མེད་པར་ AI གིས་མཉེན་ཆས་ལེགས་ཤོམ་བཟོ་མི་ཐུབ།",
+@@ -729,7 +729,7 @@ export const dict = {
+   "server.connect.scan": "QR གསང་གྲངས་པར་བཤུས་",
+   "server.connect.scan.description": "ཁྱོད་རའི་པར་ཆས་འདི་ opencode pair གིས་སྟོན་མི་ QR གསང་ཡིག་ལུ་སྟོན་དགོ།",
+   "server.connect.scan.invalid":
+-    "འདི་ OpenCode ཆ་སྒྲིག་ཨང་རྟགས་ཅིག་མེན། opencode pair གིས་སྟོན་ཡོད་པའི་ཨང་རྟགས་འདི་པར་བཤུས་འབད།",
++    "འདི་ MoruDesk ཆ་སྒྲིག་ཨང་རྟགས་ཅིག་མེན། opencode pair གིས་སྟོན་ཡོད་པའི་ཨང་རྟགས་འདི་པར་བཤུས་འབད།",
+   "server.connect.camera": "པར་ཆས་ཆ་སྒྲིག་འབད་དོ།",
+   "server.connect.camera.starting": "པར་ཆས་ཁ་ཕྱེ་དོ...",
+   "server.connect.mixedContent":
+@@ -1096,7 +1096,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} ལུ་ལྷོད་མ་ཚུགས། ཐབས་འཕྲུལ་འདི་གིས་ སར་བར་ལུ་ལྷོད་ཚུགསཔ་ཨིན་ན་ ཞིབ་དཔྱད་འབད་ཞིནམ་ལས་ ལོག་འབད་རྩོལ་བསྐྱེད།",
+   "server.connect.link.legacy":
+-    "ཆ་སྒྲིག་ཨང་རྟགས་འདི་ OpenCode གི་ཐོན་རིམ་རྙིངམ་ལས་ཨིན། སར་བར་གུ་ OpenCode དུས་མཐུན་བཟོ་ཞིནམ་ལས་ opencode pair ལོག་གཡོག་བཀོལ།",
++    "ཆ་སྒྲིག་ཨང་རྟགས་འདི་ MoruDesk གི་ཐོན་རིམ་རྙིངམ་ལས་ཨིན། སར་བར་གུ་ MoruDesk དུས་མཐུན་བཟོ་ཞིནམ་ལས་ opencode pair ལོག་གཡོག་བཀོལ།",
+   "server.connect.camera.native":
+     "ཤོག་ལེབ་འདི་གིས་ HTTP གུ་ པར་ཆས་ལག་ལེན་འཐབ་མི་ཚུགས། གོང་གི་ཆ་སྒྲིག་འབྲེལ་མཐུད་འདི་སྦྱར།",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/el.ts b/packages/app/src/runtime/i18n/el.ts
+index 4ded82ac..951e6cf5 100644
+--- a/packages/app/src/runtime/i18n/el.ts
++++ b/packages/app/src/runtime/i18n/el.ts
+@@ -682,7 +682,7 @@ export const dict = {
+   "settings.about.firstPublished": "Πρωτοδημοσιεύτηκε στο Μιζούρι των Η.Π.Α",
+   "settings.about.firstIllustrated": "Εικονογραφήθηκε για πρώτη φορά στο Λονδίνο της Αγγλίας",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ο παράγοντας κωδικοποίησης ανοιχτού κώδικα",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "Το OpenCode είναι σήμα κατατεθέν της Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Δακτυλογράφηση σε Inter και OpenMono",
+   "settings.about.tagline": "Το AI δεν μπορεί να δημιουργήσει εξαιρετικό λογισμικό, χωρίς εσάς",
+@@ -729,7 +729,7 @@ export const dict = {
+   "server.connect.scan": "Σάρωση κωδικού QR",
+   "server.connect.scan.description": "Στρέψτε την κάμερά σας στον κωδικό QR που εμφανίζεται από το opencode pair.",
+   "server.connect.scan.invalid":
+-    "Αυτός δεν είναι κωδικός σύζευξης OpenCode. Σαρώστε τον κωδικό που εμφανίζεται από το opencode pair.",
++    "Αυτός δεν είναι κωδικός σύζευξης MoruDesk. Σαρώστε τον κωδικό που εμφανίζεται από το opencode pair.",
+   "server.connect.camera": "Κάμερα ζευγοποίησης",
+   "server.connect.camera.starting": "Άνοιγμα κάμερας…",
+   "server.connect.mixedContent":
+@@ -1102,7 +1102,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Δεν ήταν δυνατή η πρόσβαση στο {{url}}. Βεβαιωθείτε ότι αυτή η συσκευή μπορεί να φτάσει στον διακομιστή και δοκιμάστε ξανά.",
+   "server.connect.link.legacy":
+-    "Αυτός ο κωδικός ζευγοποίησης είναι από παλαιότερη έκδοση του OpenCode. Ενημερώστε το OpenCode στον διακομιστή και εκτελέστε ξανά opencode pair.",
++    "Αυτός ο κωδικός ζευγοποίησης είναι από παλαιότερη έκδοση του MoruDesk. Ενημερώστε το MoruDesk στον διακομιστή και εκτελέστε ξανά opencode pair.",
+   "server.connect.camera.native":
+     "Αυτή η σελίδα δεν μπορεί να χρησιμοποιήσει την κάμερα μέσω HTTP. Επικολλήστε τον σύνδεσμο ζευγοποίησης παραπάνω.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index aeaea4c7..c6b80094 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -639,13 +639,13 @@ export const dict = {
+   "server.connect.pair.link": "Run this command on the server's computer to get a pairing link and QR code.",
+   "server.connect.scan": "Scan QR code",
+   "server.connect.scan.description": "Point your camera at the QR code shown by opencode pair.",
+-  "server.connect.scan.invalid": "This is not an OpenCode pairing code. Scan the code shown by opencode pair.",
++  "server.connect.scan.invalid": "This is not an MoruDesk pairing code. Scan the code shown by opencode pair.",
+   "server.connect.scan.failed": "This browser could not read the QR code. Enter your connection details manually.",
+   "server.connect.link.expired": "This pairing link expired or was already used. Run opencode pair to get a new one.",
+   "server.connect.link.unreachable":
+     "Could not reach {{url}}. Check that this device can reach the server, then try again.",
+   "server.connect.link.legacy":
+-    "This pairing code is from an older version of OpenCode. Update OpenCode on the server, then run opencode pair again.",
++    "This pairing code is from an older version of MoruDesk. Update MoruDesk on the server, then run opencode pair again.",
+   "server.connect.camera": "Pairing camera",
+   "server.connect.camera.starting": "Opening camera…",
+   "server.connect.mixedContent":
+@@ -1362,7 +1362,7 @@ export const dict = {
+   "settings.about.firstPublished": "First published in Missouri, USA",
+   "settings.about.firstIllustrated": "First illustrated in London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "MoruDesk, built on the open source coding agent OpenCode",
++  "settings.about.description": "MoruDesk, a desktop AI assistant for everyday work",
+   "settings.about.trademark": "OpenCode is a registered trademark of Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typeset in Inter and OpenMono",
+   "settings.about.notices.title": "Third-party notices",
+diff --git a/packages/app/src/runtime/i18n/es.ts b/packages/app/src/runtime/i18n/es.ts
+index 3cbaaa92..30fd11dc 100644
+--- a/packages/app/src/runtime/i18n/es.ts
++++ b/packages/app/src/runtime/i18n/es.ts
+@@ -26,7 +26,7 @@ export const dict = {
+   "server.connect.scan": "Escanea el código QR",
+   "server.connect.scan.description": "Apunte su cámara al código QR mostrado por opencode pair.",
+   "server.connect.scan.invalid":
+-    "Este no es un código de emparejamiento OpenCode. Escanea el código mostrado por opencode pair.",
++    "Este no es un código de emparejamiento MoruDesk. Escanea el código mostrado por opencode pair.",
+   "server.connect.camera": "Emparejamiento de cámara",
+   "server.connect.camera.starting": "Abriendo cámara...",
+   "server.connect.mixedContent":
+@@ -156,7 +156,7 @@ export const dict = {
+   "settings.about.firstPublished": "Publicado por primera vez en Misuri, EE. UU.",
+   "settings.about.firstIllustrated": "Ilustrado por primera vez en Londres, Inglaterra",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, el agente de programación de código abierto",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode es una marca registrada de Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Compuesto con Inter e OpenMono",
+   "settings.about.tagline": "La IA no puede crear software excelente sin ti",
+@@ -1164,7 +1164,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "No se pudo acceder a {{url}}. Comprueba que este dispositivo puede acceder al servidor e inténtalo de nuevo.",
+   "server.connect.link.legacy":
+-    "Este código de emparejamiento es de una versión anterior de OpenCode. Actualiza OpenCode en el servidor y vuelve a ejecutar opencode pair.",
++    "Este código de emparejamiento es de una versión anterior de MoruDesk. Actualiza MoruDesk en el servidor y vuelve a ejecutar opencode pair.",
+   "server.connect.camera.native":
+     "Esta página no puede usar la cámara a través de HTTP. Pega el enlace de emparejamiento arriba.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/et.ts b/packages/app/src/runtime/i18n/et.ts
+index 5b7417fa..ee27e111 100644
+--- a/packages/app/src/runtime/i18n/et.ts
++++ b/packages/app/src/runtime/i18n/et.ts
+@@ -668,7 +668,7 @@ export const dict = {
+   "settings.about.firstPublished": "Esmakordselt avaldati USA-s Missouris",
+   "settings.about.firstIllustrated": "Esmakordselt illustreeritud Londonis, Inglismaal",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, avatud lähtekoodiga kodeerimisagent",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode on ettevõtte Anomaly Innovations, Inc. registreeritud kaubamärk.",
+   "settings.about.typeset": "Sisestatud Inter ja OpenMono",
+   "settings.about.tagline": "AI ei saa ilma sinuta suurepärast tarkvara luua",
+@@ -710,7 +710,7 @@ export const dict = {
+   "server.connect.failed": "Ühendust ei õnnestunud luua. Kontrollige serveri aadressi ja parooli ning proovige uuesti.",
+   "server.connect.scan": "Skaneeri QR-kood",
+   "server.connect.scan.description": "Suunake oma kaamera koodile QR, mida näitab opencode pair.",
+-  "server.connect.scan.invalid": "See ei ole OpenCode sidumiskood. Skannige koodi, mida näitab opencode pair.",
++  "server.connect.scan.invalid": "See ei ole MoruDesk sidumiskood. Skannige koodi, mida näitab opencode pair.",
+   "server.connect.camera": "Kaamera sidumine",
+   "server.connect.camera.starting": "Kaamera avamine…",
+   "server.connect.mixedContent":
+@@ -1061,7 +1061,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Aadressiga {{url}} ei õnnestunud ühendust saada. Kontrolli, et see seade pääseb serverini, ja proovi uuesti.",
+   "server.connect.link.legacy":
+-    "See sidumiskood on OpenCode'i vanemast versioonist. Uuenda serveris OpenCode ja käivita uuesti opencode pair.",
++    "See sidumiskood on MoruDesk'i vanemast versioonist. Uuenda serveris MoruDesk ja käivita uuesti opencode pair.",
+   "server.connect.camera.native":
+     "See leht ei saa HTTP kaudu kaamerat kasutada. Kleebi sidumislink ülalolevale väljale.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/fa.ts b/packages/app/src/runtime/i18n/fa.ts
+index 5a4fffbc..a19ae140 100644
+--- a/packages/app/src/runtime/i18n/fa.ts
++++ b/packages/app/src/runtime/i18n/fa.ts
+@@ -686,7 +686,7 @@ export const dict = {
+   "settings.about.firstPublished": "نخستین انتشار در \u2068Missouri, USA\u2069",
+   "settings.about.firstIllustrated": "نخستین تصویرسازی در \u2068London, England\u2069",
+   "settings.about.website": "\u2068www.opencode.ai\u2069",
+-  "settings.about.description": "\u2068OpenCode\u2069، عامل کدنویسی متن‌باز",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "\u2068OpenCode\u2069 علامت تجاری ثبت‌شدهٔ \u2068Anomaly Innovations, Inc.\u2069 است",
+   "settings.about.typeset": "حروف‌چینی با \u2068Inter\u2069 و \u2068OpenMono\u2069",
+   "settings.about.tagline": "هوش مصنوعی بدون شما نمی‌تواند نرم‌افزار عالی بسازد",
+@@ -729,7 +729,7 @@ export const dict = {
+   "server.connect.failed": "اتصال ممکن نشد. نشانی سرور و گذرواژه را بررسی کنید و دوباره تلاش کنید.",
+   "server.connect.scan": "پویش کد QR",
+   "server.connect.scan.description": "دوربین را به‌سمت کد QR نمایش‌داده‌شده توسط opencode pair بگیرید.",
+-  "server.connect.scan.invalid": "این کد جفت‌سازی OpenCode نیست. کدی را پویش کنید که opencode pair نشان می‌دهد.",
++  "server.connect.scan.invalid": "این کد جفت‌سازی MoruDesk نیست. کدی را پویش کنید که opencode pair نشان می‌دهد.",
+   "server.connect.camera": "دوربین جفت‌سازی",
+   "server.connect.camera.starting": "در حال باز کردن دوربین…",
+   "server.connect.mixedContent":
+@@ -1069,7 +1069,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "دسترسی به ⁨{{url}}⁩ ممکن نشد. مطمئن شوید این دستگاه به سرور دسترسی دارد و دوباره تلاش کنید.",
+   "server.connect.link.legacy":
+-    "این کد جفت‌سازی از نسخه قدیمی‌تر OpenCode است. OpenCode را روی سرور به‌روزرسانی کنید و دوباره opencode pair را اجرا کنید.",
++    "این کد جفت‌سازی از نسخه قدیمی‌تر MoruDesk است. MoruDesk را روی سرور به‌روزرسانی کنید و دوباره opencode pair را اجرا کنید.",
+   "server.connect.camera.native":
+     "این صفحه نمی‌تواند از طریق HTTP از دوربین استفاده کند. پیوند جفت‌سازی را در بالا بچسبانید.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/fi.ts b/packages/app/src/runtime/i18n/fi.ts
+index c0ca0ebc..28516cab 100644
+--- a/packages/app/src/runtime/i18n/fi.ts
++++ b/packages/app/src/runtime/i18n/fi.ts
+@@ -25,7 +25,7 @@ export const dict = {
+     "Yhteyttä ei voitu muodostaa. Tarkista palvelimen osoite ja salasana ja yritä sitten uudelleen.",
+   "server.connect.scan": "Skannaa QR-koodi",
+   "server.connect.scan.description": "Suuntaa kamerasi QR-koodiin, joka näkyy opencode pair:ssä.",
+-  "server.connect.scan.invalid": "Tämä ei ole OpenCode-pariliitoskoodi. Skannaa opencode pair:n näyttämä koodi.",
++  "server.connect.scan.invalid": "Tämä ei ole MoruDesk-pariliitoskoodi. Skannaa opencode pair:n näyttämä koodi.",
+   "server.connect.camera": "Kameraparin muodostaminen",
+   "server.connect.camera.starting": "Avataan kameraa…",
+   "server.connect.mixedContent":
+@@ -141,7 +141,7 @@ export const dict = {
+   "settings.about.firstPublished": "Julkaistu ensimmäisen kerran Missourissa, Yhdysvalloissa",
+   "settings.about.firstIllustrated": "Kuvitettu ensimmäisen kerran Lontoossa, Englannissa",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, avoimen lähdekoodin koodausagentti",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode on Anomaly Innovations, Inc:n rekisteröity tavaramerkki.",
+   "settings.about.typeset": "Kirjasinlajit Inter ja OpenMono",
+   "settings.about.tagline": "Tekoäly ei voi rakentaa erinomaista ohjelmistoa ilman sinua",
+@@ -1072,7 +1072,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Osoitteeseen {{url}} ei saatu yhteyttä. Varmista, että tämä laite tavoittaa palvelimen, ja yritä uudelleen.",
+   "server.connect.link.legacy":
+-    "Tämä pariliitoskoodi on OpenCoden vanhemmasta versiosta. Päivitä OpenCode palvelimella ja suorita sitten opencode pair uudelleen.",
++    "Tämä pariliitoskoodi on MoruDeskn vanhemmasta versiosta. Päivitä MoruDesk palvelimella ja suorita sitten opencode pair uudelleen.",
+   "server.connect.camera.native":
+     "Tämä sivu ei voi käyttää kameraa HTTP:n kautta. Liitä pariliitoslinkki yllä olevaan kenttään.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/fo.ts b/packages/app/src/runtime/i18n/fo.ts
+index bb93265e..5f9d08ac 100644
+--- a/packages/app/src/runtime/i18n/fo.ts
++++ b/packages/app/src/runtime/i18n/fo.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "Fyrst útgivið í Missouri í USA",
+   "settings.about.firstIllustrated": "Fyrst myndprýdd í London í Onglandi",
+   "settings.about.website": "www.opna koda.ai",
+-  "settings.about.description": "OpenCode, opna keldukoduumboðnum",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode er eitt skrásett vørumerki hjá Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Skriftsett í Inter og OpenMono",
+   "settings.about.tagline": "AI kann ikki byggja góða ritbúnað, uttan teg",
+@@ -714,7 +714,7 @@ export const dict = {
+   "server.connect.failed": "Fekk ikki samband. Kanna ambætaraadressuna og loyniorðið, og royn síðani aftur.",
+   "server.connect.scan": "Skanna QR-kotu",
+   "server.connect.scan.description": "Peika myndatólið á QR-kotuna, sum opencode pair vísir.",
+-  "server.connect.scan.invalid": "Hetta er ikki ein OpenCode paringarkoda. Skanna kotuna, sum opencode pair vísir.",
++  "server.connect.scan.invalid": "Hetta er ikki ein MoruDesk paringarkoda. Skanna kotuna, sum opencode pair vísir.",
+   "server.connect.camera": "Para myndatól",
+   "server.connect.camera.starting": "Opna myndatól...",
+   "server.connect.mixedContent":
+@@ -1069,7 +1069,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Kundi ikki røkka {{url}}. Kanna at henda eindin røkkur ambætaran, og royn síðani aftur.",
+   "server.connect.link.legacy":
+-    "Henda paringarkotan er frá eini eldri útgávu av OpenCode. Dagfør OpenCode á ambætaranum, og koyr síðani opencode pair aftur.",
++    "Henda paringarkotan er frá eini eldri útgávu av MoruDesk. Dagfør MoruDesk á ambætaranum, og koyr síðani opencode pair aftur.",
+   "server.connect.camera.native": "Henda síðan kann ikki brúka myndatólið yvir HTTP. Set paringarleinkið inn omanfyri.",
+   "dialog.server.signedOut":
+     "Innritanin á hesum ambætaranum er ikki gyldug longur. Set eitt nýtt paringarleinki inn, ella skriva loyniorðið hjá ambætaranum.",
+diff --git a/packages/app/src/runtime/i18n/fr.ts b/packages/app/src/runtime/i18n/fr.ts
+index c57929c1..1d7b1f62 100644
+--- a/packages/app/src/runtime/i18n/fr.ts
++++ b/packages/app/src/runtime/i18n/fr.ts
+@@ -26,7 +26,7 @@ export const dict = {
+   "server.connect.scan": "Scanner le code QR",
+   "server.connect.scan.description": "Pointez votre appareil photo vers le code QR affiché par opencode pair.",
+   "server.connect.scan.invalid":
+-    "Il ne s'agit pas d'un code d'appairage OpenCode. Scannez le code affiché par opencode pair.",
++    "Il ne s'agit pas d'un code d'appairage MoruDesk. Scannez le code affiché par opencode pair.",
+   "server.connect.camera": "Caméra de couplage",
+   "server.connect.camera.starting": "Ouverture de la caméra…",
+   "server.connect.mixedContent":
+@@ -157,7 +157,7 @@ export const dict = {
+   "settings.about.firstPublished": "Publié pour la première fois dans le Missouri, aux États-Unis",
+   "settings.about.firstIllustrated": "Illustré pour la première fois à Londres, en Angleterre",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, l’agent de programmation open source",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode est une marque déposée d’Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Composé en Inter et OpenMono",
+   "settings.about.tagline": "L’IA ne peut pas créer d’excellents logiciels sans vous",
+@@ -1121,7 +1121,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Impossible de joindre {{url}}. Vérifiez que cet appareil peut accéder au serveur, puis réessayez.",
+   "server.connect.link.legacy":
+-    "Ce code d’appairage provient d’une ancienne version d’OpenCode. Mettez à jour OpenCode sur le serveur, puis exécutez à nouveau opencode pair.",
++    "Ce code d’appairage provient d’une ancienne version d’MoruDesk. Mettez à jour MoruDesk sur le serveur, puis exécutez à nouveau opencode pair.",
+   "server.connect.camera.native":
+     "Cette page ne peut pas utiliser la caméra via HTTP. Collez le lien d’appairage ci-dessus.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/he.ts b/packages/app/src/runtime/i18n/he.ts
+index 85878023..cc19a849 100644
+--- a/packages/app/src/runtime/i18n/he.ts
++++ b/packages/app/src/runtime/i18n/he.ts
+@@ -686,7 +686,7 @@ export const dict = {
+   "settings.about.firstPublished": "פורסם לראשונה ב-\u2068Missouri, USA\u2069",
+   "settings.about.firstIllustrated": "אויר לראשונה ב-\u2068London, England\u2069",
+   "settings.about.website": "\u2068www.opencode.ai\u2069",
+-  "settings.about.description": "\u2068OpenCode\u2069, סוכן הקוד בקוד פתוח",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "\u2068OpenCode\u2069 הוא סימן מסחרי רשום של \u2068Anomaly Innovations, Inc.\u2069",
+   "settings.about.typeset": "סודר בגופנים \u2068Inter\u2069 ו-\u2068OpenMono\u2069",
+   "settings.about.tagline": "בינה מלאכותית לא יכולה לבנות תוכנה מעולה בלעדיך",
+@@ -728,7 +728,7 @@ export const dict = {
+   "server.connect.failed": "לא ניתן להתחבר. יש לבדוק את כתובת השרת והסיסמה ולנסות שוב.",
+   "server.connect.scan": "סריקת קוד QR",
+   "server.connect.scan.description": "יש לכוון את המצלמה לקוד QR שמוצג על ידי opencode pair.",
+-  "server.connect.scan.invalid": "זה אינו קוד צימוד של OpenCode. יש לסרוק את הקוד שמוצג על ידי opencode pair.",
++  "server.connect.scan.invalid": "זה אינו קוד צימוד של MoruDesk. יש לסרוק את הקוד שמוצג על ידי opencode pair.",
+   "server.connect.camera": "מצלמת צימוד",
+   "server.connect.camera.starting": "פותח את המצלמה…",
+   "server.connect.mixedContent": "לא ניתן להתחבר לשרת HTTP זה מדף HTTPS. יש להשתמש בכתובת שרת HTTPS במקום זאת.",
+@@ -1055,7 +1055,7 @@ export const dict = {
+   "server.connect.link.expired": "תוקף קישור הצימוד פג או שכבר נעשה בו שימוש. הרץ opencode pair כדי לקבל קישור חדש.",
+   "server.connect.link.unreachable": "לא ניתן לגשת אל {{url}}. ודא שהמכשיר הזה יכול לגשת לשרת ונסה שוב.",
+   "server.connect.link.legacy":
+-    "קוד הצימוד הזה הוא מגרסה ישנה של OpenCode. עדכן את OpenCode בשרת ואז הרץ שוב opencode pair.",
++    "קוד הצימוד הזה הוא מגרסה ישנה של MoruDesk. עדכן את MoruDesk בשרת ואז הרץ שוב opencode pair.",
+   "server.connect.camera.native": "דף זה לא יכול להשתמש במצלמה דרך HTTP. הדבק את קישור הצימוד למעלה.",
+   "dialog.server.signedOut": "ההתחברות שלך לשרת זה אינה תקפה עוד. הדבק קישור צימוד חדש, או הזן את סיסמת השרת.",
+   "toast.permissions.autoaccept.project.title": "הרשאות מתקבלות אוטומטית בפרויקט זה",
+diff --git a/packages/app/src/runtime/i18n/hi.ts b/packages/app/src/runtime/i18n/hi.ts
+index 87e6c4b1..df9eba40 100644
+--- a/packages/app/src/runtime/i18n/hi.ts
++++ b/packages/app/src/runtime/i18n/hi.ts
+@@ -677,7 +677,7 @@ export const dict = {
+   "settings.about.firstPublished": "पहली बार मिसौरी, अमेरिका में प्रकाशित",
+   "settings.about.firstIllustrated": "पहली बार लंदन, इंग्लैंड में चित्रित",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ओपन-सोर्स कोडिंग एजेंट",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. का पंजीकृत ट्रेडमार्क है।",
+   "settings.about.typeset": "Inter और OpenMono में अक्षर-संयोजन",
+   "settings.about.tagline": "आपके बिना AI बेहतरीन सॉफ़्टवेयर नहीं बना सकता",
+@@ -731,7 +731,7 @@ export const dict = {
+   "server.connect.failed": "कनेक्ट नहीं हो सका। सर्वर पता और पासवर्ड जांचें, फिर पुनः प्रयास करें।",
+   "server.connect.scan": "QR कोड स्कैन करें",
+   "server.connect.scan.description": "अपने कैमरे को ओपनकोड जोड़ी द्वारा दिखाए गए QR कोड पर इंगित करें।",
+-  "server.connect.scan.invalid": "यह कोई OpenCode युग्मन कोड नहीं है. ओपनकोड जोड़ी द्वारा दिखाए गए कोड को स्कैन करें।",
++  "server.connect.scan.invalid": "यह कोई MoruDesk युग्मन कोड नहीं है. ओपनकोड जोड़ी द्वारा दिखाए गए कोड को स्कैन करें।",
+   "server.connect.camera": "कैमरा युग्मित करना",
+   "server.connect.camera.starting": "कैमरा खुल रहा है...",
+   "server.connect.mixedContent":
+@@ -1077,7 +1077,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} तक नहीं पहुँचा जा सका। जाँचें कि यह डिवाइस सर्वर तक पहुँच सकता है, फिर पुनः प्रयास करें।",
+   "server.connect.link.legacy":
+-    "यह पेयरिंग कोड OpenCode के पुराने संस्करण का है। सर्वर पर OpenCode अपडेट करें, फिर opencode pair दोबारा चलाएँ।",
++    "यह पेयरिंग कोड MoruDesk के पुराने संस्करण का है। सर्वर पर MoruDesk अपडेट करें, फिर opencode pair दोबारा चलाएँ।",
+   "server.connect.camera.native": "यह पेज HTTP पर कैमरे का उपयोग नहीं कर सकता। ऊपर पेयरिंग लिंक चिपकाएँ।",
+   "dialog.server.signedOut":
+     "इस सर्वर के लिए आपका साइन-इन अब मान्य नहीं है। नया पेयरिंग लिंक चिपकाएँ, या सर्वर पासवर्ड दर्ज करें।",
+diff --git a/packages/app/src/runtime/i18n/hr.ts b/packages/app/src/runtime/i18n/hr.ts
+index f9997eca..3f74a922 100644
+--- a/packages/app/src/runtime/i18n/hr.ts
++++ b/packages/app/src/runtime/i18n/hr.ts
+@@ -675,7 +675,7 @@ export const dict = {
+   "settings.about.firstPublished": "Prvi put objavljeno u Missouriju, SAD",
+   "settings.about.firstIllustrated": "Prvi put ilustrirano u Londonu, Engleska",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agent za kodiranje otvorenog koda",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode je registrirani zaštitni znak Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Označeno u Inter i OpenMono",
+   "settings.about.tagline": "AI ne može izgraditi odličan softver, bez vas",
+@@ -730,7 +730,7 @@ export const dict = {
+   "server.connect.failed": "Povezivanje nije uspjelo. Provjerite adresu poslužitelja i lozinku, pa pokušajte ponovno.",
+   "server.connect.scan": "Skeniraj QR kod",
+   "server.connect.scan.description": "Usmjerite kameru prema QR kodu koji prikazuje opencode pair.",
+-  "server.connect.scan.invalid": "Ovo nije OpenCode kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
++  "server.connect.scan.invalid": "Ovo nije MoruDesk kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
+   "server.connect.camera": "Kamera za uparivanje",
+   "server.connect.camera.starting": "Otvaranje kamere…",
+   "server.connect.mixedContent":
+@@ -1082,7 +1082,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nije moguće pristupiti {{url}}. Provjerite može li ovaj uređaj pristupiti poslužitelju, a zatim pokušajte ponovno.",
+   "server.connect.link.legacy":
+-    "Ovaj kod za uparivanje potječe iz starije verzije OpenCodea. Ažurirajte OpenCode na poslužitelju, a zatim ponovno pokrenite opencode pair.",
++    "Ovaj kod za uparivanje potječe iz starije verzije MoruDeska. Ažurirajte MoruDesk na poslužitelju, a zatim ponovno pokrenite opencode pair.",
+   "server.connect.camera.native":
+     "Ova stranica ne može koristiti kameru preko HTTP-a. Zalijepite poveznicu za uparivanje iznad.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/hu.ts b/packages/app/src/runtime/i18n/hu.ts
+index e13ebb80..2aa671e5 100644
+--- a/packages/app/src/runtime/i18n/hu.ts
++++ b/packages/app/src/runtime/i18n/hu.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "Először az Egyesült Államokban, Missouriban jelent meg",
+   "settings.about.firstIllustrated": "Először Londonban, Angliában illusztrálták",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, a nyílt forráskódú kódoló ügynök",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "A OpenCode a Anomaly Innovations, Inc. bejegyzett védjegye.",
+   "settings.about.typeset": "Betűkészlet Inter és OpenMono nyelven",
+   "settings.about.tagline": "Az AI nem tud nagyszerű szoftvert készíteni nélküled",
+@@ -717,7 +717,7 @@ export const dict = {
+   "server.connect.failed": "Nem sikerült csatlakozni. Ellenőrizze a szerver címét és jelszavát, majd próbálja újra.",
+   "server.connect.scan": "QR-kód beolvasása",
+   "server.connect.scan.description": "Irányítsa kameráját a opencode pair által mutatott QR kódra.",
+-  "server.connect.scan.invalid": "Ez nem egy OpenCode párosítási kód. Olvassa be a opencode pair által mutatott kódot.",
++  "server.connect.scan.invalid": "Ez nem egy MoruDesk párosítási kód. Olvassa be a opencode pair által mutatott kódot.",
+   "server.connect.camera": "Kamera párosítása",
+   "server.connect.camera.starting": "Kamera nyitása…",
+   "server.connect.mixedContent":
+@@ -1075,7 +1075,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nem érhető el: {{url}}. Ellenőrizze, hogy ez az eszköz eléri-e a szervert, majd próbálja újra.",
+   "server.connect.link.legacy":
+-    "Ez a párosítási kód az OpenCode egy régebbi verziójából származik. Frissítse az OpenCode-ot a szerveren, majd futtassa újra az opencode pair parancsot.",
++    "Ez a párosítási kód az MoruDesk egy régebbi verziójából származik. Frissítse az MoruDesk-ot a szerveren, majd futtassa újra az opencode pair parancsot.",
+   "server.connect.camera.native":
+     "Ez az oldal HTTP-n keresztül nem használhatja a kamerát. Illessze be a párosítási linket fent.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/hy.ts b/packages/app/src/runtime/i18n/hy.ts
+index ce58b021..3a6a0bfe 100644
+--- a/packages/app/src/runtime/i18n/hy.ts
++++ b/packages/app/src/runtime/i18n/hy.ts
+@@ -673,7 +673,7 @@ export const dict = {
+   "settings.about.firstPublished": "Առաջին անգամ հրատարակվել է Միսուրիում, ԱՄՆ",
+   "settings.about.firstIllustrated": "Առաջին անգամ նկարազարդվել է Լոնդոնում, Անգլիա",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode՝ բաց կոդով կոդավորման գործակալ",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode-ը Anomaly Innovations, Inc.-ի գրանցված ապրանքային նշանն է։",
+   "settings.about.typeset": "Շարված է Inter և OpenMono տառատեսակներով",
+   "settings.about.tagline": "AI-ը չի կարող հիանալի ծրագրակազմ ստեղծել առանց ձեզ",
+@@ -727,7 +727,7 @@ export const dict = {
+   "server.connect.failed": "Չկապվեց. Ստուգեք սերվերի հասցեն և գաղտնաբառը, ապա փորձեք նորից։",
+   "server.connect.scan": "Սկանավորեք QR կոդը",
+   "server.connect.scan.description": "Տեսախցիկն ուղղեք opencode pair-ի ցուցադրած QR կոդին։",
+-  "server.connect.scan.invalid": "Սա OpenCode-ի զուգակցման կոդ չէ։ Սկանավորեք opencode pair-ի ցուցադրած կոդը։",
++  "server.connect.scan.invalid": "Սա MoruDesk-ի զուգակցման կոդ չէ։ Սկանավորեք opencode pair-ի ցուցադրած կոդը։",
+   "server.connect.camera": "Զույգագրման վահանակը",
+   "server.connect.camera.starting": "Բացվում է վահանակը…",
+   "server.connect.mixedContent": "Այս HTTP սերվերին հնարավոր չէ միանալ HTTPS էջից։ Օգտագործեք HTTPS սերվերի հասցե։",
+@@ -1072,7 +1072,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Չհաջողվեց հասնել {{url}}-ին։ Ստուգեք, որ այս սարքը կարող է հասնել սերվերին, ապա կրկին փորձեք։",
+   "server.connect.link.legacy":
+-    "Այս զուգակցման կոդը OpenCode-ի ավելի հին տարբերակից է։ Թարմացրեք OpenCode-ը սերվերում, ապա կրկին գործարկեք opencode pair։",
++    "Այս զուգակցման կոդը MoruDesk-ի ավելի հին տարբերակից է։ Թարմացրեք MoruDesk-ը սերվերում, ապա կրկին գործարկեք opencode pair։",
+   "server.connect.camera.native": "Այս էջը չի կարող օգտագործել տեսախցիկը HTTP-ով։ Տեղադրեք զուգակցման հղումը վերևում։",
+   "dialog.server.signedOut":
+     "Այս սերվերում ձեր մուտքն այլևս վավեր չէ։ Տեղադրեք նոր զուգակցման հղում կամ մուտքագրեք սերվերի գաղտնաբառը։",
+diff --git a/packages/app/src/runtime/i18n/id.ts b/packages/app/src/runtime/i18n/id.ts
+index a7391110..eaa3fd03 100644
+--- a/packages/app/src/runtime/i18n/id.ts
++++ b/packages/app/src/runtime/i18n/id.ts
+@@ -741,7 +741,7 @@ export const dict = {
+   "settings.about.firstPublished": "Pertama kali diterbitkan di Missouri, AS",
+   "settings.about.firstIllustrated": "Pertama kali diilustrasikan di London, Inggris",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agen pengkodean sumber terbuka",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode adalah merek dagang terdaftar dari Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Pengesetan di Inter dan OpenMono",
+   "settings.about.tagline": "AI tidak dapat membuat perangkat lunak yang hebat tanpa Anda",
+@@ -793,7 +793,7 @@ export const dict = {
+   "server.connect.failed": "Tidak dapat terhubung. Periksa alamat server dan kata sandi, lalu coba lagi.",
+   "server.connect.scan": "Pindai kode QR",
+   "server.connect.scan.description": "Arahkan kamera Anda ke kode QR yang ditampilkan oleh opencode pair.",
+-  "server.connect.scan.invalid": "Ini bukan kode pemasangan OpenCode. Pindai kode yang ditampilkan oleh opencode pair.",
++  "server.connect.scan.invalid": "Ini bukan kode pemasangan MoruDesk. Pindai kode yang ditampilkan oleh opencode pair.",
+   "server.connect.camera": "Kamera pemasangan",
+   "server.connect.camera.starting": "Membuka kamera…",
+   "server.connect.mixedContent":
+@@ -1139,7 +1139,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Tidak dapat menjangkau {{url}}. Pastikan perangkat ini dapat menjangkau server, lalu coba lagi.",
+   "server.connect.link.legacy":
+-    "Kode pemasangan ini berasal dari versi OpenCode yang lebih lama. Perbarui OpenCode di server, lalu jalankan opencode pair lagi.",
++    "Kode pemasangan ini berasal dari versi MoruDesk yang lebih lama. Perbarui MoruDesk di server, lalu jalankan opencode pair lagi.",
+   "server.connect.camera.native":
+     "Halaman ini tidak dapat menggunakan kamera melalui HTTP. Tempel tautan pemasangan di atas.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/is.ts b/packages/app/src/runtime/i18n/is.ts
+index 830c7b58..e9f5bf78 100644
+--- a/packages/app/src/runtime/i18n/is.ts
++++ b/packages/app/src/runtime/i18n/is.ts
+@@ -664,7 +664,7 @@ export const dict = {
+   "settings.about.firstPublished": "Fyrst gefin út í Missouri í Bandaríkjunum",
+   "settings.about.firstIllustrated": "Fyrst myndskreytt í London á Englandi",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, opinn kóðunaraðili",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode er skráð vörumerki Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Tegund í Inter og OpenMono",
+   "settings.about.tagline": "AI getur ekki smíðað frábæran hugbúnað án þín",
+@@ -706,7 +706,7 @@ export const dict = {
+   "server.connect.failed": "Ekki tókst að tengjast. Athugaðu netfang netþjóns og lykilorð, reyndu svo aftur.",
+   "server.connect.scan": "Skanna QR kóða",
+   "server.connect.scan.description": "Beindu myndavélinni þinni að QR kóðanum sem opencode pair sýnir.",
+-  "server.connect.scan.invalid": "Þetta er ekki OpenCode pörunarkóði. Skannaðu kóðann sem opencode pair sýnir.",
++  "server.connect.scan.invalid": "Þetta er ekki MoruDesk pörunarkóði. Skannaðu kóðann sem opencode pair sýnir.",
+   "server.connect.camera": "Pörun myndavél",
+   "server.connect.camera.starting": "Opnar myndavél...",
+   "server.connect.mixedContent":
+@@ -1056,7 +1056,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Ekki náðist samband við {{url}}. Athugaðu að þetta tæki nái sambandi við netþjóninn og reyndu svo aftur.",
+   "server.connect.link.legacy":
+-    "Þessi pörunarkóði er úr eldri útgáfu af OpenCode. Uppfærðu OpenCode á netþjóninum og keyrðu svo opencode pair aftur.",
++    "Þessi pörunarkóði er úr eldri útgáfu af MoruDesk. Uppfærðu MoruDesk á netþjóninum og keyrðu svo opencode pair aftur.",
+   "server.connect.camera.native":
+     "Þessi síða getur ekki notað myndavélina yfir HTTP. Límdu pörunartengilinn hér fyrir ofan.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/it.ts b/packages/app/src/runtime/i18n/it.ts
+index ed871962..5dbedaa6 100644
+--- a/packages/app/src/runtime/i18n/it.ts
++++ b/packages/app/src/runtime/i18n/it.ts
+@@ -25,7 +25,7 @@ export const dict = {
+   "server.connect.scan": "Scansiona il codice QR",
+   "server.connect.scan.description": "Punta la fotocamera sul codice QR mostrato da opencode pair.",
+   "server.connect.scan.invalid":
+-    "Questo non è un codice di abbinamento OpenCode. Scansiona il codice mostrato da opencode pair.",
++    "Questo non è un codice di abbinamento MoruDesk. Scansiona il codice mostrato da opencode pair.",
+   "server.connect.camera": "Associazione della fotocamera",
+   "server.connect.camera.starting": "Apertura della fotocamera…",
+   "server.connect.mixedContent":
+@@ -155,7 +155,7 @@ export const dict = {
+   "settings.about.firstPublished": "Pubblicato per la prima volta nel Missouri, USA",
+   "settings.about.firstIllustrated": "Illustrato per la prima volta a Londra, Inghilterra",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, l’agente di programmazione open source",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode è un marchio registrato di Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Composto in Inter e OpenMono",
+   "settings.about.tagline": "L’IA non può creare software eccellente senza di te",
+@@ -1099,7 +1099,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Impossibile raggiungere {{url}}. Verifica che questo dispositivo possa raggiungere il server, poi riprova.",
+   "server.connect.link.legacy":
+-    "Questo codice di abbinamento proviene da una versione precedente di OpenCode. Aggiorna OpenCode sul server, poi esegui di nuovo opencode pair.",
++    "Questo codice di abbinamento proviene da una versione precedente di MoruDesk. Aggiorna MoruDesk sul server, poi esegui di nuovo opencode pair.",
+   "server.connect.camera.native":
+     "Questa pagina non può usare la fotocamera tramite HTTP. Incolla il link di abbinamento qui sopra.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ja.ts b/packages/app/src/runtime/i18n/ja.ts
+index 3c30cb82..2c45f1d2 100644
+--- a/packages/app/src/runtime/i18n/ja.ts
++++ b/packages/app/src/runtime/i18n/ja.ts
+@@ -687,7 +687,7 @@ export const dict = {
+   "settings.about.firstPublished": "米国ミズーリ州で初公開",
+   "settings.about.firstIllustrated": "イングランド、ロンドンで最初のイラスト",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "オープンソースのコーディングエージェントであるOpenCode",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCodeはAnomaly Innovations, Inc.の登録商標です。",
+   "settings.about.typeset": "InterおよびOpenMonoのタイプセット",
+   "settings.about.tagline": "AIはあなたなしで素晴らしいソフトウェアを構築することはできません",
+@@ -741,7 +741,7 @@ export const dict = {
+   "server.connect.scan": "QRコードをスキャン",
+   "server.connect.scan.description": "opencode pair に表示されたQRコードにカメラを向けてください。",
+   "server.connect.scan.invalid":
+-    "これはOpenCodeのペアリングコードではありません。opencode pair に表示されたコードをスキャンしてください。",
++    "これはMoruDeskのペアリングコードではありません。opencode pair に表示されたコードをスキャンしてください。",
+   "server.connect.camera": "ペアリング用カメラ",
+   "server.connect.camera.starting": "カメラを開いています…",
+   "server.connect.mixedContent":
+@@ -1085,7 +1085,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}}にアクセスできませんでした。このデバイスからサーバーにアクセスできることを確認して、再試行してください。",
+   "server.connect.link.legacy":
+-    "このペアリングコードは古いバージョンのOpenCodeのものです。サーバーのOpenCodeを更新してから、もう一度 opencode pair を実行してください。",
++    "このペアリングコードは古いバージョンのMoruDeskのものです。サーバーのMoruDeskを更新してから、もう一度 opencode pair を実行してください。",
+   "server.connect.camera.native":
+     "このページではHTTP経由でカメラを使用できません。上にペアリングリンクを貼り付けてください。",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ka.ts b/packages/app/src/runtime/i18n/ka.ts
+index 72582f6c..8b05b63f 100644
+--- a/packages/app/src/runtime/i18n/ka.ts
++++ b/packages/app/src/runtime/i18n/ka.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "პირველად გამოქვეყნდა მისურიში, აშშ",
+   "settings.about.firstIllustrated": "პირველად ილუსტრირდა ლონდონში, ინგლისი",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ღია კოდის მქონე კოდირების აგენტი",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode არის Anomaly Innovations, Inc.-ის რეგისტრირებული სავაჭრო ნიშანი.",
+   "settings.about.typeset": "აწყობილია Inter და OpenMono შრიფტებით",
+   "settings.about.tagline": "AI ვერ შექმნის შესანიშნავ პროგრამულ უზრუნველყოფას თქვენ გარეშე",
+@@ -725,7 +725,7 @@ export const dict = {
+   "server.connect.scan": "სკანირება QR კოდით",
+   "server.connect.scan.description": "მიმართეთ კამერა opencode pair-ის მიერ ნაჩვენებ QR კოდზე.",
+   "server.connect.scan.invalid":
+-    "ეს OpenCode-ის დაწყვილების კოდი არ არის. დაასკანირეთ opencode pair-ის მიერ ნაჩვენები კოდი.",
++    "ეს MoruDesk-ის დაწყვილების კოდი არ არის. დაასკანირეთ opencode pair-ის მიერ ნაჩვენები კოდი.",
+   "server.connect.camera": "კამერასთან წყვილობა",
+   "server.connect.camera.starting": "კამერის გახსნა…",
+   "server.connect.mixedContent":
+@@ -1076,7 +1076,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}}-თან დაკავშირება ვერ მოხერხდა. შეამოწმეთ, აქვს თუ არა ამ მოწყობილობას სერვერთან წვდომა, და სცადეთ ხელახლა.",
+   "server.connect.link.legacy":
+-    "ეს დაწყვილების კოდი OpenCode-ის ძველი ვერსიიდანაა. განაახლეთ OpenCode სერვერზე, შემდეგ ხელახლა გაუშვით opencode pair.",
++    "ეს დაწყვილების კოდი MoruDesk-ის ძველი ვერსიიდანაა. განაახლეთ MoruDesk სერვერზე, შემდეგ ხელახლა გაუშვით opencode pair.",
+   "server.connect.camera.native": "ეს გვერდი HTTP-ით კამერას ვერ გამოიყენებს. ჩასვით დაწყვილების ბმული ზემოთ.",
+   "dialog.server.signedOut":
+     "ამ სერვერზე თქვენი შესვლა აღარ მოქმედებს. ჩასვით ახალი დაწყვილების ბმული ან შეიყვანეთ სერვერის პაროლი.",
+diff --git a/packages/app/src/runtime/i18n/km.ts b/packages/app/src/runtime/i18n/km.ts
+index 8e63bcb1..a9ba6656 100644
+--- a/packages/app/src/runtime/i18n/km.ts
++++ b/packages/app/src/runtime/i18n/km.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "បោះពុម្ព​លើក​ដំបូង​នៅ​រដ្ឋ Missouri សហរដ្ឋ​អាមេរិក",
+   "settings.about.firstIllustrated": "គូរដំបូងនៅទីក្រុងឡុង ប្រទេសអង់គ្លេស",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode ដែលជាភ្នាក់ងារសរសេរកូដប្រភពបើកចំហ",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode គឺជាពាណិជ្ជសញ្ញាដែលបានចុះបញ្ជីរបស់ Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typeset នៅក្នុង Inter និង OpenMono",
+   "settings.about.tagline": "AI មិនអាចបង្កើតកម្មវិធីដ៏អស្ចារ្យបានទេ បើគ្មានអ្នក",
+@@ -724,7 +724,7 @@ export const dict = {
+   "server.connect.failed": "មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យអាសយដ្ឋានម៉ាស៊ីនមេ និងពាក្យសម្ងាត់ រួចព្យាយាមម្តងទៀត។",
+   "server.connect.scan": "ស្កេនកូដ QR",
+   "server.connect.scan.description": "បង្ខំកាមេរ៉ារបស់អ្នកទៅកូដ QR ដែលបង្ហាញដោយ opencode pair។",
+-  "server.connect.scan.invalid": "នេះមិនមែនជាកូដផ្គុំ OpenCode ទេ។ ស្កេនកូដដែលបង្ហាញដោយ opencode pair។",
++  "server.connect.scan.invalid": "នេះមិនមែនជាកូដផ្គុំ MoruDesk ទេ។ ស្កេនកូដដែលបង្ហាញដោយ opencode pair។",
+   "server.connect.camera": "កំពុងផ្គុំកាមេរ៉ា",
+   "server.connect.camera.starting": "កំពុងបើកកាមេរ៉ា…",
+   "server.connect.mixedContent":
+@@ -1064,7 +1064,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "មិនអាចទៅដល់ {{url}} បានទេ។ ពិនិត្យថាឧបករណ៍នេះអាចទៅដល់ម៉ាស៊ីនមេ រួចព្យាយាមម្តងទៀត។",
+   "server.connect.link.legacy":
+-    "លេខកូដផ្គូផ្គងនេះមកពីកំណែចាស់របស់ OpenCode។ ធ្វើបច្ចុប្បន្នភាព OpenCode នៅលើម៉ាស៊ីនមេ រួចដំណើរការ opencode pair ម្តងទៀត។",
++    "លេខកូដផ្គូផ្គងនេះមកពីកំណែចាស់របស់ MoruDesk។ ធ្វើបច្ចុប្បន្នភាព MoruDesk នៅលើម៉ាស៊ីនមេ រួចដំណើរការ opencode pair ម្តងទៀត។",
+   "server.connect.camera.native": "ទំព័រនេះមិនអាចប្រើកាមេរ៉ាតាម HTTP បានទេ។ បិទភ្ជាប់តំណផ្គូផ្គងខាងលើ។",
+   "dialog.server.signedOut":
+     "ការចូលគណនីរបស់អ្នកសម្រាប់ម៉ាស៊ីនមេនេះលែងមានសុពលភាពហើយ។ បិទភ្ជាប់តំណផ្គូផ្គងថ្មី ឬបញ្ចូលពាក្យសម្ងាត់ម៉ាស៊ីនមេ។",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 6addbb6b..0bf034d6 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -867,7 +867,7 @@ export const dict = {
+   "settings.about.firstPublished": "미국 미주리주에서 처음 출간",
+   "settings.about.firstIllustrated": "영국 런던에서 처음 그려짐",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "MoruDesk — 오픈소스 코딩 에이전트 OpenCode 기반",
++  "settings.about.description": "MoruDesk — 업무용 데스크톱 AI 도우미",
+   "settings.about.trademark": "OpenCode는 Anomaly Innovations, Inc.의 등록 상표입니다.",
+   "settings.about.typeset": "Inter와 OpenMono로 조판",
+   "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
+@@ -921,7 +921,7 @@ export const dict = {
+   "server.connect.failed": "연결할 수 없습니다. 서버 주소와 비밀번호를 확인한 후 다시 시도하세요.",
+   "server.connect.scan": "QR 코드 스캔",
+   "server.connect.scan.description": "opencode pair에 표시된 QR 코드를 카메라로 스캔하세요.",
+-  "server.connect.scan.invalid": "OpenCode 페어링 코드가 아닙니다. opencode pair가 표시한 코드를 스캔하세요.",
++  "server.connect.scan.invalid": "MoruDesk 페어링 코드가 아닙니다. opencode pair가 표시한 코드를 스캔하세요.",
+   "server.connect.camera": "페어링용 카메라",
+   "server.connect.camera.starting": "카메라 여는 중…",
+   "server.connect.mixedContent":
+@@ -1255,7 +1255,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}}에 연결할 수 없습니다. 이 기기에서 서버에 접근할 수 있는지 확인한 후 다시 시도하세요.",
+   "server.connect.link.legacy":
+-    "이 페어링 코드는 이전 버전의 OpenCode에서 생성되었습니다. 서버의 OpenCode를 업데이트한 후 opencode pair를 다시 실행하세요.",
++    "이 페어링 코드는 이전 버전의 MoruDesk에서 생성되었습니다. 서버의 MoruDesk를 업데이트한 후 opencode pair를 다시 실행하세요.",
+   "server.connect.camera.native": "이 페이지는 HTTP에서 카메라를 사용할 수 없습니다. 위에 페어링 링크를 붙여넣으세요.",
+   "dialog.server.signedOut": "이 서버의 로그인이 더 이상 유효하지 않습니다. 서버 비밀번호를 다시 입력하세요.",
+   "toast.permissions.autoaccept.project.title": "이 프로젝트의 권한 자동 수락 중",
+diff --git a/packages/app/src/runtime/i18n/lo.ts b/packages/app/src/runtime/i18n/lo.ts
+index e92eebcf..ff86f85c 100644
+--- a/packages/app/src/runtime/i18n/lo.ts
++++ b/packages/app/src/runtime/i18n/lo.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "ພິມ​ເຜີຍ​ແຜ່​ຄັ້ງ​ທຳ​ອິດ​ຢູ່​ລັດ Missouri, ສະ​ຫະ​ລັດ",
+   "settings.about.firstIllustrated": "ຮູບ​ພາບ​ຄັ້ງ​ທໍາ​ອິດ​ໃນ​ລອນ​ດອນ​, ປະ​ເທດ​ອັງ​ກິດ​",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ຕົວແທນລະຫັດແຫຼ່ງເປີດ",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode ເປັນເຄື່ອງໝາຍການຄ້າທີ່ຈົດທະບຽນຂອງ Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Typeset ໃນ Inter ແລະ OpenMono",
+   "settings.about.tagline": "AI ບໍ່ສາມາດສ້າງຊອບແວທີ່ດີໄດ້, ຖ້າບໍ່ມີທ່ານ",
+@@ -724,7 +724,7 @@ export const dict = {
+   "server.connect.failed": "ບໍ່ສາມາດເຊື່ອມຕໍ່ໄດ້.ກວດເບິ່ງທີ່ຢູ່ເຊີບເວີແລະລະຫັດຜ່ານ, ແລ້ວລອງອີກຄັ້ງ.",
+   "server.connect.scan": "ສະແກນ QR code",
+   "server.connect.scan.description": "ຊີ້ກ້ອງຂອງທ່ານໄປທີ່ QR code ທີ່ສະແດງໂດຍຄູ່ opencode.",
+-  "server.connect.scan.invalid": "ນີ້ບໍ່ແມ່ນລະຫັດການຈັດຄູ່ OpenCode.ສະແກນລະຫັດທີ່ສະແດງໂດຍຄູ່ OpenCode.",
++  "server.connect.scan.invalid": "ນີ້ບໍ່ແມ່ນລະຫັດການຈັດຄູ່ MoruDesk.ສະແກນລະຫັດທີ່ສະແດງໂດຍຄູ່ MoruDesk.",
+   "server.connect.camera": "ການຈັບຄູ່ກ້ອງ",
+   "server.connect.camera.starting": "ກໍາລັງເປີດກ້ອງ...",
+   "server.connect.mixedContent": "ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີ HTTP ນີ້ຈາກຫນ້າ HTTPS ໄດ້.ໃຊ້ທີ່ຢູ່ເຊີບເວີ HTTPS ແທນ.",
+@@ -1058,7 +1058,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "ບໍ່ສາມາດເຂົ້າເຖິງ {{url}} ໄດ້. ກວດສອບວ່າອຸປະກອນນີ້ສາມາດເຂົ້າເຖິງເຊີບເວີໄດ້, ແລ້ວລອງອີກຄັ້ງ.",
+   "server.connect.link.legacy":
+-    "ລະຫັດຈັບຄູ່ນີ້ມາຈາກ OpenCode ລຸ້ນເກົ່າ. ອັບເດດ OpenCode ໃນເຊີບເວີ, ແລ້ວແລ່ນ opencode pair ອີກຄັ້ງ.",
++    "ລະຫັດຈັບຄູ່ນີ້ມາຈາກ MoruDesk ລຸ້ນເກົ່າ. ອັບເດດ MoruDesk ໃນເຊີບເວີ, ແລ້ວແລ່ນ opencode pair ອີກຄັ້ງ.",
+   "server.connect.camera.native": "ໜ້ານີ້ບໍ່ສາມາດໃຊ້ກ້ອງຜ່ານ HTTP ໄດ້. ວາງລິ້ງຈັບຄູ່ຂ້າງເທິງ.",
+   "dialog.server.signedOut":
+     "ການເຂົ້າສູ່ລະບົບຂອງທ່ານສຳລັບເຊີບເວີນີ້ບໍ່ຖືກຕ້ອງອີກຕໍ່ໄປ. ວາງລິ້ງຈັບຄູ່ໃໝ່, ຫຼືໃສ່ລະຫັດຜ່ານເຊີບເວີ.",
+diff --git a/packages/app/src/runtime/i18n/lt.ts b/packages/app/src/runtime/i18n/lt.ts
+index af1443f2..4217ec30 100644
+--- a/packages/app/src/runtime/i18n/lt.ts
++++ b/packages/app/src/runtime/i18n/lt.ts
+@@ -678,7 +678,7 @@ export const dict = {
+   "settings.about.firstPublished": "Pirmą kartą išleista Misūrio valstijoje, JAV",
+   "settings.about.firstIllustrated": "Pirmą kartą iliustruotas Londone, Anglijoje",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, atvirojo kodo kodavimo agentas",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode yra registruotasis Anomaly Innovations, Inc. prekės ženklas.",
+   "settings.about.typeset": "Rinkinys „Inter“ ir „OpenMono“.",
+   "settings.about.tagline": "AI negali sukurti puikios programinės įrangos be jūsų",
+@@ -728,7 +728,7 @@ export const dict = {
+     "Nepavyko prisijungti. Patikrinkite serverio adresą ir slaptažodį, tada bandykite dar kartą.",
+   "server.connect.scan": "Nuskaitykite QR kodą",
+   "server.connect.scan.description": "Nukreipkite fotoaparatą į QR kodą, rodomą opencode pair.",
+-  "server.connect.scan.invalid": "Tai nėra OpenCode susiejimo kodas. Nuskaitykite kodą, kurį rodo opencode pair.",
++  "server.connect.scan.invalid": "Tai nėra MoruDesk susiejimo kodas. Nuskaitykite kodą, kurį rodo opencode pair.",
+   "server.connect.camera": "Kameros susiejimas",
+   "server.connect.camera.starting": "Atidaroma kamera…",
+   "server.connect.mixedContent":
+@@ -1094,7 +1094,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nepavyko pasiekti {{url}}. Patikrinkite, ar šis įrenginys gali pasiekti serverį, ir bandykite dar kartą.",
+   "server.connect.link.legacy":
+-    "Šis susiejimo kodas yra iš senesnės OpenCode versijos. Atnaujinkite OpenCode serveryje, tada vėl paleiskite opencode pair.",
++    "Šis susiejimo kodas yra iš senesnės MoruDesk versijos. Atnaujinkite MoruDesk serveryje, tada vėl paleiskite opencode pair.",
+   "server.connect.camera.native":
+     "Šis puslapis negali naudoti kameros per HTTP. Įklijuokite susiejimo nuorodą aukščiau.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/lv.ts b/packages/app/src/runtime/i18n/lv.ts
+index 9df90535..778d98f0 100644
+--- a/packages/app/src/runtime/i18n/lv.ts
++++ b/packages/app/src/runtime/i18n/lv.ts
+@@ -679,7 +679,7 @@ export const dict = {
+   "settings.about.firstPublished": "Pirmo reizi publicēts Misūri štatā, ASV",
+   "settings.about.firstIllustrated": "Pirmo reizi ilustrēts Londonā, Anglijā",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, atvērtā koda kodēšanas aģents",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode ir Anomaly Innovations, Inc. reģistrēta preču zīme.",
+   "settings.about.typeset": "Salikums Inter un OpenMono",
+   "settings.about.tagline": "AI nevar izveidot lielisku programmatūru bez jums",
+@@ -726,7 +726,7 @@ export const dict = {
+     "Nevarēja izveidot savienojumu. Pārbaudiet servera adresi un paroli, pēc tam mēģiniet vēlreiz.",
+   "server.connect.scan": "Skenējiet QR kodu",
+   "server.connect.scan.description": "Pavērsiet kameru pret QR kodu, ko parāda opencode pair.",
+-  "server.connect.scan.invalid": "Šis nav kods OpenCode savienošanai pārī. Skenējiet kodu, ko parāda opencode pair.",
++  "server.connect.scan.invalid": "Šis nav kods MoruDesk savienošanai pārī. Skenējiet kodu, ko parāda opencode pair.",
+   "server.connect.camera": "Kameras savienošana pārī",
+   "server.connect.camera.starting": "Tiek atvērta kamera…",
+   "server.connect.mixedContent":
+@@ -1094,7 +1094,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nevarēja sasniegt {{url}}. Pārbaudiet, vai šī ierīce var sasniegt serveri, un mēģiniet vēlreiz.",
+   "server.connect.link.legacy":
+-    "Šis kods savienošanai pārī ir no vecākas OpenCode versijas. Atjauniniet OpenCode serverī un vēlreiz izpildiet opencode pair.",
++    "Šis kods savienošanai pārī ir no vecākas MoruDesk versijas. Atjauniniet MoruDesk serverī un vēlreiz izpildiet opencode pair.",
+   "server.connect.camera.native":
+     "Šī lapa nevar izmantot kameru caur HTTP. Ielīmējiet saiti savienošanai pārī augstāk.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/mk.ts b/packages/app/src/runtime/i18n/mk.ts
+index 93162373..6e28fe7e 100644
+--- a/packages/app/src/runtime/i18n/mk.ts
++++ b/packages/app/src/runtime/i18n/mk.ts
+@@ -675,7 +675,7 @@ export const dict = {
+   "settings.about.firstPublished": "Прво објавено во Мисури, САД",
+   "settings.about.firstIllustrated": "Прво илустрирано во Лондон, Англија",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агент за кодирање со отворен код",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode е регистрирана трговска марка на Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Типови во Inter и OpenMono",
+   "settings.about.tagline": "AI не може да изгради одличен софтвер, без вас",
+@@ -729,7 +729,7 @@ export const dict = {
+     "Не можеше да се поврзе. Проверете ја адресата на серверот и лозинката, потоа обидете се повторно.",
+   "server.connect.scan": "Скенирај QR код",
+   "server.connect.scan.description": "Насочете ја вашата камера кон QR кодот прикажан од opencode pair.",
+-  "server.connect.scan.invalid": "Ова не е OpenCode паринг код. Скенирајте го кодот прикажан од opencode pair.",
++  "server.connect.scan.invalid": "Ова не е MoruDesk паринг код. Скенирајте го кодот прикажан од opencode pair.",
+   "server.connect.camera": "Парирање со камера",
+   "server.connect.camera.starting": "Отворање на камерата…",
+   "server.connect.mixedContent":
+@@ -1082,7 +1082,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} не е достапен. Проверете дали овој уред може да го достигне серверот, а потоа обидете се повторно.",
+   "server.connect.link.legacy":
+-    "Овој код за спарување е од постара верзија на OpenCode. Ажурирајте го OpenCode на серверот, а потоа повторно извршете opencode pair.",
++    "Овој код за спарување е од постара верзија на MoruDesk. Ажурирајте го MoruDesk на серверот, а потоа повторно извршете opencode pair.",
+   "server.connect.camera.native":
+     "Оваа страница не може да ја користи камерата преку HTTP. Залепете ја врската за спарување погоре.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/mn.ts b/packages/app/src/runtime/i18n/mn.ts
+index 10d07454..9ac6e06c 100644
+--- a/packages/app/src/runtime/i18n/mn.ts
++++ b/packages/app/src/runtime/i18n/mn.ts
+@@ -677,7 +677,7 @@ export const dict = {
+   "settings.about.firstPublished": "Анх АНУ-ын Миссури мужид хэвлэгдсэн",
+   "settings.about.firstIllustrated": "Анх Английн Лондон хотод зурагласан",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, нээлттэй эхийн кодчиллын агент",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode нь Anomaly Innovations, Inc.-ийн бүртгэлтэй барааны тэмдэг юм.",
+   "settings.about.typeset": "Inter болон OpenMono үсгийн хэвээр өрсөн",
+   "settings.about.tagline": "Тангүйгээр AI гайхалтай програм хангамж бүтээж чадахгүй",
+@@ -729,7 +729,7 @@ export const dict = {
+   "server.connect.failed": "Холбогдож чадсангүй. Серверийн хаяг ба нууц үгийг шалгаад дахин оролдоно уу.",
+   "server.connect.scan": "QR кодыг сканнердах",
+   "server.connect.scan.description": "Камераа opencode pair-ийн харуулсан QR код руу чиглүүлнэ үү.",
+-  "server.connect.scan.invalid": "Энэ OpenCode холболтын код биш. opencode pair-ийн харуулсан кодыг уншуулна уу.",
++  "server.connect.scan.invalid": "Энэ MoruDesk холболтын код биш. opencode pair-ийн харуулсан кодыг уншуулна уу.",
+   "server.connect.camera": "Камер холбох",
+   "server.connect.camera.starting": "Камер нээж байна…",
+   "server.connect.mixedContent":
+@@ -1083,7 +1083,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}}-д хүрч чадсангүй. Энэ төхөөрөмж серверт хүрч чадаж байгааг шалгаад дахин оролдоно уу.",
+   "server.connect.link.legacy":
+-    "Энэ хослуулах код OpenCode-ийн хуучин хувилбарынх байна. Сервер дээрх OpenCode-ийг шинэчлээд opencode pair-ийг дахин ажиллуулна уу.",
++    "Энэ хослуулах код MoruDesk-ийн хуучин хувилбарынх байна. Сервер дээрх MoruDesk-ийг шинэчлээд opencode pair-ийг дахин ажиллуулна уу.",
+   "server.connect.camera.native": "Энэ хуудас HTTP-ээр камер ашиглах боломжгүй. Дээрх хослуулах холбоосыг буулгана уу.",
+   "dialog.server.signedOut":
+     "Энэ серверт хийсэн таны нэвтрэлт хүчингүй болсон. Шинэ хослуулах холбоос буулгах эсвэл серверийн нууц үгийг оруулна уу.",
+diff --git a/packages/app/src/runtime/i18n/ms.ts b/packages/app/src/runtime/i18n/ms.ts
+index 90075964..023eac47 100644
+--- a/packages/app/src/runtime/i18n/ms.ts
++++ b/packages/app/src/runtime/i18n/ms.ts
+@@ -676,7 +676,7 @@ export const dict = {
+   "settings.about.firstPublished": "Pertama kali diterbitkan di Missouri, Amerika Syarikat",
+   "settings.about.firstIllustrated": "Pertama digambarkan di London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ejen pengekodan sumber terbuka",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode ialah tanda dagangan berdaftar Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Set taip dalam Inter dan OpenMono",
+   "settings.about.tagline": "AI tidak boleh membina perisian yang hebat, tanpa anda",
+@@ -728,7 +728,7 @@ export const dict = {
+   "server.connect.failed": "Tidak dapat menyambung. Semak alamat pelayan dan kata laluan, kemudian cuba lagi.",
+   "server.connect.scan": "Imbas kod QR",
+   "server.connect.scan.description": "Tujukan kamera anda ke kod QR yang dipaparkan oleh pasangan opencode.",
+-  "server.connect.scan.invalid": "Ini bukan kod pasangan OpenCode. Imbas kod yang ditunjukkan oleh pasangan opencode.",
++  "server.connect.scan.invalid": "Ini bukan kod pasangan MoruDesk. Imbas kod yang ditunjukkan oleh pasangan opencode.",
+   "server.connect.camera": "Memasangkan kamera",
+   "server.connect.camera.starting": "Membuka kamera…",
+   "server.connect.mixedContent":
+@@ -1074,7 +1074,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Tidak dapat mencapai {{url}}. Pastikan peranti ini boleh mencapai pelayan, kemudian cuba lagi.",
+   "server.connect.link.legacy":
+-    "Kod pasangan ini daripada versi OpenCode yang lebih lama. Kemas kini OpenCode pada pelayan, kemudian jalankan opencode pair semula.",
++    "Kod pasangan ini daripada versi MoruDesk yang lebih lama. Kemas kini MoruDesk pada pelayan, kemudian jalankan opencode pair semula.",
+   "server.connect.camera.native":
+     "Halaman ini tidak boleh menggunakan kamera melalui HTTP. Tampal pautan pasangan di atas.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/my.ts b/packages/app/src/runtime/i18n/my.ts
+index 902cf059..e2bfc76d 100644
+--- a/packages/app/src/runtime/i18n/my.ts
++++ b/packages/app/src/runtime/i18n/my.ts
+@@ -683,7 +683,7 @@ export const dict = {
+   "settings.about.firstPublished": "အမေရိကန်နိုင်ငံ၊ Missouri တွင် ပထမဆုံးထုတ်ဝေသည်။",
+   "settings.about.firstIllustrated": "အင်္ဂလန်နိုင်ငံ လန်ဒန်မြို့မှာ ပထမဆုံး သရုပ်ဖော်ခဲ့ပါတယ်။",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode၊ ပွင့်လင်းရင်းမြစ် ကုဒ်နံပါတ် အေးဂျင့်",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode သည် Anomaly Innovations, Inc ၏ မှတ်ပုံတင်ထားသော ကုန်အမှတ်တံဆိပ်တစ်ခုဖြစ်သည်။",
+   "settings.about.typeset": "Inter နှင့် OpenMono တွင် အမျိုးအစားအစုံ",
+   "settings.about.tagline": "AI သည် သင်မပါဘဲ ကောင်းမွန်သော ဆော့ဖ်ဝဲလ်ကို မတည်ဆောက်နိုင်ပါ။",
+@@ -739,7 +739,7 @@ export const dict = {
+   "server.connect.scan": "QR ကုဒ် စကင်",
+   "server.connect.scan.description": "opencode pair မှ ပြသထားသော QR ကုဒ်ကို သင်၏ ကင်မရာဖြင့် ညွှန်ပါ။",
+   "server.connect.scan.invalid":
+-    "ဒါသည် OpenCode အစုံပေါင်းကုဒ်မဟုတ်ပါ။ OpenCode pairing မှ ဖော်ပြထားသောကုဒ်ကို စကင်လုပ်ပါ။",
++    "ဒါသည် MoruDesk အစုံပေါင်းကုဒ်မဟုတ်ပါ။ MoruDesk pairing မှ ဖော်ပြထားသောကုဒ်ကို စကင်လုပ်ပါ။",
+   "server.connect.camera": "ကင်မရာကို အစုံပေါင်းခြင်း",
+   "server.connect.camera.starting": "ကင်မရာဖွင့်နေသည်…",
+   "server.connect.mixedContent": "HTTPS စာမျက်နှာမှ ဤ HTTP ဆာဗာထံ ချိတ်ဆက်၍ မရနိုင်ပါ။ HTTPS ဆာဗာလိပ်စာကို အသုံးပြုပါ။",
+@@ -1082,7 +1082,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} သို့ မရောက်နိုင်ပါ။ ဤစက်မှ ဆာဗာသို့ ရောက်နိုင်ကြောင်း စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။",
+   "server.connect.link.legacy":
+-    "ဤ pairing ကုဒ်သည် OpenCode ဗားရှင်းဟောင်းမှ ဖြစ်သည်။ ဆာဗာတွင် OpenCode ကို အပ်ဒိတ်လုပ်ပြီး opencode pair ကို ထပ်မံ လုပ်ဆောင်ပါ။",
++    "ဤ pairing ကုဒ်သည် MoruDesk ဗားရှင်းဟောင်းမှ ဖြစ်သည်။ ဆာဗာတွင် MoruDesk ကို အပ်ဒိတ်လုပ်ပြီး opencode pair ကို ထပ်မံ လုပ်ဆောင်ပါ။",
+   "server.connect.camera.native":
+     "ဤစာမျက်နှာသည် HTTP ပေါ်တွင် ကင်မရာကို အသုံးပြု၍ မရပါ။ အထက်တွင် pairing လင့်ခ်ကို ကူးထည့်ပါ။",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ne.ts b/packages/app/src/runtime/i18n/ne.ts
+index ced11d97..7696ff57 100644
+--- a/packages/app/src/runtime/i18n/ne.ts
++++ b/packages/app/src/runtime/i18n/ne.ts
+@@ -676,7 +676,7 @@ export const dict = {
+   "settings.about.firstPublished": "पहिलो पटक मिसौरी, संयुक्त राज्य अमेरिकामा प्रकाशित",
+   "settings.about.firstIllustrated": "पहिलो पटक लन्डन, इङ्ग्ल्यान्डमा चित्रित",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, खुला स्रोत कोडिङ एजेन्ट",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. को दर्ता गरिएको ट्रेडमार्क हो।",
+   "settings.about.typeset": "Inter र OpenMono मा अक्षर संयोजन",
+   "settings.about.tagline": "तपाईंबिना AI ले उत्कृष्ट सफ्टवेयर बनाउन सक्दैन",
+@@ -730,7 +730,7 @@ export const dict = {
+   "server.connect.failed": "जडान हुन सकेन। सर्भर ठेगाना र पासवर्ड जाँच गर्नुहोस्, त्यसपछि फेरि प्रयास गर्नुहोस्।",
+   "server.connect.scan": "QR कोड स्क्यान गर्नुहोस्",
+   "server.connect.scan.description": "ओपनकोड जोडीद्वारा देखाइएको QR कोडमा आफ्नो क्यामेरा देखाउनुहोस्।",
+-  "server.connect.scan.invalid": "यो एक OpenCode जोडा कोड होइन। ओपनकोड जोडी द्वारा देखाइएको कोड स्क्यान गर्नुहोस्।",
++  "server.connect.scan.invalid": "यो एक MoruDesk जोडा कोड होइन। ओपनकोड जोडी द्वारा देखाइएको कोड स्क्यान गर्नुहोस्।",
+   "server.connect.camera": "क्यामेरा जोड्दै",
+   "server.connect.camera.starting": "क्यामेरा खोल्दै…",
+   "server.connect.mixedContent":
+@@ -1076,7 +1076,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} मा पुग्न सकिएन। यो यन्त्रले सर्भरमा पुग्न सक्छ भनी जाँच गरी फेरि प्रयास गर्नुहोस्।",
+   "server.connect.link.legacy":
+-    "यो जोडी कोड OpenCode को पुरानो संस्करणको हो। सर्भरमा OpenCode अद्यावधिक गर्नुहोस्, त्यसपछि फेरि opencode pair चलाउनुहोस्।",
++    "यो जोडी कोड MoruDesk को पुरानो संस्करणको हो। सर्भरमा MoruDesk अद्यावधिक गर्नुहोस्, त्यसपछि फेरि opencode pair चलाउनुहोस्।",
+   "server.connect.camera.native": "यो पृष्ठले HTTP मार्फत क्यामेरा प्रयोग गर्न सक्दैन। माथि जोडी लिङ्क टाँस्नुहोस्।",
+   "dialog.server.signedOut":
+     "यस सर्भरका लागि तपाईंको साइन इन अब मान्य छैन। नयाँ जोडी लिङ्क टाँस्नुहोस्, वा सर्भरको पासवर्ड प्रविष्ट गर्नुहोस्।",
+diff --git a/packages/app/src/runtime/i18n/nl.ts b/packages/app/src/runtime/i18n/nl.ts
+index f5962e07..b5dc5d63 100644
+--- a/packages/app/src/runtime/i18n/nl.ts
++++ b/packages/app/src/runtime/i18n/nl.ts
+@@ -25,7 +25,7 @@ export const dict = {
+     "Kan geen verbinding maken. Controleer het serveradres en het wachtwoord en probeer het opnieuw.",
+   "server.connect.scan": "Scan de QR-code",
+   "server.connect.scan.description": "Richt uw camera op de QR-code weergegeven door opencode pair.",
+-  "server.connect.scan.invalid": "Dit is geen OpenCode-koppelingscode. Scan de code weergegeven door opencode pair.",
++  "server.connect.scan.invalid": "Dit is geen MoruDesk-koppelingscode. Scan de code weergegeven door opencode pair.",
+   "server.connect.camera": "Camera koppelen",
+   "server.connect.camera.starting": "Camera openen…",
+   "server.connect.mixedContent":
+@@ -150,7 +150,7 @@ export const dict = {
+   "settings.about.firstPublished": "Voor het eerst gepubliceerd in Missouri, VS",
+   "settings.about.firstIllustrated": "Voor het eerst geïllustreerd in Londen, Engeland",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, de open-source programmeeragent",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode is een geregistreerd handelsmerk van Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Opgemaakt in Inter en OpenMono",
+   "settings.about.tagline": "AI kan geen geweldige software bouwen zonder jou",
+@@ -1088,7 +1088,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Kan {{url}} niet bereiken. Controleer of dit apparaat de server kan bereiken en probeer het opnieuw.",
+   "server.connect.link.legacy":
+-    "Deze koppelingscode komt van een oudere versie van OpenCode. Werk OpenCode op de server bij en voer opencode pair opnieuw uit.",
++    "Deze koppelingscode komt van een oudere versie van MoruDesk. Werk MoruDesk op de server bij en voer opencode pair opnieuw uit.",
+   "server.connect.camera.native":
+     "Deze pagina kan de camera niet gebruiken via HTTP. Plak de koppelingslink hierboven.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/no.ts b/packages/app/src/runtime/i18n/no.ts
+index 003e0a85..5199fb8a 100644
+--- a/packages/app/src/runtime/i18n/no.ts
++++ b/packages/app/src/runtime/i18n/no.ts
+@@ -28,7 +28,7 @@ export const dict = {
+   "server.connect.failed": "Kunne ikke koble til. Sjekk serveradressen og passordet, og prøv på nytt.",
+   "server.connect.scan": "Skann QR-koden",
+   "server.connect.scan.description": "Pek kameraet mot QR-koden vist av opencode pair.",
+-  "server.connect.scan.invalid": "Dette er ikke en OpenCode-paringskode. Skann koden vist av opencode pair.",
++  "server.connect.scan.invalid": "Dette er ikke en MoruDesk-paringskode. Skann koden vist av opencode pair.",
+   "server.connect.camera": "Sammenkobling av kamera",
+   "server.connect.camera.starting": "Åpner kamera …",
+   "server.connect.mixedContent":
+@@ -145,7 +145,7 @@ export const dict = {
+   "settings.about.firstPublished": "Først utgitt i Missouri, USA",
+   "settings.about.firstIllustrated": "Først illustrert i London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, kodeagenten med åpen kildekode",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode er et registrert varemerke for Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Satt med Inter og OpenMono",
+   "settings.about.tagline": "KI kan ikke bygge fantastisk programvare uten deg",
+@@ -1137,7 +1137,7 @@ export const dict = {
+     "Denne paringslenken er utløpt eller allerede brukt. Kjør opencode pair for å få en ny.",
+   "server.connect.link.unreachable": "Kunne ikke nå {{url}}. Sjekk at denne enheten kan nå serveren, og prøv igjen.",
+   "server.connect.link.legacy":
+-    "Denne paringskoden er fra en eldre versjon av OpenCode. Oppdater OpenCode på serveren, og kjør opencode pair på nytt.",
++    "Denne paringskoden er fra en eldre versjon av MoruDesk. Oppdater MoruDesk på serveren, og kjør opencode pair på nytt.",
+   "server.connect.camera.native": "Denne siden kan ikke bruke kameraet over HTTP. Lim inn paringslenken ovenfor.",
+   "dialog.server.signedOut":
+     "Påloggingen din for denne serveren er ikke lenger gyldig. Lim inn en ny paringslenke, eller skriv inn serverpassordet.",
+diff --git a/packages/app/src/runtime/i18n/pa.ts b/packages/app/src/runtime/i18n/pa.ts
+index 85e75f37..8f911c3a 100644
+--- a/packages/app/src/runtime/i18n/pa.ts
++++ b/packages/app/src/runtime/i18n/pa.ts
+@@ -684,7 +684,7 @@ export const dict = {
+   "settings.about.firstPublished": "پہلی واری میزوری، امریکہ وچ شائع ہویا",
+   "settings.about.firstIllustrated": "پہلی واری لندن، انگلینڈ وچ تصویراں بݨیاں",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode، اوپن سورس کوڈنگ ایجنٹ",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode، Anomaly Innovations, Inc. دا رجسٹرڈ ٹریڈ مارک اے۔",
+   "settings.about.typeset": "Inter تے OpenMono وچ ٹائپ سیٹ",
+   "settings.about.tagline": "تہاڈے بغیر AI ودھیا سافٹ ویئر نئیں بݨا سکدا",
+@@ -738,7 +738,7 @@ export const dict = {
+   "server.connect.scan": "QR کوڈ اسکین کرو۔",
+   "server.connect.scan.description": "اپنے کیمرے کو اوپن کوڈ پیئر دے ذریعے دکھائے گئے QR کوڈ دی طرف پوائنٹ کرو۔",
+   "server.connect.scan.invalid":
+-    "یہ OpenCode جوڑا بنانے والا کوڈ نئیں اے۔ اوپن کوڈ جوڑی دے ذریعہ دکھائے گئے کوڈ کو اسکین کرو۔",
++    "یہ MoruDesk جوڑا بنانے والا کوڈ نئیں اے۔ اوپن کوڈ جوڑی دے ذریعہ دکھائے گئے کوڈ کو اسکین کرو۔",
+   "server.connect.camera": "کیمرہ جوڑنا",
+   "server.connect.camera.starting": "کیمرہ کھل رہا ہے…",
+   "server.connect.mixedContent":
+@@ -1082,7 +1082,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "⁨{{url}}⁩ تک نئیں اپڑ سکے۔ چیک کرو کہ ایہہ ڈیوائس سرور تک اپڑ سکدی اے، فیر کوشش کرو۔",
+   "server.connect.link.legacy":
+-    "ایہہ پیئرنگ کوڈ OpenCode دے پرانے ورژن دا اے۔ سرور تے OpenCode اپ ڈیٹ کرو، فیر opencode pair دوبارہ چلاؤ۔",
++    "ایہہ پیئرنگ کوڈ MoruDesk دے پرانے ورژن دا اے۔ سرور تے MoruDesk اپ ڈیٹ کرو، فیر opencode pair دوبارہ چلاؤ۔",
+   "server.connect.camera.native": "ایہہ صفحہ HTTP تے کیمرہ نئیں ورت سکدا۔ اُتے پیئرنگ لنک چپکاؤ۔",
+   "dialog.server.signedOut":
+     "ایس سرور لئی تہاڈا سائن ان ہن درست نئیں۔ نواں پیئرنگ لنک چپکاؤ، یا سرور دا پاس ورڈ درج کرو۔",
+diff --git a/packages/app/src/runtime/i18n/pl.ts b/packages/app/src/runtime/i18n/pl.ts
+index f97ccd96..963e7818 100644
+--- a/packages/app/src/runtime/i18n/pl.ts
++++ b/packages/app/src/runtime/i18n/pl.ts
+@@ -696,7 +696,7 @@ export const dict = {
+   "settings.about.firstPublished": "Opublikowano po raz pierwszy w Missouri, USA",
+   "settings.about.firstIllustrated": "Pierwsza ilustracja w Londynie, w Anglii",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agent kodujący typu open source",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode jest zastrzeżonym znakiem towarowym firmy Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Zestaw w Inter i OpenMono",
+   "settings.about.tagline": "AI nie może zbudować świetnego oprogramowania bez Ciebie",
+@@ -754,7 +754,7 @@ export const dict = {
+   "server.connect.failed": "Nie można się połączyć. Sprawdź adres serwera i hasło, a następnie spróbuj ponownie.",
+   "server.connect.scan": "Zeskanuj kod QR",
+   "server.connect.scan.description": "Skieruj kamerę na kod QR pokazany przez sparowanie opencode.",
+-  "server.connect.scan.invalid": "To nie jest kod parowania OpenCode. Zeskanuj kod pokazany przez sparowanie opencode.",
++  "server.connect.scan.invalid": "To nie jest kod parowania MoruDesk. Zeskanuj kod pokazany przez sparowanie opencode.",
+   "server.connect.camera": "Łączenie aparatu",
+   "server.connect.camera.starting": "Otwieranie kamery…",
+   "server.connect.mixedContent":
+@@ -1115,7 +1115,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Nie można połączyć się z {{url}}. Sprawdź, czy to urządzenie ma dostęp do serwera, i spróbuj ponownie.",
+   "server.connect.link.legacy":
+-    "Ten kod parowania pochodzi ze starszej wersji OpenCode. Zaktualizuj OpenCode na serwerze, a następnie ponownie uruchom opencode pair.",
++    "Ten kod parowania pochodzi ze starszej wersji MoruDesk. Zaktualizuj MoruDesk na serwerze, a następnie ponownie uruchom opencode pair.",
+   "server.connect.camera.native": "Ta strona nie może używać kamery przez HTTP. Wklej link parowania powyżej.",
+   "dialog.server.signedOut":
+     "Twoje logowanie do tego serwera jest już nieważne. Wklej nowy link parowania lub wprowadź hasło serwera.",
+diff --git a/packages/app/src/runtime/i18n/ro.ts b/packages/app/src/runtime/i18n/ro.ts
+index 9440ab70..7d06031e 100644
+--- a/packages/app/src/runtime/i18n/ro.ts
++++ b/packages/app/src/runtime/i18n/ro.ts
+@@ -679,7 +679,7 @@ export const dict = {
+   "settings.about.firstPublished": "Prima dată publicată în Missouri, SUA",
+   "settings.about.firstIllustrated": "Ilustrat pentru prima dată la Londra, Anglia",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agentul de codare open source",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode este o marcă înregistrată a Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Compoziție în Inter și OpenMono",
+   "settings.about.tagline": "AI nu poate construi un software grozav fără tine",
+@@ -725,7 +725,7 @@ export const dict = {
+   "server.connect.failed": "Nu s-a putut conecta. Verificați adresa serverului și parola, apoi încercați din nou.",
+   "server.connect.scan": "Scanează codul QR",
+   "server.connect.scan.description": "Îndreptați camera către codul QR afișat de opencode pair.",
+-  "server.connect.scan.invalid": "Acesta nu este un cod de asociere OpenCode. Scanați codul afișat de opencode pair.",
++  "server.connect.scan.invalid": "Acesta nu este un cod de asociere MoruDesk. Scanați codul afișat de opencode pair.",
+   "server.connect.camera": "Împerecherea camerei",
+   "server.connect.camera.starting": "Deschiderea camerei…",
+   "server.connect.mixedContent":
+@@ -1094,7 +1094,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} nu a putut fi accesat. Verifică dacă acest dispozitiv poate accesa serverul, apoi încearcă din nou.",
+   "server.connect.link.legacy":
+-    "Acest cod de asociere provine dintr-o versiune mai veche de OpenCode. Actualizează OpenCode pe server, apoi rulează din nou opencode pair.",
++    "Acest cod de asociere provine dintr-o versiune mai veche de MoruDesk. Actualizează MoruDesk pe server, apoi rulează din nou opencode pair.",
+   "server.connect.camera.native":
+     "Această pagină nu poate folosi camera prin HTTP. Lipește linkul de asociere mai sus.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ru.ts b/packages/app/src/runtime/i18n/ru.ts
+index b188d775..2bd0e142 100644
+--- a/packages/app/src/runtime/i18n/ru.ts
++++ b/packages/app/src/runtime/i18n/ru.ts
+@@ -748,7 +748,7 @@ export const dict = {
+   "settings.about.firstPublished": "Впервые опубликовано в Миссури, США.",
+   "settings.about.firstIllustrated": "Впервые показано в Лондоне, Англия.",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агент кодирования с открытым исходным кодом.",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode является зарегистрированной торговой маркой Anomaly Innovations, Inc..",
+   "settings.about.typeset": "Набор в Inter и OpenMono",
+   "settings.about.tagline": "AI не сможет создать отличное программное обеспечение без вас",
+@@ -807,7 +807,7 @@ export const dict = {
+   "server.connect.failed": "Не удалось подключиться. Проверьте адрес сервера и пароль, затем попробуйте снова.",
+   "server.connect.scan": "Сканировать QR-код",
+   "server.connect.scan.description": "Наведите камеру на QR-код, показанный парой opencode.",
+-  "server.connect.scan.invalid": "Это не код пары OpenCode. Сканируйте код, показанный парой opencode.",
++  "server.connect.scan.invalid": "Это не код пары MoruDesk. Сканируйте код, показанный парой opencode.",
+   "server.connect.camera": "Сопряжение камеры",
+   "server.connect.camera.starting": "Открытие камеры…",
+   "server.connect.mixedContent":
+@@ -1168,7 +1168,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Не удалось подключиться к {{url}}. Проверьте, что это устройство может достучаться до сервера, и повторите попытку.",
+   "server.connect.link.legacy":
+-    "Этот код сопряжения из старой версии OpenCode. Обновите OpenCode на сервере, затем снова выполните opencode pair.",
++    "Этот код сопряжения из старой версии MoruDesk. Обновите MoruDesk на сервере, затем снова выполните opencode pair.",
+   "server.connect.camera.native": "Эта страница не может использовать камеру по HTTP. Вставьте ссылку сопряжения выше.",
+   "dialog.server.signedOut":
+     "Ваш вход на этот сервер больше не действителен. Вставьте новую ссылку сопряжения или введите пароль сервера.",
+diff --git a/packages/app/src/runtime/i18n/si.ts b/packages/app/src/runtime/i18n/si.ts
+index a83dc89d..03df836c 100644
+--- a/packages/app/src/runtime/i18n/si.ts
++++ b/packages/app/src/runtime/i18n/si.ts
+@@ -672,7 +672,7 @@ export const dict = {
+   "settings.about.firstPublished": "මුලින්ම ඇමරිකා එක්සත් ජනපදයේ මිසූරිහි ප්‍රකාශයට පත් කරන ලදී",
+   "settings.about.firstIllustrated": "මුලින්ම එංගලන්තයේ ලන්ඩන්හි රූප සටහන් කරන ලදී",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, විවෘත මූලාශ්‍ර කේතකරණ නියෝජිතයා",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode යනු Anomaly Innovations, Inc. හි ලියාපදිංචි වෙළඳ ලකුණකි.",
+   "settings.about.typeset": "Inter සහ OpenMono අකුරුවලින් සකසා ඇත",
+   "settings.about.tagline": "ඔබ නොමැතිව AI හට විශිෂ්ට මෘදුකාංග තැනිය නොහැක",
+@@ -727,7 +727,7 @@ export const dict = {
+   "server.connect.scan": "QR කේතය පරිලෝකනය කරන්න",
+   "server.connect.scan.description": "opencode pair මගින් පෙන්වන QR කේතය වෙත ඔබේ කැමරාව යොමු කරන්න.",
+   "server.connect.scan.invalid":
+-    "මෙය OpenCode යුගල කිරීමේ කේතයක් නොවේ. opencode pair මගින් පෙන්වන කේතය පරිලෝකනය කරන්න.",
++    "මෙය MoruDesk යුගල කිරීමේ කේතයක් නොවේ. opencode pair මගින් පෙන්වන කේතය පරිලෝකනය කරන්න.",
+   "server.connect.camera": "කැමරාව යුගල කිරීම",
+   "server.connect.camera.starting": "කැමරාව විවෘත කරමින්...",
+   "server.connect.mixedContent":
+@@ -1077,7 +1077,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} වෙත ළඟා විය නොහැකි විය. මෙම උපාංගයට සේවාදායකය වෙත ළඟා විය හැකි බව පරීක්ෂා කර, නැවත උත්සාහ කරන්න.",
+   "server.connect.link.legacy":
+-    "මෙම යුගල කිරීමේ කේතය OpenCode හි පැරණි අනුවාදයකින්. සේවාදායකයේ OpenCode යාවත්කාලීන කර, opencode pair නැවත ධාවනය කරන්න.",
++    "මෙම යුගල කිරීමේ කේතය MoruDesk හි පැරණි අනුවාදයකින්. සේවාදායකයේ MoruDesk යාවත්කාලීන කර, opencode pair නැවත ධාවනය කරන්න.",
+   "server.connect.camera.native": "මෙම පිටුවට HTTP හරහා කැමරාව භාවිතා කළ නොහැක. ඉහත යුගල කිරීමේ සබැඳිය අලවන්න.",
+   "dialog.server.signedOut":
+     "මෙම සේවාදායකය සඳහා ඔබගේ පිවිසුම තවදුරටත් වලංගු නොවේ. නව යුගල කිරීමේ සබැඳියක් අලවන්න, නැතහොත් සේවාදායක මුරපදය ඇතුළත් කරන්න.",
+diff --git a/packages/app/src/runtime/i18n/sk.ts b/packages/app/src/runtime/i18n/sk.ts
+index 2ce4e5a2..74d924a4 100644
+--- a/packages/app/src/runtime/i18n/sk.ts
++++ b/packages/app/src/runtime/i18n/sk.ts
+@@ -699,7 +699,7 @@ export const dict = {
+   "settings.about.firstPublished": "Prvýkrát publikované v Missouri, USA",
+   "settings.about.firstIllustrated": "Prvýkrát ilustrovaný v Londýne, Anglicko",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, kódovací agent s otvoreným zdrojovým kódom",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode je registrovaná ochranná známka spoločnosti Anomaly Innovations, Inc.",
+   "settings.about.typeset": "typová súprava v Inter a OpenMono",
+   "settings.about.tagline": "AI nedokáže vytvoriť skvelý softvér bez vás",
+@@ -750,7 +750,7 @@ export const dict = {
+   "server.connect.failed": "Nepodarilo sa pripojiť. Skontrolujte adresu servera a heslo a skúste znova.",
+   "server.connect.scan": "Naskenujte QR kód",
+   "server.connect.scan.description": "Namierte kameru na QR kód zobrazený pomocou opencode pair.",
+-  "server.connect.scan.invalid": "Toto nie je párovací kód OpenCode. Naskenujte kód zobrazený pomocou opencode pair.",
++  "server.connect.scan.invalid": "Toto nie je párovací kód MoruDesk. Naskenujte kód zobrazený pomocou opencode pair.",
+   "server.connect.camera": "Párovacia kamera",
+   "server.connect.camera.starting": "Otvorenie kamery…",
+   "server.connect.mixedContent":
+@@ -1103,7 +1103,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Adresa {{url}} nie je dostupná. Skontrolujte, či sa toto zariadenie dostane k serveru, a skúste to znova.",
+   "server.connect.link.legacy":
+-    "Tento párovací kód pochádza zo staršej verzie OpenCode. Aktualizujte OpenCode na serveri a potom znova spustite opencode pair.",
++    "Tento párovací kód pochádza zo staršej verzie MoruDesk. Aktualizujte MoruDesk na serveri a potom znova spustite opencode pair.",
+   "server.connect.camera.native": "Táto stránka nemôže cez HTTP používať kameru. Vložte párovací odkaz vyššie.",
+   "dialog.server.signedOut":
+     "Vaše prihlásenie k tomuto serveru už nie je platné. Vložte nový párovací odkaz alebo zadajte heslo servera.",
+diff --git a/packages/app/src/runtime/i18n/sl.ts b/packages/app/src/runtime/i18n/sl.ts
+index 351a1cdd..d36e6aec 100644
+--- a/packages/app/src/runtime/i18n/sl.ts
++++ b/packages/app/src/runtime/i18n/sl.ts
+@@ -698,7 +698,7 @@ export const dict = {
+   "settings.about.firstPublished": "Prvič objavljeno v Missouriju, ZDA",
+   "settings.about.firstIllustrated": "Prvič ilustrirano v Londonu v Angliji",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, odprtokodni agent za kodiranje",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode je registrirana blagovna znamka Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Vrsta v Inter in OpenMono",
+   "settings.about.tagline": "AI ne more zgraditi odlične programske opreme brez vas",
+@@ -750,7 +750,7 @@ export const dict = {
+     "Povezave ni bilo mogoče vzpostaviti. Preverite naslov strežnika in geslo ter poskusite znova.",
+   "server.connect.scan": "Skeniraj QR kodo",
+   "server.connect.scan.description": "Usmerite kamero na QR kodo, ki jo prikaže opencode pair.",
+-  "server.connect.scan.invalid": "To ni OpenCode paritna koda. Skenirajte kodo, ki jo prikaže opencode pair.",
++  "server.connect.scan.invalid": "To ni MoruDesk paritna koda. Skenirajte kodo, ki jo prikaže opencode pair.",
+   "server.connect.camera": "Paritvena kamera",
+   "server.connect.camera.starting": "Odpiranje kamere…",
+   "server.connect.mixedContent":
+@@ -1103,7 +1103,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} ni dosegljiv. Preverite, ali ta naprava lahko doseže strežnik, in poskusite znova.",
+   "server.connect.link.legacy":
+-    "Ta koda za seznanjanje je iz starejše različice OpenCode. Posodobite OpenCode na strežniku in znova zaženite opencode pair.",
++    "Ta koda za seznanjanje je iz starejše različice MoruDesk. Posodobite MoruDesk na strežniku in znova zaženite opencode pair.",
+   "server.connect.camera.native":
+     "Ta stran prek HTTP ne more uporabljati kamere. Zgoraj prilepite povezavo za seznanjanje.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/sq.ts b/packages/app/src/runtime/i18n/sq.ts
+index 7d931534..91405c26 100644
+--- a/packages/app/src/runtime/i18n/sq.ts
++++ b/packages/app/src/runtime/i18n/sq.ts
+@@ -673,7 +673,7 @@ export const dict = {
+   "settings.about.firstPublished": "Botuar për herë të parë në Misuri, SHBA",
+   "settings.about.firstIllustrated": "Ilustruar për herë të parë në Londër, Angli",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, agjenti kodues me burim të hapur",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode është një markë e regjistruar e Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Llojet në Inter dhe OpenMono",
+   "settings.about.tagline": "AI nuk mund të ndërtojë softuer të shkëlqyeshëm, pa ju",
+@@ -717,7 +717,7 @@ export const dict = {
+     "Nuk mund të lidhej. Kontrolloni adresën dhe fjalëkalimin e serverit, më pas provoni përsëri.",
+   "server.connect.scan": "Skanoni kodin QR",
+   "server.connect.scan.description": "Drejtoje kamerën drejt kodit QR të treguar nga opencode pair.",
+-  "server.connect.scan.invalid": "Ky nuk është një kod çiftimi OpenCode. Skanoni kodin e treguar nga opencode pair.",
++  "server.connect.scan.invalid": "Ky nuk është një kod çiftimi MoruDesk. Skanoni kodin e treguar nga opencode pair.",
+   "server.connect.camera": "Çiftimi i kamerës",
+   "server.connect.camera.starting": "Hapja e kamerës…",
+   "server.connect.mixedContent":
+@@ -1078,7 +1078,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} nuk u arrit. Kontrolloni që kjo pajisje mund të arrijë serverin, pastaj provoni sërish.",
+   "server.connect.link.legacy":
+-    "Ky kod çiftimi është nga një version më i vjetër i OpenCode. Përditësoni OpenCode në server, pastaj ekzekutoni sërish opencode pair.",
++    "Ky kod çiftimi është nga një version më i vjetër i MoruDesk. Përditësoni MoruDesk në server, pastaj ekzekutoni sërish opencode pair.",
+   "server.connect.camera.native":
+     "Kjo faqe nuk mund të përdorë kamerën përmes HTTP. Ngjitni lidhjen e çiftimit më lart.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/sr.ts b/packages/app/src/runtime/i18n/sr.ts
+index 82019927..5e6a8c01 100644
+--- a/packages/app/src/runtime/i18n/sr.ts
++++ b/packages/app/src/runtime/i18n/sr.ts
+@@ -686,7 +686,7 @@ export const dict = {
+   "settings.about.firstPublished": "Први пут објављено у Мисурију, САД",
+   "settings.about.firstIllustrated": "Први пут илустрован у Лондону, Енглеска",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агент за кодирање отвореног кода",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode је регистровани заштитни знак Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Откуцано у Inter и OpenMono",
+   "settings.about.tagline": "AI не може да направи одличан софтвер без вас",
+@@ -738,7 +738,7 @@ export const dict = {
+   "server.connect.failed": "Није могуће повезати се. Проверите адресу сервера и лозинку, па покушајте поново.",
+   "server.connect.scan": "Скенирај QR код",
+   "server.connect.scan.description": "Усмерите камеру на QR код који приказује opencode pair.",
+-  "server.connect.scan.invalid": "Ово није OpenCode код за повезивање. Скенирајте код који приказује opencode pair.",
++  "server.connect.scan.invalid": "Ово није MoruDesk код за повезивање. Скенирајте код који приказује opencode pair.",
+   "server.connect.camera": "Камера за упаривање",
+   "server.connect.camera.starting": "Отварање камере…",
+   "server.connect.mixedContent":
+@@ -1088,7 +1088,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Није могуће приступити {{url}}. Проверите да ли овај уређај може да приступи серверу, па покушајте поново.",
+   "server.connect.link.legacy":
+-    "Овај код за упаривање је из старије верзије OpenCode. Ажурирајте OpenCode на серверу, па поново покрените opencode pair.",
++    "Овај код за упаривање је из старије верзије MoruDesk. Ажурирајте MoruDesk на серверу, па поново покрените opencode pair.",
+   "server.connect.camera.native":
+     "Ова страница не може да користи камеру преко HTTP. Налепите везу за упаривање изнад.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/sv.ts b/packages/app/src/runtime/i18n/sv.ts
+index a0790005..fa8e1d5e 100644
+--- a/packages/app/src/runtime/i18n/sv.ts
++++ b/packages/app/src/runtime/i18n/sv.ts
+@@ -24,7 +24,7 @@ export const dict = {
+   "server.connect.failed": "Kunde inte ansluta. Kontrollera serveradressen och lösenordet och försök sedan igen.",
+   "server.connect.scan": "Skanna QR-koden",
+   "server.connect.scan.description": "Rikta kameran mot QR-koden som visas av opencode pair.",
+-  "server.connect.scan.invalid": "Detta är inte en OpenCode parningskod. Skanna koden som visas av opencode pair.",
++  "server.connect.scan.invalid": "Detta är inte en MoruDesk parningskod. Skanna koden som visas av opencode pair.",
+   "server.connect.camera": "Para ihop kamera",
+   "server.connect.camera.starting": "Öppnar kameran...",
+   "server.connect.mixedContent":
+@@ -145,7 +145,7 @@ export const dict = {
+   "settings.about.firstPublished": "Först publicerad i Missouri, USA",
+   "settings.about.firstIllustrated": "Först illustrerad i London, England",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, kodningsagenten med öppen källkod",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode är ett registrerat varumärke som tillhör Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Satt med Inter och OpenMono",
+   "settings.about.tagline": "AI kan inte bygga fantastisk programvara utan dig",
+@@ -1077,7 +1077,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Det gick inte att nå {{url}}. Kontrollera att den här enheten når servern och försök sedan igen.",
+   "server.connect.link.legacy":
+-    "Den här parningskoden kommer från en äldre version av OpenCode. Uppdatera OpenCode på servern och kör sedan opencode pair igen.",
++    "Den här parningskoden kommer från en äldre version av MoruDesk. Uppdatera MoruDesk på servern och kör sedan opencode pair igen.",
+   "server.connect.camera.native": "Den här sidan kan inte använda kameran över HTTP. Klistra in parningslänken ovan.",
+   "dialog.server.signedOut":
+     "Din inloggning för den här servern är inte längre giltig. Klistra in en ny parningslänk eller ange serverns lösenord.",
+diff --git a/packages/app/src/runtime/i18n/tg.ts b/packages/app/src/runtime/i18n/tg.ts
+index 85b6b772..ecc63659 100644
+--- a/packages/app/src/runtime/i18n/tg.ts
++++ b/packages/app/src/runtime/i18n/tg.ts
+@@ -676,7 +676,7 @@ export const dict = {
+   "settings.about.firstPublished": "Бори аввал дар Миссури, ИМА нашр шудааст",
+   "settings.about.firstIllustrated": "Бори аввал дар Лондон, Англия мусаввар шудааст",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агенти рамзнависии манбаи кушода",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode тамғаи тиҷории бақайдгирифтаи Anomaly Innovations, Inc. мебошад.",
+   "settings.about.typeset": "Бо Inter ва OpenMono ҳуруфчинӣ шудааст",
+   "settings.about.tagline": "AI бе шумо нармафзори олӣ сохта наметавонад",
+@@ -730,7 +730,7 @@ export const dict = {
+   "server.connect.scan": "Рамзи QR-ро скан кунед",
+   "server.connect.scan.description": "Камераро ба рамзи QR, ки opencode pair нишон медиҳад, равона кунед.",
+   "server.connect.scan.invalid":
+-    "Ин рамзи ҷуфткунии OpenCode нест. Рамзеро, ки opencode pair нишон медиҳад, скан кунед.",
++    "Ин рамзи ҷуфткунии MoruDesk нест. Рамзеро, ки opencode pair нишон медиҳад, скан кунед.",
+   "server.connect.camera": "Камераи ҷуфткунӣ",
+   "server.connect.camera.starting": "Кушодани камера…",
+   "server.connect.mixedContent":
+@@ -1087,7 +1087,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Ба {{url}} расида натавонист. Санҷед, ки ин дастгоҳ ба сервер дастрасӣ дорад, баъд аз нав кӯшиш кунед.",
+   "server.connect.link.legacy":
+-    "Ин рамзи ҷуфткунӣ аз версияи кӯҳнаи OpenCode аст. OpenCode-ро дар сервер навсозӣ кунед, баъд opencode pair-ро аз нав иҷро кунед.",
++    "Ин рамзи ҷуфткунӣ аз версияи кӯҳнаи MoruDesk аст. MoruDesk-ро дар сервер навсозӣ кунед, баъд opencode pair-ро аз нав иҷро кунед.",
+   "server.connect.camera.native":
+     "Ин саҳифа камераро тавассути HTTP истифода бурда наметавонад. Пайванди ҷуфткуниро дар боло гузоред.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/th.ts b/packages/app/src/runtime/i18n/th.ts
+index 62b3f36d..7e47ae12 100644
+--- a/packages/app/src/runtime/i18n/th.ts
++++ b/packages/app/src/runtime/i18n/th.ts
+@@ -733,7 +733,7 @@ export const dict = {
+   "settings.about.firstPublished": "ตีพิมพ์ครั้งแรกในรัฐมิสซูรี สหรัฐอเมริกา",
+   "settings.about.firstIllustrated": "ภาพประกอบครั้งแรกในลอนดอน ประเทศอังกฤษ",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode เอเจนต์การเข้ารหัสโอเพ่นซอร์ส",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode เป็นเครื่องหมายการค้าจดทะเบียนของ Anomaly Innovations, Inc.",
+   "settings.about.typeset": "เรียงพิมพ์ใน Inter และ OpenMono",
+   "settings.about.tagline": "AI ไม่สามารถสร้างซอฟต์แวร์ที่ยอดเยี่ยมได้หากไม่มีคุณ",
+@@ -784,7 +784,7 @@ export const dict = {
+   "server.connect.failed": "ไม่สามารถเชื่อมต่อได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์และรหัสผ่าน จากนั้นลองใหม่อีกครั้ง",
+   "server.connect.scan": "สแกนรหัส QR",
+   "server.connect.scan.description": "ชี้กล้องของคุณไปที่รหัส QR ที่แสดงโดยการจับคู่ opencode",
+-  "server.connect.scan.invalid": "นี่ไม่ใช่รหัสจับคู่ OpenCode สแกนรหัสที่แสดงโดย opencode pair",
++  "server.connect.scan.invalid": "นี่ไม่ใช่รหัสจับคู่ MoruDesk สแกนรหัสที่แสดงโดย opencode pair",
+   "server.connect.camera": "กำลังจับคู่กล้อง",
+   "server.connect.camera.starting": "กำลังเปิดกล้อง…",
+   "server.connect.mixedContent": "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ HTTP จากหน้า HTTPS ใช้ที่อยู่เซิร์ฟเวอร์ HTTPS แทน",
+@@ -1111,7 +1111,7 @@ export const dict = {
+   "server.connect.link.expired": "ลิงก์จับคู่นี้หมดอายุหรือถูกใช้ไปแล้ว รัน opencode pair เพื่อรับลิงก์ใหม่",
+   "server.connect.link.unreachable": "เข้าถึง {{url}} ไม่ได้ ตรวจสอบว่าอุปกรณ์นี้เข้าถึงเซิร์ฟเวอร์ได้ แล้วลองอีกครั้ง",
+   "server.connect.link.legacy":
+-    "รหัสจับคู่นี้มาจาก OpenCode เวอร์ชันเก่า อัปเดต OpenCode บนเซิร์ฟเวอร์ แล้วรัน opencode pair อีกครั้ง",
++    "รหัสจับคู่นี้มาจาก MoruDesk เวอร์ชันเก่า อัปเดต MoruDesk บนเซิร์ฟเวอร์ แล้วรัน opencode pair อีกครั้ง",
+   "server.connect.camera.native": "หน้านี้ใช้กล้องผ่าน HTTP ไม่ได้ วางลิงก์จับคู่ด้านบน",
+   "dialog.server.signedOut":
+     "การลงชื่อเข้าใช้เซิร์ฟเวอร์นี้ไม่ถูกต้องอีกต่อไป วางลิงก์จับคู่ใหม่ หรือป้อนรหัสผ่านเซิร์ฟเวอร์",
+diff --git a/packages/app/src/runtime/i18n/tk.ts b/packages/app/src/runtime/i18n/tk.ts
+index 38ec444d..5f7afae2 100644
+--- a/packages/app/src/runtime/i18n/tk.ts
++++ b/packages/app/src/runtime/i18n/tk.ts
+@@ -671,7 +671,7 @@ export const dict = {
+   "settings.about.firstPublished": "Ilkinji gezek Missuri, ABŞ-da neşir edildi",
+   "settings.about.firstIllustrated": "Ilkinji gezek London, Angliýada suratlandyryldy",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, açyk çeşmeli kodlaşdyrma agenti",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode Anomaly Innovations, Inc. kompaniýasynyň bellige alnan söwda nyşanydyr.",
+   "settings.about.typeset": "Inter we OpenMono bilen düzüldi",
+   "settings.about.tagline": "AI sizsiz ajaýyp programma üpjünçiligini döredip bilmez",
+@@ -724,7 +724,7 @@ export const dict = {
+   "server.connect.failed": "Birikip bilmedim Serweriň salgysyny we parolyny barlaň, soňra gaýtadan synanyşyň.",
+   "server.connect.scan": "QR koduny skanirläň",
+   "server.connect.scan.description": "Kamerany opencode pair görkezýän QR koda gönükdiriň.",
+-  "server.connect.scan.invalid": "Bu OpenCode jübütleme kody däl. opencode pair görkezýän kody skanirläň.",
++  "server.connect.scan.invalid": "Bu MoruDesk jübütleme kody däl. opencode pair görkezýän kody skanirläň.",
+   "server.connect.camera": "Jübüt kamera",
+   "server.connect.camera.starting": "Kamerany açmak…",
+   "server.connect.mixedContent":
+@@ -1067,7 +1067,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} salgysyna ýetip bolmady. Bu enjamyň serwere ýetip bilýändigini barlaň, soňra täzeden synanyşyň.",
+   "server.connect.link.legacy":
+-    "Bu jübütleme kody OpenCode-yň köne wersiýasyndan. Serwerde OpenCode-y täzeläň, soňra opencode pair-y gaýtadan işlediň.",
++    "Bu jübütleme kody MoruDesk-yň köne wersiýasyndan. Serwerde MoruDesk-y täzeläň, soňra opencode pair-y gaýtadan işlediň.",
+   "server.connect.camera.native":
+     "Bu sahypa HTTP arkaly kamerany ulanyp bilmeýär. Jübütleme baglanyşygyny ýokarda ýelmäň.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/tr.ts b/packages/app/src/runtime/i18n/tr.ts
+index 8b109235..b14779f9 100644
+--- a/packages/app/src/runtime/i18n/tr.ts
++++ b/packages/app/src/runtime/i18n/tr.ts
+@@ -748,7 +748,7 @@ export const dict = {
+   "settings.about.firstPublished": "İlk olarak Missouri, ABD'de yayınlandı",
+   "settings.about.firstIllustrated": "İlk kez Londra, İngiltere'de resmedildi",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, açık kaynak kodlama aracısı",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc.'in tescilli ticari markasıdır.",
+   "settings.about.typeset": "Inter ve OpenMono'da dizgi",
+   "settings.about.tagline": "Yapay zeka siz olmadan mükemmel yazılım geliştiremez",
+@@ -791,7 +791,7 @@ export const dict = {
+   "server.connect.scan": "QR kodunu tarayın",
+   "server.connect.scan.description": "Kameranızı opencode pair tarafından gösterilen QR koduna doğrultun.",
+   "server.connect.scan.invalid":
+-    "Bu bir OpenCode eşleştirme kodu değildir. opencode pair tarafından gösterilen kodu tarayın.",
++    "Bu bir MoruDesk eşleştirme kodu değildir. opencode pair tarafından gösterilen kodu tarayın.",
+   "server.connect.camera": "Kamera eşleniyor",
+   "server.connect.camera.starting": "Kamera açılıyor…",
+   "server.connect.mixedContent":
+@@ -1148,7 +1148,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} adresine ulaşılamadı. Bu cihazın sunucuya erişebildiğini kontrol edip tekrar deneyin.",
+   "server.connect.link.legacy":
+-    "Bu eşleştirme kodu OpenCode'un eski bir sürümüne ait. Sunucudaki OpenCode'u güncelleyip opencode pair komutunu yeniden çalıştırın.",
++    "Bu eşleştirme kodu MoruDesk'un eski bir sürümüne ait. Sunucudaki MoruDesk'u güncelleyip opencode pair komutunu yeniden çalıştırın.",
+   "server.connect.camera.native":
+     "Bu sayfa HTTP üzerinden kamerayı kullanamaz. Eşleştirme bağlantısını yukarıya yapıştırın.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/uk.ts b/packages/app/src/runtime/i18n/uk.ts
+index 2cf18329..d9ff11b9 100644
+--- a/packages/app/src/runtime/i18n/uk.ts
++++ b/packages/app/src/runtime/i18n/uk.ts
+@@ -754,7 +754,7 @@ export const dict = {
+   "settings.about.firstPublished": "Уперше видано в Міссурі, США",
+   "settings.about.firstIllustrated": "Уперше проілюстровано в Лондоні, Англія",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, агент кодування з відкритим кодом",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode є зареєстрованою торговою маркою Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Набрано шрифтами Inter та OpenMono",
+   "settings.about.tagline": "AI не може створити чудове програмне забезпечення без вас",
+@@ -807,7 +807,7 @@ export const dict = {
+   "server.connect.failed": "Не вдалося підключитися. Перевірте адресу сервера та пароль, потім повторіть спробу.",
+   "server.connect.scan": "Сканувати QR-код",
+   "server.connect.scan.description": "Наведіть камеру на QR-код, показаний opencode pair.",
+-  "server.connect.scan.invalid": "Це не код підключення OpenCode. Відскануйте код, показаний opencode pair.",
++  "server.connect.scan.invalid": "Це не код підключення MoruDesk. Відскануйте код, показаний opencode pair.",
+   "server.connect.camera": "Камера для сполучення",
+   "server.connect.camera.starting": "Відкриваємо камеру…",
+   "server.connect.mixedContent":
+@@ -1159,7 +1159,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Не вдалося зв’язатися з {{url}}. Переконайтеся, що цей пристрій має доступ до сервера, і спробуйте ще раз.",
+   "server.connect.link.legacy":
+-    "Цей код сполучення зі старішої версії OpenCode. Оновіть OpenCode на сервері, потім знову виконайте opencode pair.",
++    "Цей код сполучення зі старішої версії MoruDesk. Оновіть MoruDesk на сервері, потім знову виконайте opencode pair.",
+   "server.connect.camera.native":
+     "Ця сторінка не може використовувати камеру через HTTP. Вставте посилання для сполучення вище.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/ur.ts b/packages/app/src/runtime/i18n/ur.ts
+index 16adcde3..115594ba 100644
+--- a/packages/app/src/runtime/i18n/ur.ts
++++ b/packages/app/src/runtime/i18n/ur.ts
+@@ -684,7 +684,7 @@ export const dict = {
+   "settings.about.firstPublished": "پہلی بار میزوری، امریکہ میں شائع ہوا",
+   "settings.about.firstIllustrated": "پہلی بار لندن، انگلینڈ میں مصور کیا گیا",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode، اوپن سورس کوڈنگ ایجنٹ",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode، Anomaly Innovations, Inc. کا رجسٹرڈ ٹریڈ مارک ہے۔",
+   "settings.about.typeset": "Inter اور OpenMono میں ٹائپ سیٹ",
+   "settings.about.tagline": "آپ کے بغیر AI بہترین سافٹ ویئر نہیں بنا سکتا",
+@@ -738,7 +738,7 @@ export const dict = {
+   "server.connect.scan": "QR کوڈ اسکین کریں۔",
+   "server.connect.scan.description": "اپنے کیمرے کو اوپن کوڈ پیئر کے ذریعے دکھائے گئے QR کوڈ کی طرف پوائنٹ کریں۔",
+   "server.connect.scan.invalid":
+-    "یہ OpenCode جوڑا بنانے والا کوڈ نہیں ہے۔ اوپن کوڈ جوڑی کے ذریعہ دکھائے گئے کوڈ کو اسکین کریں۔",
++    "یہ MoruDesk جوڑا بنانے والا کوڈ نہیں ہے۔ اوپن کوڈ جوڑی کے ذریعہ دکھائے گئے کوڈ کو اسکین کریں۔",
+   "server.connect.camera": "کیمرہ جوڑنا",
+   "server.connect.camera.starting": "کیمرہ کھل رہا ہے…",
+   "server.connect.mixedContent":
+@@ -1088,7 +1088,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "⁨{{url}}⁩ تک رسائی نہیں ہو سکی۔ چیک کریں کہ یہ ڈیوائس سرور تک پہنچ سکتی ہے، پھر دوبارہ کوشش کریں۔",
+   "server.connect.link.legacy":
+-    "جوڑنے کا یہ کوڈ OpenCode کے پرانے ورژن کا ہے۔ سرور پر OpenCode اپ ڈیٹ کریں، پھر دوبارہ opencode pair چلائیں۔",
++    "جوڑنے کا یہ کوڈ MoruDesk کے پرانے ورژن کا ہے۔ سرور پر MoruDesk اپ ڈیٹ کریں، پھر دوبارہ opencode pair چلائیں۔",
+   "server.connect.camera.native": "یہ صفحہ HTTP پر کیمرہ استعمال نہیں کر سکتا۔ اوپر جوڑنے کا لنک چسپاں کریں۔",
+   "dialog.server.signedOut":
+     "اس سرور کے لیے آپ کا سائن ان اب درست نہیں رہا۔ جوڑنے کا نیا لنک چسپاں کریں، یا سرور کا پاس ورڈ درج کریں۔",
+diff --git a/packages/app/src/runtime/i18n/uz.ts b/packages/app/src/runtime/i18n/uz.ts
+index 927a68de..2a95f172 100644
+--- a/packages/app/src/runtime/i18n/uz.ts
++++ b/packages/app/src/runtime/i18n/uz.ts
+@@ -677,7 +677,7 @@ export const dict = {
+   "settings.about.firstPublished": "Ilk bor Missuri, AQSHda nashr etilgan",
+   "settings.about.firstIllustrated": "Ilk bor London, Angliyada bezatilgan",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, ochiq manbali kodlash agenti",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode — Anomaly Innovations, Inc. kompaniyasining ro‘yxatdan o‘tgan savdo belgisi.",
+   "settings.about.typeset": "Inter va OpenMono shriftlarida terilgan",
+   "settings.about.tagline": "Sizsiz AI ajoyib dasturiy ta’minot yarata olmaydi",
+@@ -729,7 +729,7 @@ export const dict = {
+   "server.connect.failed": "Ulanib bo‘lmadi. Server manzili va parolni tekshiring, keyin qayta urinib ko'ring.",
+   "server.connect.scan": "QR kodini skanerlang",
+   "server.connect.scan.description": "Kamerani opencode pair koʻrsatgan QR kodga qarating.",
+-  "server.connect.scan.invalid": "Bu OpenCode ulash kodi emas. opencode pair koʻrsatgan kodni skanerlang.",
++  "server.connect.scan.invalid": "Bu MoruDesk ulash kodi emas. opencode pair koʻrsatgan kodni skanerlang.",
+   "server.connect.camera": "Kamerani ulash",
+   "server.connect.camera.starting": "Kamera ochilmoqda…",
+   "server.connect.mixedContent":
+@@ -1085,7 +1085,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "{{url}} ga ulanib bo‘lmadi. Ushbu qurilma serverga ulana olishini tekshiring, so‘ng qayta urinib ko‘ring.",
+   "server.connect.link.legacy":
+-    "Bu ulash kodi OpenCode’ning eski versiyasidan. Serverda OpenCode’ni yangilang, so‘ng opencode pair buyrug‘ini qayta ishga tushiring.",
++    "Bu ulash kodi MoruDesk’ning eski versiyasidan. Serverda MoruDesk’ni yangilang, so‘ng opencode pair buyrug‘ini qayta ishga tushiring.",
+   "server.connect.camera.native":
+     "Bu sahifa HTTP orqali kameradan foydalana olmaydi. Yuqoridagi ulash havolasini joylashtiring.",
+   "dialog.server.signedOut":
+diff --git a/packages/app/src/runtime/i18n/vi.ts b/packages/app/src/runtime/i18n/vi.ts
+index e9baa131..83d6154a 100644
+--- a/packages/app/src/runtime/i18n/vi.ts
++++ b/packages/app/src/runtime/i18n/vi.ts
+@@ -682,7 +682,7 @@ export const dict = {
+   "settings.about.firstPublished": "Xuất bản lần đầu ở Missouri, Mỹ",
+   "settings.about.firstIllustrated": "Minh họa đầu tiên ở London, Anh",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode, tác nhân mã hóa nguồn mở",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode là nhãn hiệu đã đăng ký của Anomaly Innovations, Inc.",
+   "settings.about.typeset": "Bộ sắp chữ trong Inter và OpenMono",
+   "settings.about.tagline": "AI không thể xây dựng phần mềm tuyệt vời nếu không có bạn",
+@@ -741,7 +741,7 @@ export const dict = {
+   "server.connect.scan": "Quét mã QR",
+   "server.connect.scan.description": "Hướng camera của bạn vào mã QR được hiển thị bởi lệnh opencode pair.",
+   "server.connect.scan.invalid":
+-    "Đây không phải mã ghép cặp của OpenCode. Hãy quét mã được hiển thị bởi lệnh opencode pair.",
++    "Đây không phải mã ghép cặp của MoruDesk. Hãy quét mã được hiển thị bởi lệnh opencode pair.",
+   "server.connect.camera": "Ghép cặp camera",
+   "server.connect.camera.starting": "Đang mở camera…",
+   "server.connect.mixedContent":
+@@ -1079,7 +1079,7 @@ export const dict = {
+   "server.connect.link.unreachable":
+     "Không thể kết nối tới {{url}}. Kiểm tra xem thiết bị này có kết nối được tới máy chủ không, sau đó thử lại.",
+   "server.connect.link.legacy":
+-    "Mã ghép cặp này từ phiên bản OpenCode cũ hơn. Cập nhật OpenCode trên máy chủ, sau đó chạy lại opencode pair.",
++    "Mã ghép cặp này từ phiên bản MoruDesk cũ hơn. Cập nhật MoruDesk trên máy chủ, sau đó chạy lại opencode pair.",
+   "server.connect.camera.native": "Trang này không thể dùng camera qua HTTP. Hãy dán liên kết ghép cặp ở trên.",
+   "dialog.server.signedOut":
+     "Thông tin đăng nhập của bạn cho máy chủ này không còn hợp lệ. Dán liên kết ghép cặp mới hoặc nhập mật khẩu máy chủ.",
+diff --git a/packages/app/src/runtime/i18n/zh.ts b/packages/app/src/runtime/i18n/zh.ts
+index 2112f75b..117ffcc1 100644
+--- a/packages/app/src/runtime/i18n/zh.ts
++++ b/packages/app/src/runtime/i18n/zh.ts
+@@ -730,7 +730,7 @@ export const dict = {
+   "settings.about.firstPublished": "首次在美国密苏里州发布",
+   "settings.about.firstIllustrated": "首次在英国伦敦展出",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode ，开源编码代理",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode是Anomaly Innovations, Inc.的注册商标。",
+   "settings.about.typeset": "Inter和OpenMono中的排版",
+   "settings.about.tagline": "没有您，人工智能无法构建出色的软件",
+@@ -780,7 +780,7 @@ export const dict = {
+   "server.connect.failed": "无法连接。请检查服务器地址和密码，然后重试。",
+   "server.connect.scan": "扫描二维码",
+   "server.connect.scan.description": "将摄像头对准 opencode pair 显示的二维码。",
+-  "server.connect.scan.invalid": "这不是 OpenCode 配对码。请扫描 opencode pair 显示的二维码。",
++  "server.connect.scan.invalid": "这不是 MoruDesk 配对码。请扫描 opencode pair 显示的二维码。",
+   "server.connect.camera": "正在配对摄像头",
+   "server.connect.camera.starting": "正在打开摄像头…",
+   "server.connect.mixedContent": "无法从 HTTPS 页面连接此 HTTP 服务器。请使用 HTTPS 服务器地址。",
+@@ -1091,7 +1091,7 @@ export const dict = {
+   "server.connect.scan.failed": "此浏览器无法读取二维码。请手动输入连接详情。",
+   "server.connect.link.expired": "此配对链接已过期或已被使用。请运行 opencode pair 获取新链接。",
+   "server.connect.link.unreachable": "无法访问 {{url}}。请检查此设备能否访问服务器，然后重试。",
+-  "server.connect.link.legacy": "此配对码来自旧版 OpenCode。请在服务器上更新 OpenCode，然后重新运行 opencode pair。",
++  "server.connect.link.legacy": "此配对码来自旧版 MoruDesk。请在服务器上更新 MoruDesk，然后重新运行 opencode pair。",
+   "server.connect.camera.native": "此页面无法通过 HTTP 使用摄像头。请在上方粘贴配对链接。",
+   "dialog.server.signedOut": "你在此服务器上的登录已失效。请粘贴新的配对链接，或输入服务器密码。",
+   "toast.permissions.autoaccept.project.title": "正在为此项目自动接受权限",
+diff --git a/packages/app/src/runtime/i18n/zht.ts b/packages/app/src/runtime/i18n/zht.ts
+index 79309216..12145103 100644
+--- a/packages/app/src/runtime/i18n/zht.ts
++++ b/packages/app/src/runtime/i18n/zht.ts
+@@ -723,7 +723,7 @@ export const dict = {
+   "settings.about.firstPublished": "首次在美國密蘇裏州發佈",
+   "settings.about.firstIllustrated": "首次在英國倫敦展出",
+   "settings.about.website": "www.opencode.ai",
+-  "settings.about.description": "OpenCode ，開源編碼代理",
++  "settings.about.description": "MoruDesk",
+   "settings.about.trademark": "OpenCode是Anomaly Innovations, Inc.的註冊商標。",
+   "settings.about.typeset": "Inter和OpenMono中的排版",
+   "settings.about.tagline": "如果沒有您， AI就無法構建出色的軟件",
+@@ -773,7 +773,7 @@ export const dict = {
+   "server.connect.failed": "無法連線。請檢查伺服器位址和密碼，然後重試。",
+   "server.connect.scan": "掃描 QR 碼",
+   "server.connect.scan.description": "將攝影機對準 opencode pair 顯示的 QR 碼。",
+-  "server.connect.scan.invalid": "這不是 OpenCode 配對碼。請掃描 opencode pair 顯示的 QR 碼。",
++  "server.connect.scan.invalid": "這不是 MoruDesk 配對碼。請掃描 opencode pair 顯示的 QR 碼。",
+   "server.connect.camera": "配對攝影機",
+   "server.connect.camera.starting": "正在開啟攝影機…",
+   "server.connect.mixedContent": "無法從 HTTPS 頁面連線至此 HTTP 伺服器。請改用 HTTPS 伺服器位址。",
+@@ -1087,7 +1087,7 @@ export const dict = {
+   "server.connect.scan.failed": "此瀏覽器無法讀取 QR 碼。請手動輸入你的連線資訊。",
+   "server.connect.link.expired": "此配對連結已過期或已被使用。請執行 opencode pair 取得新連結。",
+   "server.connect.link.unreachable": "無法連到 {{url}}。請確認此裝置可以連到伺服器，然後再試一次。",
+-  "server.connect.link.legacy": "此配對碼來自舊版 OpenCode。請在伺服器上更新 OpenCode，然後再次執行 opencode pair。",
++  "server.connect.link.legacy": "此配對碼來自舊版 MoruDesk。請在伺服器上更新 MoruDesk，然後再次執行 opencode pair。",
+   "server.connect.camera.native": "此頁面無法透過 HTTP 使用攝影機。請在上方貼上配對連結。",
+   "dialog.server.signedOut": "你在此伺服器的登入已失效。請貼上新的配對連結，或輸入伺服器密碼。",
+   "toast.permissions.autoaccept.project.title": "正在自動接受此專案的權限",
+diff --git a/packages/core/src/plugin/skill.ts b/packages/core/src/plugin/skill.ts
+index fafd672c..7f06a85c 100644
+--- a/packages/core/src/plugin/skill.ts
++++ b/packages/core/src/plugin/skill.ts
+@@ -21,9 +21,9 @@ export const OpencodeContent = opencodeContent
+ export const ReportContent = reportContent
+ 
+ export const OpencodeDescription =
+-  "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
++  "Use this skill for any question about MoruDesk itself (it is built on OpenCode, so OpenCode's docs apply), including how it works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."
+ const REPORT_DESCRIPTION =
+-  "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."
++  "Use when the user wants to report a MoruDesk issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue to MoruDesk's repository with GitHub CLI."
+ 
+ export const Plugin = define({
+   id: "opencode.skill",
+@@ -38,7 +38,7 @@ export const Plugin = define({
+       editor.add(
+         Skill.Info.make({
+           id: Skill.ID.make("opencode"),
+-          name: Skill.Name.make("OpenCode"),
++          name: Skill.Name.make("MoruDesk"),
+           description: OpencodeDescription,
+           path: AbsolutePath.make("skill://opencode/SKILL.md"),
+           // With opencode:// fetch, its API section points there instead of the `opencode api` command.
+diff --git a/packages/core/src/plugin/skill/opencode.md b/packages/core/src/plugin/skill/opencode.md
+index 726f45cb..d75e59f5 100644
+--- a/packages/core/src/plugin/skill/opencode.md
++++ b/packages/core/src/plugin/skill/opencode.md
+@@ -1,4 +1,6 @@
+-# OpenCode
++# MoruDesk
++
++MoruDesk is built on OpenCode, so OpenCode's docs describe how it works. When you answer the user, call the app MoruDesk.
+ 
+ This is an index of core OpenCode concepts. Before answering a question or
+ editing config, fetch the linked page at <https://opencode.ai/docs/> and use it
+diff --git a/packages/core/src/plugin/skill/report.md b/packages/core/src/plugin/skill/report.md
+index 196cbc43..fd95b9be 100644
+--- a/packages/core/src/plugin/skill/report.md
++++ b/packages/core/src/plugin/skill/report.md
+@@ -4,23 +4,23 @@
+   content.
+ -->
+ 
+-# Report an opencode Issue
++# Report a MoruDesk Issue
+ 
+-Use this skill when the user wants to report an opencode issue or bug. Your job
++Use this skill when the user wants to report a MoruDesk issue or bug. The repository is public: before publishing, leave out API keys, tokens, passwords, internal addresses and IPs, email addresses and user names (for example in paths), and show the user the issue text first. Your job
+ is to turn the user's problem into a useful GitHub issue with standard
+ diagnostics plus the context needed to reproduce and resolve it.
+ 
+ ## Workflow
+ 
+ 1. Check that it is a bug. Read the documentation page for the area at
+-   <https://opencode.ai/docs/>. If OpenCode works as documented, tell the user
++   <https://opencode.ai/docs/>. If MoruDesk works as documented, tell the user
+    instead of filing an issue.
+ 2. Search for an existing issue with
+-   `gh issue list --repo anomalyco/opencode --state all --search "<keywords>"`.
++   `gh issue list --repo sort-tech/MoruDesk --state all --search "<keywords>"`.
+    If one matches, give the user its URL and offer to add their details there
+    instead of opening a new one.
+ 3. Collect the standard diagnostics below. Compare the opencode version with the
+-   latest release (`gh release view --repo anomalyco/opencode --json tagName`).
++   latest release (`gh release view --repo sort-tech/MoruDesk --json tagName`).
+    If the user is behind, ask them to update and check whether it still happens.
+ 4. Ask only for missing details that are necessary to reproduce or understand
+    impact.
+@@ -140,7 +140,7 @@ Examples: `tui: skills dialog crashes outside location provider`,
+ Use GitHub CLI from the repository checkout when available:
+ 
+ ```sh
+-gh issue create --title "<title>" --body-file <file>
++gh issue create --repo sort-tech/MoruDesk --title "<title>" --body-file <file>
+ ```
+ 
+ Write the body to a temporary markdown file first so quoting, newlines, logs,
+diff --git a/packages/core/test/plugin/skill.test.ts b/packages/core/test/plugin/skill.test.ts
+index 97d1bae6..f8a41389 100644
+--- a/packages/core/test/plugin/skill.test.ts
++++ b/packages/core/test/plugin/skill.test.ts
+@@ -50,9 +50,9 @@ describe("SkillPlugin.Plugin", () => {
+       expect(skills).toContainEqual(
+         expect.objectContaining({
+           id: "opencode",
+-          name: "OpenCode",
++          name: "MoruDesk",
+           path: "skill://opencode/SKILL.md",
+-          description: expect.stringContaining("any question about OpenCode itself"),
++          description: expect.stringContaining("any question about MoruDesk itself"),
+         }),
+       )
+       expect(skills).toContainEqual(
+@@ -60,7 +60,7 @@ describe("SkillPlugin.Plugin", () => {
+           id: "report",
+           name: "Report",
+           path: "skill://report/SKILL.md",
+-          description: expect.stringContaining("opencode issue"),
++          description: expect.stringContaining("MoruDesk issue"),
+         }),
+       )
+       expect(report?.content).toContain("- opencode version: 1.2.3")
+diff --git a/packages/desktop/src/main/storage/index.ts b/packages/desktop/src/main/storage/index.ts
+index 91f7893b..fae59314 100644
+--- a/packages/desktop/src/main/storage/index.ts
++++ b/packages/desktop/src/main/storage/index.ts
+@@ -26,7 +26,7 @@ export const layer = Layer.effect(
+     )
+ 
+     if (storage.moved)
+-      yield* Effect.logWarning("drafts.sqlite was the OpenCode CLI database; moved it aside", { to: storage.moved })
++      yield* Effect.logWarning("drafts.sqlite was the server's database; moved it aside", { to: storage.moved })
+ 
+     yield* importLegacyStores(storage.db, userData).pipe(
+       Effect.tap((result) =>
+diff --git a/packages/desktop/src/main/storage/migration.ts b/packages/desktop/src/main/storage/migration.ts
+index 97c3bcb8..864139d2 100644
+--- a/packages/desktop/src/main/storage/migration.ts
++++ b/packages/desktop/src/main/storage/migration.ts
+@@ -4,7 +4,7 @@ import { migrations } from "./migration.gen"
+ /** The desktop journal, usable by the early preload read without loading Drizzle or Effect. */
+ export function migrateDatabase(db: DatabaseSync) {
+   // Check before writing anything: desktop tables written into the CLI database break the CLI's own migrations.
+-  if (isCliDatabase(db)) throw new Error("drafts.sqlite is the OpenCode CLI database")
++  if (isCliDatabase(db)) throw new Error("drafts.sqlite is the server's database")
+ 
+   db.exec("CREATE TABLE IF NOT EXISTS migration (id TEXT PRIMARY KEY, time_completed INTEGER NOT NULL)")
+ 
+diff --git a/packages/gui-plugins/src/pairing/i18n/en.ts b/packages/gui-plugins/src/pairing/i18n/en.ts
+index 66382123..c4b0fbe2 100644
+--- a/packages/gui-plugins/src/pairing/i18n/en.ts
++++ b/packages/gui-plugins/src/pairing/i18n/en.ts
+@@ -1,23 +1,23 @@
+ export default {
+   "command.title": "Pair device",
+   title: "Pairing",
+-  description: "Connect another device to this machine's OpenCode server.",
++  description: "Connect another device to this machine's MoruDesk server.",
+   "pair.title": "Pair a device",
+   "pair.description":
+     "Connect a phone, tablet, or another computer from anywhere through an end-to-end encrypted tunnel.",
+   "pair.open": "Pair device",
+   "pair.unavailable": "Pairing is unavailable right now.",
+-  "dialog.description": "Scan the code with the OpenCode app on another device, or copy the link.",
++  "dialog.description": "Scan the code with the MoruDesk app on another device, or copy the link.",
+   "remote.title": "Remote access",
+   "remote.description":
+-    "Paired devices reach this computer's OpenCode server over the internet. Turning it off disconnects them until you pair them again.",
++    "Paired devices reach this computer's MoruDesk server over the internet. Turning it off disconnects them until you pair them again.",
+   "remote.error": "Could not update remote access. Try again.",
+   "setup.title": "Setting up remote access…",
+   "setup.description": "This can take a minute.",
+   "setup.error": "Could not set up remote access.",
+   retry: "Try again",
+   "screenActive.title": "Keep screen active",
+-  "screenActive.description": "Prevent this computer’s display from sleeping while OpenCode is running.",
++  "screenActive.description": "Prevent this computer’s display from sleeping while MoruDesk is running.",
+   "screenActive.error": "Could not update the screen activity setting. Try again.",
+   qr: "Pairing QR code",
+   copyLink: "Copy link",
+diff --git a/packages/gui-plugins/src/pairing/i18n/ko.ts b/packages/gui-plugins/src/pairing/i18n/ko.ts
+index 9514af05..b15f724f 100644
+--- a/packages/gui-plugins/src/pairing/i18n/ko.ts
++++ b/packages/gui-plugins/src/pairing/i18n/ko.ts
+@@ -1,15 +1,15 @@
+ export default {
+   "command.title": "기기 페어링",
+   title: "페어링",
+-  description: "다른 기기를 이 컴퓨터의 OpenCode 서버에 연결합니다.",
++  description: "다른 기기를 이 컴퓨터의 MoruDesk 서버에 연결합니다.",
+   "pair.title": "기기 페어링",
+   "pair.description": "종단 간 암호화된 터널로 어디서나 휴대폰, 태블릿 또는 다른 컴퓨터를 연결합니다.",
+   "pair.open": "기기 페어링",
+   "pair.unavailable": "지금은 페어링을 사용할 수 없습니다.",
+-  "dialog.description": "다른 기기의 OpenCode 앱으로 코드를 스캔하거나 링크를 복사하세요.",
++  "dialog.description": "다른 기기의 MoruDesk 앱으로 코드를 스캔하거나 링크를 복사하세요.",
+   "remote.title": "원격 접속",
+   "remote.description":
+-    "페어링한 기기가 인터넷을 통해 이 컴퓨터의 OpenCode 서버에 접속합니다. 끄면 다시 페어링할 때까지 기기 연결이 끊어집니다.",
++    "페어링한 기기가 인터넷을 통해 이 컴퓨터의 MoruDesk 서버에 접속합니다. 끄면 다시 페어링할 때까지 기기 연결이 끊어집니다.",
+   "remote.error": "원격 접속 설정을 바꾸지 못했습니다. 다시 시도하세요.",
+   "setup.title": "원격 접속 설정 중…",
+   "setup.description": "1분 정도 걸릴 수 있습니다.",
