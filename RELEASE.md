@@ -122,7 +122,7 @@ git pull --ff-only && git tag -a app-v1.0.3 -m "MoruDesk 1.0.3" && git push orig
 ## 6. 처음 한 번만 확인할 것
 
 - 저장소 **Settings → Actions → General → Workflow permissions** 가 워크플로에 쓰기를 허용하는지 확인합니다. 워크플로 파일에 `permissions: contents: write` 가 있어 릴리스를 만들 수 있습니다.
-- 저장소가 **공개(public)** 라서 릴리스와 첨부 파일은 누구나 받을 수 있습니다. 키·비밀번호가 `config\` 나 패치에 들어가지 않았는지 배포 전에 확인합니다.
+- 저장소가 **공개(public)** 라서 릴리스와 첨부 파일은 누구나 받을 수 있습니다. 키·비밀번호가 `config\` 나 앱 소스(`app/`)에 들어가지 않았는지 배포 전에 확인합니다.
 - 저장소를 비공개로 바꾸면 자동 업데이트와 `update-config.ps1` 에 읽기 토큰이 필요합니다 (`MULTICODE_GITHUB_TOKEN`).
 
 ## 7. 한 줄 요약

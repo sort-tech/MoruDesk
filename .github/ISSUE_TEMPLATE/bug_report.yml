@@ -1,5 +1,5 @@
 # 앱의 오류 화면 "GitHub 이슈로 신고", 도움말 > 버그 신고, 배포 폴더의 설치·연결 스크립트가 실패할 때 나오는 링크가 이 양식을 연다.
-# 링크는 id 가 error·version·os·step 인 칸을 미리 채운다 (app/patches/0040, 배포 폴더의 스크립트).
+# 링크는 id 가 error·version·os·step 인 칸을 미리 채운다 (app/packages/app/src/shell/errors/issue-link.ts, 배포 폴더의 스크립트).
 name: 버그 신고
 description: MoruDesk 앱이나 설치·연결 스크립트가 잘못 동작할 때
 title: "[버그] "

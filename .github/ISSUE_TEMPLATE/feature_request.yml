@@ -1,4 +1,4 @@
-# 앱의 도움말 > 피드백 보내기가 이 양식을 연다 (app/patches/0040).
+# 앱의 도움말 > 피드백 보내기가 이 양식을 연다 (app/packages/app/src/shell/errors/issue-link.ts).
 name: 기능 제안·피드백
 description: 있었으면 하는 기능, 불편한 점
 title: "[제안] "

@@ -80,7 +80,7 @@ The app comes with a portable Python, so document and data work runs on PCs with
 - **Korean files:** text and CSV files saved as CP949, and Korean file names, are read without garbling.
 - **Error help:** model errors such as no connection, missing key or missing model are explained in plain Korean, with a button that opens the connection settings when they can be fixed there.
 
-For the details of each patch, see [app/README.md](app/README.md) (Korean).
+For the details of each change, see [app/README.md](app/README.md) (Korean).
 
 ## Built-in commands, skills and tools
 | Kind | Name | What it does |
@@ -121,4 +121,4 @@ MoruDesk is source-available under the [Business Source License 1.1](LICENSE). I
 
 This is a summary; [LICENSE](LICENSE) is what applies.
 
-The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. The patches in `app/patches` change that source. OpenCode's MIT license is reproduced in [NOTICE](NOTICE), and its copyright line and third-party notices stay in the app (Settings → About).
+The desktop app is built from [OpenCode](https://github.com/anomalyco/opencode), © Anomaly Innovations, Inc., under the MIT License. MoruDesk keeps a copy of OpenCode v2.4.6 in `app/` and changes it there. OpenCode's MIT license is reproduced in [NOTICE](NOTICE), and its copyright line and third-party notices stay in the app (Settings → About).

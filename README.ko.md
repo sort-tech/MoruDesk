@@ -78,7 +78,7 @@ MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대�
 - **한글 파일**: CP949 로 저장된 텍스트·CSV 와 한글 파일 이름을 깨지지 않게 읽습니다.
 - **오류 안내**: 연결 안 됨, 키 없음, 모델 없음 같은 모델 오류를 한글로 알려 주고, 설정에서 고칠 수 있으면 **연결 설정 열기** 버튼을 보여 줍니다.
 
-패치별 자세한 내용은 [app/README.md](app/README.md) 에 있습니다.
+바뀐 점의 자세한 내용은 [app/README.md](app/README.md) 에 있습니다.
 
 ## 기본으로 들어가는 명령·스킬·도구
 | 종류 | 이름 | 하는 일 |
@@ -119,4 +119,4 @@ MoruDesk 는 소스를 공개하는 [Business Source License 1.1](LICENSE) 로 �
 
 위는 요약이고, 효력은 [LICENSE](LICENSE) 원문에 있습니다.
 
-데스크톱 앱은 MIT 라이선스로 배포되는 [OpenCode](https://github.com/anomalyco/opencode)(© Anomaly Innovations, Inc.)를 바탕으로 만듭니다. `app/patches` 의 패치가 그 소스를 고칩니다. OpenCode 의 MIT 라이선스 원문은 [NOTICE](NOTICE) 에 있고, 저작권 표시와 서드파티 고지는 앱(설정 → 정보)에 그대로 남겨 둡니다.
+데스크톱 앱은 MIT 라이선스로 배포되는 [OpenCode](https://github.com/anomalyco/opencode)(© Anomaly Innovations, Inc.)를 바탕으로 만듭니다. OpenCode v2.4.6 의 소스를 `app/` 에 두고 거기서 고칩니다. OpenCode 의 MIT 라이선스 원문은 [NOTICE](NOTICE) 에 있고, 저작권 표시와 서드파티 고지는 앱(설정 → 정보)에 그대로 남겨 둡니다.

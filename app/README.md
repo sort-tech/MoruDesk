@@ -1,114 +1,112 @@
-<p align="center">
-  <a href="https://opencode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="OpenCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
-<p align="center">
-  <a href="https://opencode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
-  <a href="https://www.npmjs.com/package/@opencode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@opencode/cli?style=flat-square" /></a>
-  <a href="https://github.com/anomalyco/opencode/actions/workflows/release.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/anomalyco/opencode/release.yml?style=flat-square&branch=dev" /></a>
-</p>
+# MoruDesk 데스크톱 앱
 
-<p align="center">
-  <a href="README.md">English</a> |
-  <a href="README.zh.md">简体中文</a> |
-  <a href="README.zht.md">繁體中文</a> |
-  <a href="README.ko.md">한국어</a> |
-  <a href="README.de.md">Deutsch</a> |
-  <a href="README.es.md">Español</a> |
-  <a href="README.fr.md">Français</a> |
-  <a href="README.it.md">Italiano</a> |
-  <a href="README.da.md">Dansk</a> |
-  <a href="README.ja.md">日本語</a> |
-  <a href="README.pl.md">Polski</a> |
-  <a href="README.ru.md">Русский</a> |
-  <a href="README.bs.md">Bosanski</a> |
-  <a href="README.ar.md">العربية</a> |
-  <a href="README.no.md">Norsk</a> |
-  <a href="README.br.md">Português (Brasil)</a> |
-  <a href="README.th.md">ไทย</a> |
-  <a href="README.tr.md">Türkçe</a> |
-  <a href="README.uk.md">Українська</a> |
-  <a href="README.bn.md">বাংলা</a> |
-  <a href="README.gr.md">Ελληνικά</a> |
-  <a href="README.vi.md">Tiếng Việt</a>
-</p>
+이 폴더는 MoruDesk(예전 이름 MultiCode) 데스크톱 앱의 소스입니다. 공식 [OpenCode](https://github.com/sst/opencode) `v2.4.6`(MIT, 커밋 `9f37636`)에서 갈라져 나왔고, 공식 버전을 따라가지 않고 여기서 직접 고칩니다. OpenCode 의 라이선스는 [LICENSE](LICENSE) 에 그대로 있습니다.
 
-[![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
+- 앱 코드는 이 폴더에서 바로 고치고, 저장소의 다른 변경과 같이 PR 로 올립니다.
+- 공식 `v2.4.6` 과 비교하려면 이 폴더의 `package.json` 을 추가한 커밋과 비교합니다: `git diff $(git log --diff-filter=A --format=%h -1 -- app/package.json) HEAD -- app`
+- PR 은 **스쿼시하지 않고** 머지합니다(머지 커밋 또는 리베이스). 스쿼시하면 위 커밋이 사라져 빌드의 테스트 단계가 비교 기준을 못 찾습니다.
+- 공식 OpenCode 의 수정이 필요하면 그 커밋을 골라 `git cherry-pick`/`git apply --directory=app` 으로 가져옵니다.
 
----
+공식 README 의 번역본(`README.ko.md` 등)은 OpenCode 소개 그대로 남아 있습니다.
 
-### Installation
+## 바뀐 점
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/v2/install | bash
+공식 `v2.4.6` 위의 변경입니다. 예전에는 패치 파일(`app/patches/0001`~`0081`)로 두었고, 지금은 각 패치가 커밋 하나로 들어 있습니다(커밋 제목이 패치 제목과 같음). 앞으로의 변경은 이 표 대신 커밋과 PR 에 적습니다.
 
-# Package managers
-npm i -g @opencode/cli@latest      # or bun/pnpm/yarn
-brew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-beta              # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run github:anomalyco/opencode  # Nix
-```
+| 패치 | 내용 |
+| --- | --- |
+| 0001 | 입력창 아래에 **이미지 만들기**, **영상 만들기** 버튼. 누르면 `/image `, `/video `가 입력창에 들어갑니다. 해당 명령이 없는 PC에서는 버튼이 숨겨집니다. |
+| 0002 | 설정 → 프로바이더 맨 위에 **LiteLLM 게이트웨이** 항목. 주소는 전역 `opencode.json`의 LiteLLM 프로바이더에 저장되고, API 키는 설정 파일이 아니라 OpenCode 자격 증명 저장소에 저장됩니다. |
+| 0003 | 설치된 앱의 자동 업데이트를 opencode.ai 대신 이 저장소의 GitHub 릴리스에서 받습니다. |
+| 0004 | 새 세션 화면에 자주 쓰는 작업 카드(음성·게임·표·이미지·영상, 문서 작업). 지금 카드는 0054 에서 바뀐 6개. |
+| 0005 | 왼쪽 세션 기록 목록을 기본으로 표시. |
+| 0006 | OpenCode 대신 MultiCode 로고와 이름. |
+| 0007 | 설정 → 프로바이더에 이미지·영상·음성 게이트웨이 설정. |
+| 0008 | 슬래시 명령을 쓰면 명령의 긴 지침 대신 `/명령`과 요청만 대화에 표시. |
+| 0009 | 입력창 아래에 모델·노력(effort) 메뉴, 에이전트는 오른쪽. |
+| 0010 | 다 만든 문서·이미지 등 미리 볼 수 있는 파일을 대화 옆에 열기. |
+| 0011 | 게이트웨이를 저장하면 게이트웨이의 채팅 모델 목록을 자동으로 읽어 옴. |
+| 0012 | 입력창 아래 승인 모드(먼저 묻기, 편집 허용, 자동, 계획). |
+| 0013 | 디스코드·도움말/의견 링크 제거. |
+| 0014 | 승인 모드 메뉴의 제목과 설명. |
+| 0015 | 게이트웨이의 이미지·영상·음성 모델 이름을 미디어 도구에 자동으로 채움. |
+| 0016 | 승인 모드를 설명대로 동작하게(읽기는 항상 허용, 삭제·비밀 정보는 묻기, 계획은 읽기만). |
+| 0017 | 자동으로 읽어 온 모델에도 노력 메뉴, 없는 모델을 기억한 세션은 "모델 선택" 표시. |
+| 0018 | Windows setup 에 휴대용 파이썬(`runtime/`)을 넣습니다. 앱이 켜질 때 `%LOCALAPPDATA%\MultiCode\bin\mc-python` 을 만들고 그 폴더를 PATH 에 넣으므로, 파이썬이 없는 PC 에서도 문서·데이터 스킬이 바로 동작합니다. |
+| 0019 | 맥 개발 실행 때 앱 이름을 MultiCode Dev 로. |
+| 0020 | 0017 테스트의 타입 오류 수정. |
+| 0021 | 헤더의 **세션 컨텍스트**와 **세션 상세 정보** 버튼을 하나로 합침(Claude Code 방식). 버튼에 사용량 원과 토큰 수가 보이고, 누르면 오른쪽 패널에 **세션 정보** 탭이 열림: 컨텍스트(사용률 막대·토큰·모델, 상세 사용량은 접힘)와 확장 기능(MCP·플러그인·스킬, 누르면 그 자리에서 펼침). 검토 토글을 열 때는 이 탭과 컨텍스트 탭이 저절로 나오지 않음. 글자를 한 단계 줄였고, 전체 컨텍스트 탭의 통계도 2~3칸 표로 정리. |
+| 0022 | 왼쪽 사이드바 맨 아래에 앱 버전(`MultiCode v1.0.1`) 표시. |
+| 0023 | 대화 답변에 음성·영상 파일 경로(`…/speech-….mp3` 등)가 나오면 그 아래에 **재생기**를 붙임. mp3·wav·m4a·ogg·flac 은 오디오, mp4·webm·mov 는 영상. 파일은 이미지와 같은 방식으로 읽고, 못 읽으면 재생기를 숨김. 답변의 `<audio src="로컬경로">` 도 재생됨. |
+| 0024 | 왼쪽 세션 목록에서 탭의 **X**(바로 닫기)를 **…** 메뉴로 바꿈: **고정**, 탭 닫기, 삭제…. 고정한 세션은 목록 맨 위 **고정됨** 칸에 모이고 원래 그룹에서는 빠짐(고정된 세션의 … 에는 고정 해제, 탭 닫기). 원래는 다른 화면 배치에서만 되던 고정을 기본 배치에도 켬. |
+| 0025 | 저장된 기본 모델이 게이트웨이에 없으면 **gpt-oss** 가 들어간 모델(예: `gpt-oss-120b`, `ygpa-gpt-oss`)을 기본으로. 없으면 게이트웨이 첫 채팅 모델. 모델 목록에서도 gpt-oss 가 맨 위. |
+| 0026 | 이미지·영상·음성 도구(`generate_image`, `generate_video`·`video_status`, `generate_speech`, 코드 모드로 부른 경우 포함)가 저장한 파일을 그 도구 줄 아래에 **미리보기**로 보여 줌: 이미지는 썸네일(누르면 크게 보기), 영상·음성은 재생기. 줄이 접혀 있어도 보이고, 모델에는 아무것도 더 보내지 않음. 답변 글의 이미지 경로(`…/a.png`)에도 썸네일을 붙이되, 도구 줄에 이미 나온 파일은 다시 붙이지 않음. |
+| 0027 | Windows setup 에 저장소의 `config/`(지침·명령·스킬·`media-mcp.py`)를 `resources\config` 로 넣고, 앱이 켜질 때 `%USERPROFILE%\.config\opencode` 에 넣음. 앱이 넣은 그대로인 파일만 갱신하고 사용자가 고치거나 지운 파일은 그대로 둠(`.multicode-config.json` 에 해시 기록, 처음 들어갈 때 다른 파일은 `.multicode-backup\` 에 보관). `opencode.json` 에 `media` 도구(앱의 파이썬 + `media-mcp.py`)를 등록하고, 게이트웨이 주소·키가 비어 있으면 저장된 게이트웨이 설정으로 채움. Setup.exe 하나로 작업 카드·`/image` `/ppt` `/word` `/excel` `/voice` 가 동작. |
+| 0028 | 미디어 미리보기 보완: 경로는 드라이브(`C:\`)나 공백·따옴표·괄호 뒤의 `/` 에서만 시작(`1/2`, `이미지/영상`, `https://` 를 경로로 잡지 않음). 같은 파일은 `\`·`/`·대소문자(Windows) 차이와 상관없이 한 답변에 한 번만 표시(도구 줄의 미리보기가 있으면 답변 속 재생기를 빼고, 순서가 바뀌어도 마찬가지). |
+| 0029 | 게이트웨이의 그림을 볼 수 있는 채팅 모델(`supports_vision`, 없으면 이름: `-vl`·vision·gemma 3/4 등)을 media 도구의 `LITELLM_VISION_MODEL` 로 채움. media 의 `read_image`(스캔 PDF·복잡한 표 읽기)가 사용. |
+| 0030 | 왼쪽 세션 목록이 프로젝트별 탭 그룹으로 묶여 있으면 그 아래 세션 행마다 붙던 프로젝트 아이콘(`D`, `O`, `T` 등)을 숨김. 그룹 머리가 이미 프로젝트를 알려 주므로 반복하지 않음. 수동 그룹·묶이지 않은 행은 그대로. |
+| 0031 | media 도구(`media-mcp.py`)를 Code Mode 밖의 일반 도구로 제공(`codemode: false` 기본값). 로컬 모델(gpt-oss)이 Code Mode 안에서 `read_image` 를 찾지 못해 "OCR 도구가 없다"며 포기하던 문제. 직접 `codemode` 를 적은 설정은 그대로. |
+| 0032 | macOS 앱 메뉴 한글화: `MultiCode 정보`·`MultiCode 가리기`·`기타 가리기`·`모두 보기`·`MultiCode 종료`, 윈도우 메뉴의 `최소화`·`확대/축소`·`모두 앞으로 가져오기` (Electron 기본 영어 대신 언어별 문구, 번역 없는 언어는 영어). `WebView 새로고침` → `새로 고침`. `로그 내보내기` 는 도움말 메뉴에만 (앱 메뉴와 중복 제거). |
+| 0033 | 한 게이트웨이에 같은 모델이 여러 앞글자로 있으면(`gb-gpt-oss`, `sy-gpt-oss`) 일반용 `gb-` 를 먼저 고름: 기본 채팅 모델(설정한 모델이 없을 때)과 media 도구의 이미지·영상·음성·그림 읽기 모델. 이미 설정된 모델이 게이트웨이에 있으면 그대로. |
+| 0034 | Windows 메뉴 줄에 **설정** 메뉴를 따로 둠: `설정 열기`(Ctrl+,)·`새 창에서 설정 열기`(Ctrl+Shift+,). 파일 메뉴 안의 설정은 뺌. macOS 는 그대로 앱 메뉴. |
+| 0035 | 이미지·영상·음성·그림 읽기 모델을 게이트웨이에 물을 때 설정의 키(`{env:LITELLM_API_KEY}` 등)도 씀. 키가 환경변수에만 있는 설치(install.cmd·connect.cmd)에서 401 로 모델 이름을 못 채우던 문제. 그 키는 파일에 복사하지 않음. 설정 → 프로바이더 에서 모르는 모델 칸은 다른 사이트 이름(`sy-image` 등) 대신 비워 두고 "자동" 표시, 설정 파일에 키가 있으면 키가 있다고 표시. |
+| 0036 | 설정 → 프로바이더 와 프로바이더 연결 창에서 OpenCode(Zen·Go)를 뺌. 모델은 회사 LiteLLM 게이트웨이에서 받으므로. |
+| 0037 | 작업 폴더 밖에서 끌어다 놓거나 붙여 넣은 파일(CSV 등)을 작업 폴더의 `첨부` 폴더로 복사해 그 경로를 넘김. 원본은 그대로 두고, 같은 이름이 있으면 `매출 (2).csv` 처럼 번호를 붙임. 외부 폴더 접근 허용 질문 없이 읽고, 결과도 같은 프로젝트 폴더에 모임. 작업 폴더 안의 파일과 모델이 직접 읽는 이미지·PDF 는 그대로. |
+| 0038 | 왼쪽 사이드바 정리: 프로젝트 그룹 머리 맨 오른쪽 **+** 로 그 프로젝트에 새 세션(아직 시작 안 한 새 세션이 있으면 그리로 이동). 위쪽 **새로 만들기**(새 세션)·**검색**(세션 검색) 이름 변경, 시작 안 한 새 세션이 있으면 새로 만들기·Cmd+T 는 그리로 이동. 프로젝트 추가 위 설정 버튼 삭제, 프로젝트 그룹 아래 행의 빈 아이콘 자리 없앰. 새 세션 화면의 **게임 만들기** 카드 삭제. Automations 를 **예약 작업** 으로 번역. |
+| 0039 | 이름을 **MoruDesk** 로: 화면 글자(영어·한국어), 창 제목, 메뉴, 새 세션 화면의 글자 로고(`morudesk`), 사이드바 버전(`MoruDesk v…`). 앱 아이콘을 저장소 `icon/moduaidesk.png` 로 바꿈(`icons/prod`, `icons/dev`; Windows `.ico`, macOS `.icns`·Icon Composer). 앱을 켤 때 나오는 로딩 화면도 픽셀 로고 대신 새 앱 아이콘. 앱 ID `ai.morudesk.desktop`, 설치 파일 `MoruDesk-Setup-<버전>.exe`, 설치 폴더 `%LOCALAPPDATA%\Programs\MoruDesk`. Windows 설치 파일이 예전 MultiCode 1.0.x(`Programs\ai.opencode.desktop` 의 `MultiCode.exe`)를 끄고 앱 데이터를 옮긴 뒤 지움 (`resources/windows/installer.nsh`). |
+| 0040 | 오류 신고를 MoruDesk 저장소의 GitHub 이슈로: 오류 화면에 `GitHub 이슈로 신고` 버튼(오류 내용·버전·OS 를 채운 버그 양식을 엶), 도움말 > 버그 신고·피드백 보내기도 MoruDesk 양식으로. 공개 저장소라 키·토큰·주소·IP·이메일·사용자 이름은 가려서 채운다. 양식은 `.github/ISSUE_TEMPLATE`. |
+| 0041 | 사이드바 아래 버전 줄: 소스로 띄운 개발판(`2.0.0-local-<시각>`)은 `MoruDesk (개발)` 로 보이고, 버전이 길어도 한 줄로 잘린다 (마우스를 올리면 전체 버전). 설치판은 그대로 `MoruDesk v1.0.4`. |
+| 0042 | 설정 > 정보를 MoruDesk 페이지로: MoruDesk 버전(개발판은 `개발`, 복사하면 전체 버전), `Apache 2.0 라이선스로 배포`, 저장소 링크(github.com/sort-tech/MoruDesk). OpenCode 작성자·그림 크레딧, 출간 문구, MIT 배지, Anomaly 서명 그림은 뺐고, OpenCode 의 MIT 저작권 줄(`OpenCode © Anomaly Innovations, Inc. (MIT 라이선스)`)·OpenCode 기반 문구·상표 고지·서드파티 고지는 그대로 둔다. |
+| 0043 | 데스크톱 앱에서 설정(메뉴·단축키 ⌘, ·설정 버튼)을 누르면 지금 탭 대신 별도 설정 창으로 연다 (이미 열려 있으면 그 창을 앞으로). 브라우저처럼 별도 창이 없는 곳, 창을 못 열었을 때는 예전처럼 창 안에 연다. |
+| 0044 | 자동 모드의 위험 명령 검사가 셸 안에 감춘 삭제도 잡는다: `bash -c "rm …"`, `powershell -Command "Remove-Item …"`, `cmd /c "del …"`, `/bin/rm`, `rm.exe`, `"rm"`, `git -C repo push`, `find … -delete`, `rimraf`, 파이썬·노드의 파일 삭제 함수, `powershell -EncodedCommand`. 이런 명령은 자동 모드에서도 묻는다. |
+| 0045 | 자동 미리보기가 공백이 든 경로의 `generated/` 파일도 연다 (`Default Project`, `바탕 화면`, `매출 분석\generated\차트.png`, 파일 이름의 공백). 드라이브·`~`·`/`로 시작하는 경로는 폴더 이름의 공백까지, 상대 경로는 파일 이름의 공백까지 읽는다. |
+| 0046 | 오류 신고 링크: 오류 글은 글자 수가 아니라 URL 인코딩 길이(6000)로 잘라 한글 오류도 GitHub 링크 한도(약 8 KB)를 넘지 않는다. `X-API-Key:`, `api-key=`, `Authorization: Basic …`, `?key=…` 같은 키와 공백이 든 사용자 이름(`C:\Users\Hong Gildong`)도 가린다. |
+| 0047 | 새 대화의 제목은 첫 답이 끝난 뒤에 만든다 (원래는 질문을 넣자마자 같이 요청). GPU 하나인 사내 게이트웨이는 요청을 거의 하나씩 처리해서, 제목 요청이 먼저 들어가면 답이 20–40초 늦게 시작했다. 실패한 턴은 제목을 만들지 않고 다음 턴에서 다시 시도한다. |
+| 0048 | 파일 읽기 도구가 CP949(한국어 엑셀·메모장에서 저장한) 텍스트 파일을 한글로 읽는다. 원래는 UTF-8 로만 읽어서 한글이 `����` 로 보였고, 모델이 CSV 의 열 이름을 몰라 차트 작업이 실패했다. UTF-8 로 읽히는 파일은 그대로 UTF-8. |
+| 0049 | 게이트웨이가 연결을 거부하면(서비스가 꺼짐) 10번이 아니라 3번만 다시 시도한다. 원래는 오류가 나오기까지 약 85초 걸렸고, 이제 약 15초. |
+| 0050 | 모델이 도구 호출을 잘못 써서(윈도우 경로의 `\` 하나 등) 게이트웨이가 "error parsing tool call" 로 거절하면, 대화를 끝내지 않고 3번까지 다시 묻는다. 원래는 잘못된 요청으로 보고 바로 멈췄다. |
+| 0051 | 읽기 도구가 긴 CSV·TSV 를 앞부분만 보여 줄 때 "다음 줄부터 이어 읽으라" 대신 "스크립트로 전체를 읽으라(`mc.read`)"고 알려 준다. 작은 모델이 40만 줄 파일을 20줄씩 넘겨 읽다가 답을 못 하고 끝났다. |
+| 0052 | 모델이 글도 도구 호출도 없는 빈 응답을 보내면(게이트웨이가 깨진 도구 호출을 버린 경우) 그대로 끝내지 않고 이어서 하라고 최대 두 번 다시 시킨다. 전에는 아무 말 없이 멈췄다. |
+| 0053 | 읽기 도구로 "확장자만 .xls" 인 파일(ERP·은행의 HTML 표나 글자 파일)을 열면 직접 풀지 말고 `mc.read` 로 읽으라고 알려 준다. 모델이 HTML 을 보고 `pd.read_html` 로 읽어 코드의 앞 0 이 사라지고 금액이 글자로 이어 붙었다. |
+| 0054 | 새 세션 화면의 작업 카드를 업무용 6개(한글 공문·보고서, 문서 요약, 문장 다듬기, 엑셀·차트, 문서 비교, 영문 번역)로 바꾸고 아래에 안내 한 줄을 넣음. 카드는 같은 이름의 명령이 있는 PC에서만 보임. 입력창 아래 **영상 만들기** 버튼은 뺌(`/video` 명령은 그대로). |
+| 0055 | Windows PowerShell 로 실행한 명령의 결과를 UTF-8 로 받음. 전에는 PC 의 코드 페이지(CP949)로 나와 `Get-ChildItem` 이 보여 준 한글 파일 이름이 `����.csv` 로 깨졌다. |
+| 0056 | 모델 오류를 한글로 쉽게 알려 주고(연결 안 됨, 키 없음, 모델 없음, 요청 많음, 늦음, 서버 문제, 한도), 설정에서 고칠 수 있는 것에는 `연결 설정 열기` 버튼을 붙임. 원래 오류 글은 아래에 작게 남긴다. 키가 없으면 새 세션 화면에도 같은 버튼이 나온다. |
+| 0057 | 승인 모드가 실제로 확인을 받게 함. 앱의 기본 규칙이 "모두 허용"이라 확인 요청이 생기지 않았다. 이제 서버가 파일 편집·명령 실행·프로젝트 밖 폴더를 묻고, 앱이 모드에 맞춰 대신 답한다(앱이 쓰는 스킬·임시 폴더는 묻지 않음). 삭제는 모드나 "항상 허용"과 상관없이 묻고(실행하는 스크립트 안의 삭제 코드도), 사용자가 방금 쓴 글로 삭제를 시켰으면 자동 모드에서 바로 한다(`core/src/permission/deletion.ts`). 새로 쓰는 PC 의 기본 모드는 자동. |
+| 0058 | 왼쪽 사이드바의 프로젝트 이름을 작고 연하게 쓰고, 이름 옆에 접고 펼치는 화살표를 항상 보여 준다(아이콘은 뺌). 세션 줄은 프로젝트 이름과 같은 자리에서 시작한다. |
+| 0059 | 답변에 나온 파일 경로를 누르면 열린다. 엑셀·파워포인트·PDF·이미지·HTML(0061 부터 워드 docx 도)은 오른쪽 탭에서 미리 보고, 한글(hwp·hwpx)·옛 오피스(doc·xls·ppt) 문서는 PC 의 기본 프로그램으로 연다(정해 둔 문서 종류만, 실행 파일은 열지 않음). 띄어쓰기가 있는 경로와 그냥 글로 적힌 Windows 경로도 링크가 되고, 실제로 있는 파일만 링크가 된다. 사이드바에서 연 지난 대화에서도 오른쪽 칸이 펴진다. |
+| 0060 | 사이드바의 접고 펼치는 화살표를 프로젝트 이름 왼쪽에 둔다. 대화 제목줄과 새 대화 화면에서도 프로젝트 이름 앞의 첫 글자 아이콘을 뺀다(직접 정한 그림은 그대로 보인다). 답변의 파일 링크를 오른쪽 버튼으로 누르면 열기, 파일 탐색기에서 보기, 경로 복사 메뉴가 나온다. |
+| 0061 | 워드(docx) 미리보기에서 네모로 나오던 한글이 제대로 보인다. 글꼴을 앱에 넣지 않고 PC 에 있는 한글 글꼴(Windows 는 맑은 고딕 보통·굵게, macOS 는 Apple SD 산돌고딕 Neo)을 읽어 그리므로 설치 파일 크기는 그대로다. 바탕·굴림처럼 다른 한글 글꼴로 쓴 글도 이 글꼴로 보인다. 한자와 굵은 글씨도 보인다. 답변의 docx 링크는 이제 오른쪽 탭에서 미리 본다. |
+| 0062 | 사이드바의 프로젝트 이름 왼쪽에 폴더 아이콘을 둔다(펼치면 열린 폴더, 접으면 닫힌 폴더). 아이콘과 이름이 위쪽 메뉴의 아이콘·글자와 같은 줄에 선다. 화살표는 이름 오른쪽으로 옮겨, 접혀 있으면 항상 보이고 펼쳐져 있으면 마우스를 올릴 때 보인다. |
+| 0063 | 엑셀 미리보기에서 빈칸으로 나오던 차트를 그린다. openpyxl 등으로 만든 파일은 차트에 셀 위치만 적혀 있고 숫자가 저장돼 있지 않아, 파일을 열 때 셀 값을 읽어 메모리에서만 채운다(원본 파일은 고치지 않는다). 엑셀과 같게 그릴 수 있는 단순한 막대·선·영역·원·도넛 차트만 채운다. 숨긴 행·열, 글자나 오류가 섞인 숫자, 두 단계 항목, 날짜 축, 쌓은 막대, 혼합·분산·방사·곡면·주식 차트는 손대지 않고 전처럼 둔다. 차트에 숫자가 저장된 파일과 20MB 넘는 파일도 손대지 않는다. 축의 긴 숫자가 칸보다 길면 자르지 않고 글자를 줄인다. |
+| 0064 | 엑셀 미리보기에서 열보다 긴 숫자의 앞자리가 잘려 다른 숫자로 보이던 것을 고친다(`1234567890` 이 `34567890` 으로 보였다). 파일의 기본 글꼴로 엑셀의 열 너비를 계산해, 엑셀에서 보이거나 확실하지 않은 숫자는 글자만 줄여 전체를 보여 주고, 엑셀에서도 확실히 넘치는 숫자만 `####` 로 채운다(서식이 없으면 소수를 반올림하거나 `1.23E+09`). 이런 칸에 마우스를 올리면 전체 값이 나온다. 글자 칸과 차트, 그리고 엑셀이 다르게 보여 줄 수 있는 칸(회전, 채우기, 선택 영역 가운데, 양쪽·균등 맞춤, 텍스트 서식 숫자, 줄바꿈이 든 서식)은 그대로 둔다. |
+| 0065 | 업데이트를 받아 두어 다시 시작만 하면 될 때, 왼쪽 아래의 작은 화살표 대신 **다시 시작하여 업데이트 →** 라고 적힌 파란 단추를 보인다. Windows 는 창 오른쪽 위(최소화 단추 왼쪽)에, macOS 는 사이드바 아래에 나온다. 누르면 설치하고 앱을 다시 시작한다. |
+| 0066 | 브라우저 제어(browse) 도구를 Code Mode 밖의 일반 도구로 제공(0031 과 같은 이유: gpt-oss 가 웹 양식 입력을 일반 도구로는 1분 안팎에 끝냈고 Code Mode 에서는 5분 안에 못 끝냄). `codemode` 를 직접 적은 설정은 그대로. "브라우저 제어" 안내 팝업의 버튼은 웹스토어 대신 README 의 설치 방법을 연다(확장만으로는 동작하지 않으므로). |
+| 0067 | 한국어 화면에 영어로 나오던 문구 818개를 한국어로 채운다. 브라우저 창, Office 미리보기, 설정, 업데이트, 기기 페어링 문구가 대부분이다. 업데이트 화면의 앱 이름도 OpenCode 에서 MoruDesk 로 고쳤다. 동작은 바뀌지 않는다. 공식 버전을 올릴 때 한국어가 빠진 문구가 생기면 시험이 실패한다. |
+| 0068 | 브라우저 제어(browse)로 웹페이지를 움직이기 전에 묻는다. browse 는 OpenCode 에 `browse_click` 같은 도구 26개를 내놓는데(설정에 따라 `browse_execute` 하나) 모두 묻게 하고, 보기만 하는 것(status·tabs·navigate·snapshot·scroll·hover·wait_for·handoff, 파일로 저장하지 않는 screenshot)만 묻지 않는다. 그래서 새 버전에 도구가 늘어도 먼저 묻는다. 자동 모드는 묻지 않는다. 계획 모드는 그 대화가 시킨 하위 작업(서브에이전트)에도 적용한다: 하위 작업은 제 에이전트로 돌아서, 전에는 계획 모드에서도 브라우저 작업·파일 편집·명령을 자동 모드의 규칙으로 승인했다. 질문 창은 동작을 글로 설명하고, 항상 허용이 모든 사이트에 해당한다고 알린다. 전에는 모든 모드에서 묻지 않고 양식까지 제출했다. |
+| 0069 | 브라우저 패널의 "로그인 정보와 방문 기록 가져오기" 띠가 좁은 창에서 단추를 다음 줄로 내린다. 한국어 문구(0067)가 한 글자씩 세로로 쌓이던 것을 고친다. |
+| 0070 | 브라우저 제어를 앱에서 설치한다. 처음에는 없이 설치되고 안내 팝업(0066)도 뜨지 않는다. "내 크롬에서 ○○ 해줘"처럼 사용자의 브라우저가 필요한 요청을 하면(또는 AI 가 설치가 필요하다고 답하면) 입력창 위에 설치 버튼이 나오고, 누르면 앱에 들어 있는 `install-browser.ps1`(워크플로가 `MORUDESK_BROWSER_CONTROL_DIR` 로 넣음)을 실행한다. 설정 → 브라우저 맨 위에도 같은 버튼이 있다: 설치 전이면 "설치", 확장을 거부했으면 "확장 연결", 모두 되면 사라진다. npm 과 크롬 웹스토어에 접속되지 않는 PC 에는 버튼 대신 그 사실을 알린다. Windows 가 아니면 아무것도 나오지 않는다. 앱 안의 브라우저 도구 설명에는 사용자의 크롬이 아니라고 적어, 브라우저 제어가 없을 때 AI 가 말없이 앱 안의 브라우저로 대신하지 않고 설치를 안내하게 한다. |
+| 0071 | 페어링(다른 기기를 이 PC 에 연결하는 기능)을 끄고 숨긴다. 원래는 **기기 페어링**을 누르면 외부 터널로 이 PC 의 서버가 인터넷에 열렸다. 서버가 페어링, 이미 연결된 기기, 다른 컴퓨터의 접속, 원격 접속 터널을 모두 거절하므로, 전에 원격 접속을 켜 둔 PC 도 업데이트하면 닫힌다. 설정 → 페어링, 명령 목록의 기기 페어링, 서버 추가 창의 페어링 링크도 나오지 않는다(주소와 비밀번호로 추가). 꼭 필요하면 전역 `opencode.json` 에 `"policies": [{ "action": "experimental.server.pair", "resource": "*", "effect": "allow" }]` 을 넣으면 서버가 허용하고, 연결은 `opencode pair` 명령으로 한다(화면은 계속 숨겨져 있음). |
+| 0072 | "음성으로 입력하기(Hex 설치)" 안내 팝업을 없앤다. Hex 는 Mac 앱인데 Windows 에서도 떴고, 닫기 전까지 앱을 켤 때마다 다시 나왔다. 이제 앱에 안내 팝업이 하나도 없다. 음성 통화(실험 기능)와 `/voice` 명령은 그대로다. |
+| 0073 | 대화마다 사용자에게 보이지 않는 스크립트 폴더(`%TEMP%\opencode\work\<대화>`)를 만들고 AI 에게 알려 줌. AI 가 쓰는 스크립트(.py)와 중간 파일을 사용자 폴더 대신 여기에 둔다. 앱이 이미 묻지 않고 쓰게 한 폴더 안이라 승인 창이 뜨지 않는다. |
+| 0074 | 작업 중 표시(바쁜 세션 탭, 활동 칩, 하위 작업, 도구 줄)를 레이더(5×5 점이 도는 모양) 대신 **점 3개 물결**로 바꾼다. 세 점이 왼쪽부터 차례로 살짝 떠오르며 밝아진다(1.2초 한 바퀴). 점 크기는 그대로이고 꺼지지 않아서, 여러 개가 함께 돌아도 깜빡이지 않는다. 여전히 미리 그린 APNG 하나라 여러 개가 동시에 돌아도 느려지지 않는다. |
+| 0075 | 업데이트 화면 문구의 앱 이름을 MoruDesk 로: 다운로드, 최신 상태, 시작할 때 확인, 종료할 때 설치, 새로 고침 안내가 한국어 외 모든 언어에서 OpenCode 로 나왔고, 한국어도 베타 이동 안내는 OpenCode 였다. 업데이트 뒤 뜨는 **새 소식** 팝업은 opencode.ai 의 OpenCode 변경 기록을 읽어 OpenCode 기능을 보여 줄 수 있었으므로 띄우지 않고, 설정의 해당 스위치도 뺀다. |
+| 0076 | 게이트웨이 키가 없을 때 입력창 아래 모델 버튼을 누르면, OpenCode 무료 모델(대화가 opencode.ai 로 나감)과 OpenAI·Anthropic·Google·Copilot 로그인을 권하던 창 대신 **설정 → 프로바이더**(게이트웨이 연결)를 연다. 모델 메뉴에서 OpenCode 자체 모델(Zen·Go)을 빼고, 그런 모델을 기억한 세션은 "모델 선택"으로 보인다. OpenCode Go·Console 예산만 보여 주던 `/usage`(사용량 보기) 명령을 뺀다. 앱 자신을 가리키는데 OpenCode 로 나오던 문구(브라우저 패널, SSH·WSL 서버, 터미널, 세션 정보의 MCP·플러그인·스킬 추가, 호환되지 않는 서버 안내, ChatGPT 연결 안내)를 모든 언어에서 MoruDesk 로 고친다(한국어·영어는 직접 다듬음). OpenCode 의 서비스 이름(Go·Console), 숨긴 페어링 화면, 정보 페이지의 OpenCode 표기는 그대로 둔다. |
+| 0077 | 남은 OpenCode 이름을 뺀다. 모든 모델이 받는 시스템 프롬프트(게이트웨이의 gpt-oss 가 받는 GPT·Trinity 프롬프트 포함)가 "OpenCode 에서 실행 중"이라고 해서 AI 가 물으면 자기를 OpenCode 라고 했다: 이제 MoruDesk. MCP·프로바이더 로그인 뒤 브라우저에 뜨는 페이지도 MoruDesk(OpenCode 로고 대신 글자). 데스크톱 알림은 opencode.ai 에서 받아 오던 OpenCode 아이콘 대신 앱 아이콘을 쓴다. 도움말 > 문서는 OpenCode 문서 대신 MoruDesk 의 GUIDE.md 를 연다. macOS 메뉴의 **CLI 설치**(`opencode2` 명령)와 설정의 OpenCode 테마·스킬 문서 링크를 뺀다. 기본 테마 이름, 패키지 작성자(Windows 의 게시자), 웹 제목과 매니페스트를 MoruDesk 로. AI 에게 보내는 브라우저 창·아티팩트 안내도 MoruDesk. |
+| 0078 | AI 의 내장 도움말 스킬 이름을 MoruDesk 로 하고 앱을 MoruDesk 라고 부르게 한다(내용은 MoruDesk 의 바탕인 OpenCode 문서 그대로). 버그 신고 스킬은 anomalyco/opencode 대신 sort-tech/MoruDesk 에 이슈를 올리고, 공개 저장소라 키·사내 주소·사용자 이름을 빼고 먼저 보여 준다. 숨긴 페어링 화면(0071)도 모든 언어에서 MoruDesk. 설정 > 정보의 설명을 MoruDesk 것으로(다른 언어는 "오픈소스 코딩 에이전트 OpenCode"라고 했다). OpenCode 저작권·상표 줄은 그대로. 로그 문구 두 개에서 OpenCode CLI 를 뺀다. |
+| 0079 | 앱 아이콘(`icon/moduaidesk.png`)에 맞춰 **메인(새 세션) 화면·설정→정보·공용 `Logo`/`Mark`/`Splash`/`Wordmark`를 모두 M-모루 심볼(웜 앰버 바) + `MoruDesk` 워드마크로 통일**. 새 세션 화면 로고 아래에는 한 줄 부제(`morudesk.home.tagline`: `문서·데이터·업무를 위한 AI 공간`)를 한국어·영어 사전에 추가해 처음 보는 사용자도 용도를 바로 알 수 있게 함. 기존 테마 변수(`--icon-base`, `--icon-strong-base`)를 써서 라이트·다크 모드 자동 대응. |
+| 0080 | 설정 → 프로바이더 → 이미지·영상·음성의 **기본 목소리 라디오 버튼**(`packages/app/src/settings/providers/media.tsx`)을 기존 `ghost-muted` 한 줄 나열에서 **5×2(여성 1~5 / 남성 1~5) 카드형 라디오 + 원형 도트 + 웜 앰버(`#E68A3E`) 선택 포인트**로 개선. 바깥 `<label>` 대신 `aria-label`을 가진 `role="radiogroup"` 컨테이너로 접근성 정리. |
+| 0081 | 버튼·카드 색감을 **딥 슬레이트(`#1D2733`) + 웜 앰버(`#E68A3E` / 라이트 버튼 `#B45309`)** 브랜드 팔레트로 통일(WCAG AA/AAA 대비 준수). 타이틀바 `다시 시작하여 업데이트 →` 알약 버튼(`#2563EB` 블루 제거 → `light-dark(#1D2733, #E68A3E)`), 새 세션 작업 카드 6개 호버·포커스 링(인디고→앰버), 설정 프로바이더 `저장` 버튼 2개(활성 시 슬레이트/오프화이트), 연결 안내·브라우저 `설치`/`확장 연결` CTA 버튼 3곳(`light-dark(#B45309, #E68A3E)`). |
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
+## 빌드와 릴리스
 
-### Desktop App (BETA)
+- 빌드 때 `runtime/build-python.sh` 로 파이썬 묶음을 만들어 앱 리소스(`resources\python`)에 넣고, 같은 zip 도 릴리스에 함께 올립니다.
+- `app/`을 고친 PR을 올리면 GitHub Actions(`build-app`)가 Windows 설치 파일을 만들어 실행 결과의 Artifacts에 올립니다.
+- 앱 버전은 공식 OpenCode 버전과 따로 `VERSION` 파일로 관리하며 1.0.0 부터 시작합니다. 모든 빌드가 이 버전을 씁니다.
+- **새 빌드를 배포할 때마다 `VERSION` 을 올립니다.** 앱은 CLI 를 `%APPDATA%\ai.morudesk.desktop\cli\<버전>-x64` 에 복사해 두고 버전이 같으면 그대로 다시 쓰므로, 같은 버전으로 덮어 설치하면 예전 CLI 가 계속 돕니다.
+- 릴리스: `VERSION` 을 올린 뒤 같은 번호의 태그(`app-v1.0.0`)를 푸시하면 같은 빌드를 GitHub 릴리스로 올리고, 설치된 앱은 그 릴리스로 업데이트됩니다. 태그와 `VERSION` 이 다르면 빌드가 멈춥니다.
+- 베타 채널(테스트 유저 자동 업데이트) 설계: [RELEASE-CHANNELS.md](RELEASE-CHANNELS.md) (아직 구현 안 함).
 
-OpenCode is also available as a desktop application. Download it from [opencode.ai/download](https://opencode.ai/download).
+## 알아 둘 점
 
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-win-x64.exe`     |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
-
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-```
-
-#### Installation Directory
-
-The install script installs OpenCode to `$HOME/.opencode/bin`.
-
-### Agents
-
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
-
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
-
-Learn more about [agents](https://opencode.ai/docs/agents).
-
-### Documentation
-
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
-
-### Contributing
-
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
-
-### Building on OpenCode
-
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
-
----
-
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+- 코드 서명이 없어서 처음 설치할 때 Windows SmartScreen 경고가 뜹니다. "추가 정보 → 실행"으로 설치합니다.
+- 1.0.5 부터 앱 ID(`ai.morudesk.desktop`)와 설치 폴더가 공식 OpenCode 와 달라서, 공식 앱을 지우지 않고 함께 설치할 수 있습니다. 대화 기록과 게이트웨이 키는 OpenCode 폴더(`.local\share\opencode`)에 있습니다. 예전 MultiCode 1.0.x 에서 옮기는 방법은 [RELEASE.md](../RELEASE.md) 2-7 을 보세요.

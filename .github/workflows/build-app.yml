@@ -1,5 +1,5 @@
-# Builds the MoruDesk desktop app for Windows: the OpenCode release named in app/UPSTREAM plus app/patches, with the
-# portable Python from runtime/ in its resources (the setup puts mc-python on PATH).
+# Builds the MoruDesk desktop app for Windows from app/ (OpenCode v2.4.6 with MoruDesk's changes, kept here as source),
+# with the portable Python from runtime/ in its resources (the setup puts mc-python on PATH).
 # Runs on pull requests that touch what the app or its tests are made of (artifact only) and on a "app-v*" tag
 # (GitHub release, which installed apps update from).
 name: build-app
@@ -15,34 +15,33 @@ permissions:
   contents: write
 
 jobs:
-  # MoruDesk's own tests (the patched app, core and desktop code, and the Python tools) before the Windows build.
+  # MoruDesk's own tests (its app, core and desktop code, and the Python tools) before the Windows build.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - name: Fetch upstream OpenCode and apply MoruDesk patches
-        run: |
-          tag=$(tr -d '[:space:]' < app/UPSTREAM)
-          git clone --depth 1 --branch "$tag" https://github.com/sst/opencode.git "$RUNNER_TEMP/opencode"
-          cd "$RUNNER_TEMP/opencode"
-          git -c user.name=MoruDesk -c user.email=noreply@github.com am "$GITHUB_WORKSPACE"/app/patches/*.patch
+        with:
+          # The whole history, to find the commit that brought in OpenCode v2.4.6 (see "Test MoruDesk changes").
+          fetch-depth: 0
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
 
       - name: Install
-        working-directory: ${{ runner.temp }}/opencode
+        working-directory: app
         run: bun install
 
       - name: Test MoruDesk changes
-        working-directory: ${{ runner.temp }}/opencode
+        working-directory: app
         run: |
-          # Every test file the patches add or change, so a new patch's tests run without listing them here.
-          tag=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/app/UPSTREAM")
-          tests=$(git diff --name-only --diff-filter=d "$tag" HEAD | grep -E '\.test\.tsx?$')
+          # Every test file MoruDesk added or changed since OpenCode v2.4.6, so a new change's tests run without
+          # listing them here. v2.4.6 is the commit that added app/package.json: merge pull requests with a merge
+          # commit or a rebase, not a squash, or that commit and this history are gone.
+          base=$(git log --diff-filter=A --format=%H -1 -- package.json)
+          test -n "$base" || { echo "::error::no commit adds app/package.json (was the history squashed?)"; exit 1; }
+          tests=$(git diff --name-only --relative --diff-filter=d "$base" HEAD -- . | grep -E '\.test\.tsx?$')
           echo "$tests"
           for pkg in $(echo "$tests" | cut -d/ -f2 | sort -u); do
             files=$(echo "$tests" | grep "^packages/$pkg/" | sed "s|^packages/$pkg/||")
@@ -81,15 +80,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch upstream OpenCode
-        run: |
-          tag=$(tr -d '[:space:]' < app/UPSTREAM)
-          git clone --depth 1 --branch "$tag" https://github.com/sst/opencode.git "$RUNNER_TEMP/opencode"
-
-      - name: Apply MoruDesk patches
-        working-directory: ${{ runner.temp }}/opencode
-        run: git -c user.name=MoruDesk -c user.email=noreply@github.com am "$GITHUB_WORKSPACE"/app/patches/*.patch
-
       - name: Version
         id: version
         run: |
@@ -111,12 +101,13 @@ jobs:
           echo "MULTICODE_PYTHON_DIR=$(cygpath -w "$RUNNER_TEMP/python")" >> "$GITHUB_ENV"
 
       - name: Bundle config
-        # The app puts this in %USERPROFILE%\.config\opencode at start (patch: multicode-config.ts), so the setup alone
-        # brings the instructions, commands, skills and media tool.
+        # The app puts this in %USERPROFILE%\.config\opencode at start (app/packages/desktop/src/main/multicode-config.ts),
+        # so the setup alone brings the instructions, commands, skills and media tool.
         run: echo "MULTICODE_CONFIG_DIR=$(cygpath -w "$GITHUB_WORKSPACE/config")" >> "$GITHUB_ENV"
 
       - name: Bundle browser control
-        # The app runs this script when someone presses the install button (patch: morudesk-browser-control.ts).
+        # The app runs this script when someone presses the install button
+        # (app/packages/desktop/src/main/morudesk-browser-control.ts).
         run: |
           mkdir -p "$RUNNER_TEMP/browser-control"
           cp install-browser.ps1 "$RUNNER_TEMP/browser-control/"
@@ -127,11 +118,11 @@ jobs:
           bun-version: 1.4.4
 
       - name: Install
-        working-directory: ${{ runner.temp }}/opencode
+        working-directory: app
         run: bun install
 
       - name: Build CLI
-        working-directory: ${{ runner.temp }}/opencode/packages/cli
+        working-directory: app/packages/cli
         run: bun run build --single
         env:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
@@ -143,20 +134,20 @@ jobs:
           OPENCODE_CHANNEL: latest
 
       - name: Build desktop
-        working-directory: ${{ runner.temp }}/opencode/packages/desktop
+        working-directory: app/packages/desktop
         run: bun run build
         env:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
           NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Pack app
-        working-directory: ${{ runner.temp }}/opencode/packages/desktop
+        working-directory: app/packages/desktop
         run: bun run pack
         env:
           OPENCODE_VERSION: ${{ steps.version.outputs.value }}
 
       - name: Pack installer
-        working-directory: ${{ runner.temp }}/opencode/packages/desktop
+        working-directory: app/packages/desktop
         run: |
           cp -r ../../dist/desktop/app "$RUNNER_TEMP/app"
           OPENCODE_DESKTOP_APP="$RUNNER_TEMP/app" bun run pack
@@ -180,7 +171,7 @@ jobs:
 
       - name: Check the update files are there
         # Installed apps update from latest.yml in the newest release; a release without it stops every update.
-        working-directory: ${{ runner.temp }}/opencode/packages/desktop/dist
+        working-directory: app/packages/desktop/dist
         run: |
           ls -la
           test -f latest.yml && ls *.exe && ls *.blockmap
@@ -189,8 +180,8 @@ jobs:
         with:
           name: morudesk-windows-x64
           path: |
-            ${{ runner.temp }}/opencode/dist/desktop/*.exe
-            ${{ runner.temp }}/opencode/packages/desktop/dist/*.exe
+            ${{ github.workspace }}/app/dist/desktop/*.exe
+            ${{ github.workspace }}/app/packages/desktop/dist/*.exe
             ${{ runner.temp }}/python-out/*
 
       - name: Publish release
@@ -199,8 +190,8 @@ jobs:
         with:
           fail_on_unmatched_files: true
           files: |
-            ${{ runner.temp }}/opencode/packages/desktop/dist/*.exe
-            ${{ runner.temp }}/opencode/packages/desktop/dist/*.blockmap
-            ${{ runner.temp }}/opencode/packages/desktop/dist/latest.yml
+            ${{ github.workspace }}/app/packages/desktop/dist/*.exe
+            ${{ github.workspace }}/app/packages/desktop/dist/*.blockmap
+            ${{ github.workspace }}/app/packages/desktop/dist/latest.yml
             ${{ runner.temp }}/python-out/multicode-python-win64.zip
             ${{ runner.temp }}/python-out/multicode-python-win64.version
