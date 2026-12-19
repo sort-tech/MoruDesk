@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MoruDesk <noreply@github.com>
+Date: Sat, 19 Dec 2026 13:26:37 +0900
+Subject: [PATCH] MoruDesk: match session error action button to amber CTA
+ palette
+
+Styles SessionProblemAction (Open connection settings under chat error cards)
+with the same light-dark(#B45309, #E68A3E) / light-dark(#FFFFFF, #141C25) CTA
+palette as connect-notice and browser-control install buttons.
+---
+ packages/session-ui/src/components/session-error.tsx | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/packages/session-ui/src/components/session-error.tsx b/packages/session-ui/src/components/session-error.tsx
+index 1ab54b0..7291d3d 100644
+--- a/packages/session-ui/src/components/session-error.tsx
++++ b/packages/session-ui/src/components/session-error.tsx
+@@ -9,6 +9,11 @@ export function SessionProblemAction(props: { help?: SessionProblemHelp }) {
+             variant="neutral"
+             size="small"
+             data-action="session-problem-fix"
++            style={{
++              "background-color": "light-dark(#B45309, #E68A3E)",
++              "border-color": "light-dark(#B45309, #E68A3E)",
++              color: "light-dark(#FFFFFF, #141C25)",
++            }}
+             onClick={() => action().run()}
+           >
+             {action().label}
