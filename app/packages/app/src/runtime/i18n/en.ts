@@ -1386,7 +1386,7 @@ export const dict = {
   "settings.about.notices.crates.appliesTo": "Applies to {{names}}",
   "settings.about.tagline": "AI can’t build great software, without you",
   "settings.about.copyright": "© Anomaly Innovations, Inc.",
-  "settings.about.licenseApache": "Released under the Apache License 2.0",
+  "settings.about.licenseMoruDesk": "Business Source License 1.1, free for organizations under 100 people",
   "settings.about.copyrightOpenCode": "OpenCode © Anomaly Innovations, Inc., under the MIT License",
   "settings.preferences.description": "Customize preferences and theme and default behavior",
   "settings.helpFeedback": "Help & feedback",
