@@ -1,4 +1,4 @@
-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "./multicode-glyphs"
+import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH, MULTICODE_HEIGHT, MULTICODE_WIDTH } from "./multicode-glyphs"
 import { type ComponentProps } from "solid-js"
 
 export const Mark = (props: { class?: string }) => {
@@ -10,8 +10,11 @@ export const Mark = (props: { class?: string }) => {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* MultiCode: a pixel "m" in place of the OpenCode "o". */}
-      <path data-slot="logo-logo-mark-o" d="M0 0H16V20H12V4H10V20H6V4H4V20H0V0Z" fill="var(--icon-strong-base)" />
+      {/* MoruDesk: M-anvil symbol matching the desktop app icon. */}
+      <g transform="translate(0 4.4) scale(0.16)">
+        <path data-slot="logo-logo-mark-o" d={MORUDESK_MARK_PATH} fill="var(--icon-strong-base)" />
+        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
+      </g>
     </svg>
   )
 }
@@ -26,7 +29,10 @@ export const Splash = (props: Pick<ComponentProps<"svg">, "ref" | "class">) => {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <path d="M0 0H80V100H60V20H50V100H30V20H20V100H0V0Z" fill="var(--icon-strong-base)" />
+      <g transform="translate(0 22) scale(0.8)">
+        <path d={MORUDESK_MARK_PATH} fill="var(--icon-strong-base)" />
+        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
+      </g>
     </svg>
   )
 }
@@ -39,14 +45,21 @@ export const Logo = (props: { class?: string }) => {
       fill="none"
       classList={{ [props.class ?? ""]: !!props.class }}
     >
-      <g>
-        {MULTICODE_LETTERS.map((letter) => (
-          <>
-            {letter.counter && <path d={letter.counter} fill="var(--icon-weak-base)" />}
-            <path d={letter.d} fill={letter.strong ? "var(--icon-strong-base)" : "var(--icon-base)"} />
-          </>
-        ))}
+      <rect x="24" y="3" width="36" height="36" rx="9" fill="#1D2733" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
+      <g transform="translate(30 12.6) scale(0.24)">
+        <path d={MORUDESK_MARK_PATH} fill="#F6F7F9" />
+        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
       </g>
+      <text
+        x="70"
+        y="31.5"
+        font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"
+        font-size="30"
+        letter-spacing="-0.025em"
+      >
+        <tspan fill="var(--icon-base)" font-weight="400">Moru</tspan>
+        <tspan fill="var(--icon-strong-base)" font-weight="700">Desk</tspan>
+      </text>
     </svg>
   )
 }

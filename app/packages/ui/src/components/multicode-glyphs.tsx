@@ -1,5 +1,10 @@
-// MultiCode: the app's wordmark on the OpenCode logo's 6-unit pixel grid. MoruDesk: "morudesk" in a 234×42 box.
-// `strong` marks the "desk" half, drawn in the stronger colour like "code" in the original logo.
+// MoruDesk: shared M-anvil brand mark geometry matching icon/moduaidesk.png.
+export const MORUDESK_MARK_PATH =
+  "M2 0H23L44.2 24.5H55.8L77 0H98L100 2V10L91.5 16V68L89.5 70H76L74 68V25.5L57.8 44H42.2L26 25.5V68L24 70H10.5L8.5 68V16L0 10V2Z"
+
+export const MORUDESK_BAR_COLOR = "#E68A3E"
+
+// Kept for backward compatibility with any external imports referencing the previous 234×42 box.
 export const MULTICODE_WIDTH = 234
 
 export const MULTICODE_HEIGHT = 42

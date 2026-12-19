@@ -541,6 +541,7 @@ export const dict = {
   "multicode.card.translate.title": "Translate",
   "multicode.card.translate.description": "Work documents, Korean ↔ English",
   "multicode.card.notice": "Internal AI server only · Nothing is sent outside",
+  "morudesk.home.tagline": "AI workspace for documents, data, and daily work",
   "multicode.sidebar.new": "New",
   "multicode.sidebar.search": "Search",
   "prompt.action.attachFile": "Add files",

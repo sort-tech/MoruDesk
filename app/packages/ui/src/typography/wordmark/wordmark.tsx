@@ -1,4 +1,4 @@
-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "../../components/multicode-glyphs"
+import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH, MULTICODE_HEIGHT, MULTICODE_WIDTH } from "../../components/multicode-glyphs"
 import { createUniqueId, type ComponentProps } from "solid-js"
 
 export function Wordmark(
@@ -25,11 +25,30 @@ export function Wordmark(
             stroke={props.outline ? "currentColor" : undefined}
             stroke-width={props.outline ? 1 : undefined}
           >
-            {/* MultiCode: the app's pixel glyphs (MoruDesk: 234×42) scaled into this 720×129 box, centred. */}
+            {/* MoruDesk: M-anvil mark + clean MoruDesk lockup scaled into this 720×129 box, centred. */}
             <g transform={`translate(${(720 - MULTICODE_WIDTH * (129 / MULTICODE_HEIGHT)) / 2} 0) scale(${129 / MULTICODE_HEIGHT})`}>
-              {MULTICODE_LETTERS.map((letter) => (
-                <path pathLength={props.outline ? 1 : undefined} d={letter.d} />
-              ))}
+              <g transform="translate(24 9.5) scale(0.32)">
+                <path pathLength={props.outline ? 1 : undefined} d={MORUDESK_MARK_PATH} />
+                <rect
+                  x="35"
+                  y="0.5"
+                  width="30"
+                  height="7"
+                  rx="2.2"
+                  fill={props.outline ? "none" : MORUDESK_BAR_COLOR}
+                  stroke={props.outline ? "currentColor" : undefined}
+                />
+              </g>
+              <text
+                x="68"
+                y="31.5"
+                font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"
+                font-size="30"
+                letter-spacing="-0.025em"
+              >
+                <tspan font-weight="400">Moru</tspan>
+                <tspan font-weight="700">Desk</tspan>
+              </text>
             </g>
           </g>
         </g>

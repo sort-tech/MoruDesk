@@ -295,6 +295,7 @@ export const dict = {
   "multicode.card.translate.title": "영문 번역",
   "multicode.card.translate.description": "업무 문서 한↔영",
   "multicode.card.notice": "사내 AI 서버 전용 · 입력한 내용은 외부로 전송되지 않습니다",
+  "morudesk.home.tagline": "문서·데이터·업무를 위한 AI 공간",
   "multicode.sidebar.new": "새로 만들기",
   "multicode.sidebar.search": "검색",
   "prompt.action.attachFile": "파일 추가",
