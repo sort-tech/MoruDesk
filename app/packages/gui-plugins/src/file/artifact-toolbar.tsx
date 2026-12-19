@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js"
 import { createStore } from "solid-js/store"
+import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
@@ -93,6 +94,20 @@ export function ArtifactToolbar(props: {
           </For>
         </div>
         <div data-slot="artifact-toolbar-actions">
+          {/* MoruDesk: an Excel file opens in Excel (the computer's own program for it) in one click. */}
+          <Show when={kind() === "spreadsheet" && apps.canOpen()}>
+            <Button
+              data-action="artifact-open-excel"
+              variant="neutral"
+              size="small"
+              icon="outline-square-arrow"
+              class="whitespace-nowrap"
+              disabled={apps.opening()}
+              onClick={() => apps.openPath("finder", path(), false)}
+            >
+              {ctx.t("view.openInExcel")}
+            </Button>
+          </Show>
           <Show when={props.onModeChange}>
             <Tooltip value={modeLabel()}>
               <IconButton

@@ -36,6 +36,7 @@ export default {
   "view.actions": "파일 작업",
   "view.download": "다운로드",
   "view.reveal": "{{app}}에서 보기",
+  "view.openInExcel": "엑셀로 열기",
   "view.openInBrowser": "브라우저에서 열기",
   "view.fullscreen": "전체 화면으로 보기",
   "view.binary": "바이너리 파일 · {{size}}",

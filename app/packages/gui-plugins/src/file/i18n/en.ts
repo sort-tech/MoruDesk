@@ -15,6 +15,7 @@ export default {
   "view.actions": "File actions",
   "view.download": "Download",
   "view.reveal": "Reveal in {{app}}",
+  "view.openInExcel": "Open in Excel",
   "view.openInBrowser": "Open in browser",
   "view.fullscreen": "Enter full screen",
   "view.binary": "Binary file · {{size}}",
