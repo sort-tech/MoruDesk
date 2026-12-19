@@ -16,7 +16,7 @@ import {
   type AboutCopyEvent,
 } from "./machine"
 
-// MoruDesk: the page shows MoruDesk's own version, license (Apache 2.0) and repository. OpenCode's author and
+// MoruDesk: the page shows MoruDesk's own version, license (BSL 1.1) and repository. OpenCode's author and
 // illustrator credits, its publication lines, the MIT badge and the Anomaly signature belong to OpenCode's page; what
 // OpenCode's MIT license asks for stays: its copyright line, plus the "based on OpenCode" line, the trademark notice and
 // the third-party notices.
@@ -109,7 +109,7 @@ export function SettingsAbout(props: { active: boolean }) {
             </button>
           </Tooltip>
         </div>
-        <p>{language.t("settings.about.licenseApache")}</p>
+        <p>{language.t("settings.about.licenseMoruDesk")}</p>
       </div>
 
       <AnimatedWordmark active={props.active} />
