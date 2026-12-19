@@ -93,28 +93,68 @@ export function SettingsMedia() {
             {ModelField("video")}
             {ModelField("speech")}
           </div>
-          <label class="flex flex-col gap-1">
+          <div class="flex flex-col gap-2" role="radiogroup" aria-label={language.t("multicode.media.voice")}>
             <span class="text-12-medium">{language.t("multicode.media.voice")}</span>
-            <div class="flex flex-wrap gap-1" role="radiogroup">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
               <For each={MEDIA_VOICES}>
-                {(voice) => (
-                  <Button
-                    type="button"
-                    role="radio"
-                    aria-checked={value("voice") === voice}
-                    variant={value("voice") === voice ? "neutral" : "ghost-muted"}
-                    size="small"
-                    disabled={saving() || !media()}
-                    onClick={() => setDraft("voice", voice)}
-                  >
-                    {language.t(voice.startsWith("F") ? "multicode.media.voice.female" : "multicode.media.voice.male", {
-                      n: voice.slice(1),
-                    })}
-                  </Button>
-                )}
+                {(voice) => {
+                  const checked = () => value("voice") === voice
+                  const isDisabled = () => saving() || !media()
+                  return (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={checked()}
+                      disabled={isDisabled()}
+                      onClick={() => setDraft("voice", voice)}
+                      class="group flex h-9 items-center gap-2 rounded-lg border px-2.5 text-12-medium transition-[background-color,border-color,color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#E68A3E]/70 disabled:cursor-not-allowed disabled:opacity-50"
+                      classList={{
+                        "border-v2-border-border-base bg-v2-background-bg-base text-v2-text-text-base hover:border-v2-border-border-strong":
+                          !checked(),
+                        "text-v2-text-text-base": checked(),
+                      }}
+                      style={
+                        checked()
+                          ? {
+                              "border-color": "rgba(230, 138, 62, 0.65)",
+                              "background-color": "rgba(230, 138, 62, 0.1)",
+                              color: "var(--icon-strong-base)",
+                            }
+                          : undefined
+                      }
+                    >
+                      <span
+                        aria-hidden="true"
+                        class="relative flex size-3.5 shrink-0 items-center justify-center rounded-full border transition-colors"
+                        classList={{
+                          "border-v2-border-border-strong bg-transparent group-hover:border-v2-text-text-muted":
+                            !checked(),
+                        }}
+                        style={
+                          checked()
+                            ? {
+                                "border-color": "#E68A3E",
+                                "background-color": "#E68A3E",
+                              }
+                            : undefined
+                        }
+                      >
+                        <Show when={checked()}>
+                          <span class="size-1.5 rounded-full bg-white" />
+                        </Show>
+                      </span>
+                      <span class="truncate">
+                        {language.t(
+                          voice.startsWith("F") ? "multicode.media.voice.female" : "multicode.media.voice.male",
+                          { n: voice.slice(1) },
+                        )}
+                      </span>
+                    </button>
+                  )
+                }}
               </For>
             </div>
-          </label>
+          </div>
           <span class="text-11-regular text-v2-text-text-muted">
             {language.t(media()?.hasKey || state()?.gateway?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
           </span>
