@@ -41,6 +41,7 @@ import {
   type MarkdownCacheEntry,
 } from "./markdown-cache"
 import { inlineCodeKind } from "./markdown-inline-code-kind"
+import { fileBadge } from "@opencode/util/file-program"
 import { mediaPathKey, mediaTurn } from "../tools/media-path"
 import {
   INITIAL_CODE_DECORATION_STATE,
@@ -735,6 +736,34 @@ function setupExternalLinkFavicons(root: HTMLDivElement) {
   return () => root.removeEventListener("load", loaded, true)
 }
 
+/**
+ * MoruDesk: marks a code span as a path to a file that exists. A document, picture or page also becomes a file button:
+ * its type's badge and the file's name, with the folders kept in a hidden span, so the text (which a click opens and a
+ * copy takes) stays the whole path.
+ */
+function markFilePath(code: HTMLElement, text: string) {
+  code.dataset.inlineCodeKind = "path"
+  const badge = fileBadge(text)
+
+  if (!badge) return
+
+  code.dataset.fileBadge = badge.letter
+  code.style.setProperty("--file-badge-color", badge.color)
+  code.title = text
+
+  if (code.querySelector("[data-slot='file-name']")) return
+
+  const raw = code.textContent ?? ""
+  const cut = Math.max(raw.lastIndexOf("/"), raw.lastIndexOf("\\")) + 1
+  const folder = document.createElement("span")
+  const name = document.createElement("span")
+  folder.dataset.slot = "file-folder"
+  folder.textContent = raw.slice(0, cut)
+  name.dataset.slot = "file-name"
+  name.textContent = raw.slice(cut)
+  code.replaceChildren(folder, name)
+}
+
 // A path becomes a link once `localFileExists` says the file exists. A streaming block skips the check: its last code
 // span may still be half written, and the block renders again once it completes.
 function markInlineCode(
@@ -762,7 +791,7 @@ function markInlineCode(
     const previous = checked.get(text)
 
     if (previous !== undefined) {
-      if (previous === true) code.dataset.inlineCodeKind = "path"
+      if (previous === true) markFilePath(code, text)
 
       continue
     }
@@ -772,7 +801,7 @@ function markInlineCode(
 
     // Decorate the source before it is inserted or copied into a live Markdown renderer.
     if (exists === true || exists === false) {
-      if (exists) code.dataset.inlineCodeKind = "path"
+      if (exists) markFilePath(code, text)
 
       continue
     }
@@ -782,7 +811,7 @@ function markInlineCode(
         .then((exists) => {
           if (!exists || signal.aborted || inlineCodeChecks.get(target) !== check) return
           target.querySelectorAll<HTMLElement>(":not(pre) > code").forEach((node) => {
-            if (!node.closest("a") && (node.textContent ?? "").trim() === text) node.dataset.inlineCodeKind = "path"
+            if (!node.closest("a") && (node.textContent ?? "").trim() === text) markFilePath(node, text)
           })
         })
         .catch(() => undefined),

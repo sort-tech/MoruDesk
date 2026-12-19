@@ -222,6 +222,11 @@
     text-underline-offset: 2px;
   }
 
+  &[data-local-links] :not(pre) > code[data-inline-code-kind="path"][data-file-badge]:not(a > code):hover {
+    border-color: var(--v2-border-border-strong);
+    text-decoration: none;
+  }
+
   /* Lists */
   ul,
   ol {
@@ -518,6 +523,55 @@
     transition:
       color 200ms ease-out,
       background-color 200ms ease-out;
+  }
+
+  /* MoruDesk: a document, picture or page the answer hands over is a file button: its type's badge and its name. The
+     folders stay in the text (a click opens it, a copy takes it) but out of sight; the whole path is the tooltip. */
+  :not(pre) > code[data-inline-code-kind="path"][data-file-badge] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin: 1px 0;
+    padding: 2px 9px 2px 4px;
+    border: 1px solid var(--v2-border-border-base);
+    border-radius: 7px;
+    background-color: var(--v2-background-bg-base);
+    color: var(--v2-text-text-base);
+    font-family: inherit;
+    font-size: 0.93em;
+    line-height: 1.5;
+    vertical-align: middle;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  :not(pre) > code[data-inline-code-kind="path"][data-file-badge]::before {
+    /* The badge is decoration: screen readers read the file name only. */
+    content: attr(data-file-badge) / "";
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 3px;
+    border-radius: 4px;
+    background-color: var(--file-badge-color);
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :not(pre) > code[data-inline-code-kind="path"][data-file-badge] [data-slot="file-folder"] {
+    display: none;
+  }
+
+  :not(pre) > code[data-inline-code-kind="path"][data-file-badge] [data-slot="file-name"] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Code inside a link reads as part of its label, so it takes the link's colour and hover. */

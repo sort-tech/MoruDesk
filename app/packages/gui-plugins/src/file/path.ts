@@ -13,14 +13,15 @@ export const fileTabPath = (file: Files, id: string) => file.resolve(`file:${id}
 export const isFileTab = (id: string) => id.startsWith("//")
 
 /**
- * MultiCode: documents the side panel cannot show, such as Hangul and old Word files. A fixed list of plain documents,
- * so a link in an answer never starts a program or script. A network share would connect to its host.
+ * MultiCode: documents the side panel cannot show. Only Hangul files open straight in their program; every other file,
+ * old Office formats included, opens in the side panel, whose "Open in …" button starts the program. A fixed list of
+ * plain documents, so a link in an answer never starts a program or script. A network share would connect to its host.
  */
 export const opensInProgram = (path: string) =>
   !/^[\\/]{2}/.test(path) &&
   !path.startsWith("skill://") &&
   !isMachinePath(path) &&
-  /\.(?:hwpx?|doc|rtf|odt|xls|xlsb|ods|ppt|odp)$/i.test(path)
+  /\.hwpx?$/i.test(path)
 
 export function resolveOpenInAppPath(root: string, path: string) {
   if (!path) return root
