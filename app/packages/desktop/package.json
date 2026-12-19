@@ -4,10 +4,10 @@
   "version": "2.4.6",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://opencode.ai",
+  "homepage": "https://github.com/sort-tech/MoruDesk",
   "author": {
-    "name": "OpenCode",
-    "email": "hello@opencode.ai"
+    "name": "MoruDesk",
+    "email": "noreply@github.com"
   },
   "scripts": {
     "typecheck": "bun check --no-script -b",
