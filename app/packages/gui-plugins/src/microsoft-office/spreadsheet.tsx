@@ -1077,7 +1077,9 @@ function SpreadsheetGrid(props: {
         aria-rowcount={lastCell.row + 2}
         aria-colcount={lastCell.col + 2}
         aria-activedescendant={activeCell()}
-        class="peer relative min-h-0 min-w-0 flex-1 select-none overflow-auto outline-none"
+        // MoruDesk: a sheet is wider and longer than the panel, so its scroll bars stay in sight and wide enough to drag,
+        // not the 4px pill the app shows only on hover.
+        class="peer relative min-h-0 min-w-0 flex-1 select-none overflow-auto outline-none [&::-webkit-scrollbar]:size-3 [&::-webkit-scrollbar-thumb]:bg-v2-border-border-base [&::-webkit-scrollbar-thumb:hover]:bg-v2-border-border-strong [&::-webkit-scrollbar-track]:bg-v2-background-bg-layer-02"
         // A sheet keeps its own colours in every theme, as Excel shows it.
         style={{ background: paper, cursor: state.hover.cursor }}
         title={state.hover.title}
