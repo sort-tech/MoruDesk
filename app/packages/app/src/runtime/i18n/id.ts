@@ -1009,7 +1009,7 @@ export const dict = {
   "provider.connect.models.available": "Model yang tersedia",
   "provider.connect.chatgptWelcome.title": "ChatGPT terhubung",
   "provider.connect.chatgptWelcome.description":
-    "Permintaan yang memenuhi syarat di OpenCode dapat menggunakan paket ChatGPT Anda.",
+    "Permintaan yang memenuhi syarat di MoruDesk dapat menggunakan paket ChatGPT Anda.",
   "provider.connect.chatgptWelcome.usage": "Kelola penggunaan di pengaturan ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Mengerti",
   "provider.connect.models.list": "Model yang tersedia dari {{provider}}",

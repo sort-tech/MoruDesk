@@ -973,7 +973,7 @@ export const dict = {
   "provider.connect.models.description": "Vyberte model, s ktorým začnete. Model môžete kedykoľvek zmeniť.",
   "provider.connect.models.available": "Dostupné modely",
   "provider.connect.chatgptWelcome.title": "ChatGPT pripojený",
-  "provider.connect.chatgptWelcome.description": "Oprávnené požiadavky v OpenCode môžu využívať váš plán ChatGPT.",
+  "provider.connect.chatgptWelcome.description": "Oprávnené požiadavky v MoruDesk môžu využívať váš plán ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Spravujte využitie v nastaveniach ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Rozumiem",
   "provider.connect.models.list": "Modely dostupné od {{provider}}",

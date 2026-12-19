@@ -942,7 +942,7 @@ export const dict = {
   "provider.connect.models.available": "Հասանելի մոդելներ",
   "provider.connect.chatgptWelcome.title": "ChatGPT-ն միացված է",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode-ի համապատասխան հարցումները կարող են օգտագործել ձեր ChatGPT պլանը։",
+    "MoruDesk-ի համապատասխան հարցումները կարող են օգտագործել ձեր ChatGPT պլանը։",
   "provider.connect.chatgptWelcome.usage": "Կառավարեք օգտագործումը ChatGPT-ի կարգավորումներում",
   "provider.connect.chatgptWelcome.confirm": "Հասկանալի է",
   "provider.connect.models.list": "{{provider}}-ից հասանելի մոդելներ",

@@ -971,7 +971,7 @@ export const dict = {
   "provider.connect.models.description": "選擇要先使用的模型。你隨時可以切換模型。",
   "provider.connect.models.available": "可用的模型",
   "provider.connect.chatgptWelcome.title": "ChatGPT 已連線",
-  "provider.connect.chatgptWelcome.description": "OpenCode 中符合資格的要求可以使用你的 ChatGPT 方案。",
+  "provider.connect.chatgptWelcome.description": "MoruDesk 中符合資格的要求可以使用你的 ChatGPT 方案。",
   "provider.connect.chatgptWelcome.usage": "在 ChatGPT 設定中管理使用量",
   "provider.connect.chatgptWelcome.confirm": "知道了",
   "provider.connect.models.list": "{{provider}} 提供的模型",

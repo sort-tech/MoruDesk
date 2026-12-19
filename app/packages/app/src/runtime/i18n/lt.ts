@@ -963,7 +963,7 @@ export const dict = {
   "provider.connect.models.description": "Pasirinkite modelį pradžiai. Modelį galite pakeisti bet kada.",
   "provider.connect.models.available": "Pasiekiami modeliai",
   "provider.connect.chatgptWelcome.title": "ChatGPT prijungtas",
-  "provider.connect.chatgptWelcome.description": "Tinkamos OpenCode užklausos gali naudoti jūsų ChatGPT planą.",
+  "provider.connect.chatgptWelcome.description": "Tinkamos MoruDesk užklausos gali naudoti jūsų ChatGPT planą.",
   "provider.connect.chatgptWelcome.usage": "Tvarkykite naudojimą ChatGPT nustatymuose",
   "provider.connect.chatgptWelcome.confirm": "Supratau",
   "provider.connect.models.list": "{{provider}} pasiekiami modeliai",

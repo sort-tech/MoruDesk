@@ -909,7 +909,7 @@ export const dict = {
   "provider.connect.models.description": "ለመጀመር ሞዴል ይምረጡ። በማንኛውም ጊዜ ሞዴሎችን መቀየር ይችላሉ።",
   "provider.connect.models.available": "የሚገኙ ሞዴሎች",
   "provider.connect.chatgptWelcome.title": "ChatGPT ተገናኝቷል",
-  "provider.connect.chatgptWelcome.description": "በOpenCode ውስጥ ብቁ የሆኑ ጥያቄዎች የChatGPT እቅድዎን መጠቀም ይችላሉ።",
+  "provider.connect.chatgptWelcome.description": "በMoruDesk ውስጥ ብቁ የሆኑ ጥያቄዎች የChatGPT እቅድዎን መጠቀም ይችላሉ።",
   "provider.connect.chatgptWelcome.usage": "አጠቃቀምን በChatGPT ቅንብሮች ውስጥ ያስተዳድሩ",
   "provider.connect.chatgptWelcome.confirm": "ገባኝ",
   "provider.connect.models.list": "ከ{{provider}} የሚገኙ ሞዴሎች",

@@ -957,7 +957,7 @@ export const dict = {
   "provider.connect.models.available": "Моделҳои дастрас",
   "provider.connect.chatgptWelcome.title": "ChatGPT пайваст шуд",
   "provider.connect.chatgptWelcome.description":
-    "Дархостҳои мувофиқ дар OpenCode метавонанд нақшаи ChatGPT-и шуморо истифода баранд.",
+    "Дархостҳои мувофиқ дар MoruDesk метавонанд нақшаи ChatGPT-и шуморо истифода баранд.",
   "provider.connect.chatgptWelcome.usage": "Истифодаро дар танзимоти ChatGPT идора кунед",
   "provider.connect.chatgptWelcome.confirm": "Фаҳмидам",
   "provider.connect.models.list": "Моделҳои дастрас аз {{provider}}",

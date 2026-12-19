@@ -953,7 +953,7 @@ export const dict = {
   "provider.connect.models.available": "ရရှိနိုင်သော မော်ဒယ်များ",
   "provider.connect.chatgptWelcome.title": "ChatGPT ချိတ်ဆက်ပြီးပါပြီ",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode ရှိ သတ်မှတ်ချက်ပြည့်မီသော တောင်းဆိုမှုများသည် သင်၏ ChatGPT အစီအစဉ်ကို အသုံးပြုနိုင်သည်။",
+    "MoruDesk ရှိ သတ်မှတ်ချက်ပြည့်မီသော တောင်းဆိုမှုများသည် သင်၏ ChatGPT အစီအစဉ်ကို အသုံးပြုနိုင်သည်။",
   "provider.connect.chatgptWelcome.usage": "ChatGPT ဆက်တင်များတွင် အသုံးပြုမှုကို စီမံပါ",
   "provider.connect.chatgptWelcome.confirm": "နားလည်ပါပြီ",
   "provider.connect.models.list": "{{provider}} မှ ရရှိနိုင်သော မော်ဒယ်များ",

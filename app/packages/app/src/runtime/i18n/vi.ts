@@ -951,7 +951,7 @@ export const dict = {
   "provider.connect.models.available": "Mô hình khả dụng",
   "provider.connect.chatgptWelcome.title": "Đã kết nối ChatGPT",
   "provider.connect.chatgptWelcome.description":
-    "Các yêu cầu đủ điều kiện trong OpenCode có thể dùng gói ChatGPT của bạn.",
+    "Các yêu cầu đủ điều kiện trong MoruDesk có thể dùng gói ChatGPT của bạn.",
   "provider.connect.chatgptWelcome.usage": "Quản lý mức sử dụng trong cài đặt ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Đã hiểu",
   "provider.connect.models.list": "Mô hình khả dụng từ {{provider}}",

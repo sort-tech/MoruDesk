@@ -1029,7 +1029,7 @@ export const dict = {
   "provider.connect.models.available": "Доступні моделі",
   "provider.connect.chatgptWelcome.title": "ChatGPT підключено",
   "provider.connect.chatgptWelcome.description":
-    "Відповідні запити в OpenCode можуть використовувати ваш план ChatGPT.",
+    "Відповідні запити в MoruDesk можуть використовувати ваш план ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Керуйте використанням у налаштуваннях ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Зрозуміло",
   "provider.connect.models.list": "Моделі, доступні від {{provider}}",

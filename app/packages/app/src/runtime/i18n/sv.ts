@@ -946,7 +946,7 @@ export const dict = {
   "provider.connect.models.description": "Välj en modell att börja med. Du kan byta modell när som helst.",
   "provider.connect.models.available": "Tillgängliga modeller",
   "provider.connect.chatgptWelcome.title": "ChatGPT anslutet",
-  "provider.connect.chatgptWelcome.description": "Kvalificerade förfrågningar i OpenCode kan använda din ChatGPT-plan.",
+  "provider.connect.chatgptWelcome.description": "Kvalificerade förfrågningar i MoruDesk kan använda din ChatGPT-plan.",
   "provider.connect.chatgptWelcome.usage": "Hantera användning i ChatGPT-inställningarna",
   "provider.connect.chatgptWelcome.confirm": "Uppfattat",
   "provider.connect.models.list": "Modeller tillgängliga från {{provider}}",

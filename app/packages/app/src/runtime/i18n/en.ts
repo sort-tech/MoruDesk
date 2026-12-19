@@ -298,7 +298,7 @@ export const dict = {
   "provider.connect.models.description": "Choose a model to start with. You can switch models anytime.",
   "provider.connect.models.available": "Available models",
   "provider.connect.chatgptWelcome.title": "ChatGPT connected",
-  "provider.connect.chatgptWelcome.description": "Eligible requests in OpenCode can use your ChatGPT plan.",
+  "provider.connect.chatgptWelcome.description": "Eligible requests in MoruDesk can use your ChatGPT plan.",
   "provider.connect.chatgptWelcome.usage": "Manage usage in ChatGPT settings",
   "provider.connect.chatgptWelcome.confirm": "Got it",
   "provider.connect.models.list": "Models available from {{provider}}",
@@ -667,7 +667,7 @@ export const dict = {
   "settings.servers.hidden": "Hidden",
 
   "server.row.incompatible":
-    "This server is running OpenCode {{version}}, which isn't compatible with this app. Upgrade it to OpenCode V2 to continue.",
+    "This server runs version {{version}}, which isn't compatible with this app. Update it to the latest MoruDesk to continue.",
 
   "dialog.project.edit.title": "Edit project",
   "dialog.project.edit.icon": "Icon",
@@ -838,7 +838,7 @@ export const dict = {
   "session.error.notFound.closeTab": "Close Tab",
   "session.error.incompatible": "This server version isn't supported",
   "session.error.incompatible.description":
-    "{{server}} is running OpenCode {{version}}, which isn't compatible with this app. Upgrade the server to OpenCode V2 to continue.",
+    "{{server}} runs version {{version}}, which isn't compatible with this app. Update the server to the latest MoruDesk to continue.",
   "session.error.unreachable": "Can't reach this server",
   "session.error.unreachable.description":
     "{{server}} isn't responding, so this session can't load. It will open automatically once the server is reachable again.",

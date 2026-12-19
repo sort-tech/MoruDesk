@@ -71,7 +71,7 @@ export default {
   suspended: "브라우저가 일시 중지되었습니다. 아무 곳이나 클릭하면 다시 표시됩니다.",
   "home.session": "이 세션에서",
   "site.local": "로컬 주소",
-  "site.local.description": "이 페이지는 인터넷이 아니라 OpenCode 서버를 실행하는 컴퓨터에서 온 것입니다.",
+  "site.local.description": "이 페이지는 인터넷이 아니라 MoruDesk가 실행 중인 컴퓨터에서 온 것입니다.",
   "site.network": "페이지를 {{server}}의 인터넷 연결로 불러옵니다.",
   "site.agent": "허용한 에이전트가 이 페이지를 사용할 수 있습니다",
   "site.agent.description":

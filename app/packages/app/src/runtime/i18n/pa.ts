@@ -955,7 +955,7 @@ export const dict = {
   "provider.connect.models.description": "شروع کرن لئی اک ماڈل چنو۔ تسیں کدے وی ماڈل بدل سکدے او۔",
   "provider.connect.models.available": "دستیاب ماڈل",
   "provider.connect.chatgptWelcome.title": "ChatGPT جڑ گیا",
-  "provider.connect.chatgptWelcome.description": "OpenCode وچ اہل درخواستاں تہاڈا ChatGPT پلان ورت سکدیاں نیں۔",
+  "provider.connect.chatgptWelcome.description": "MoruDesk وچ اہل درخواستاں تہاڈا ChatGPT پلان ورت سکدیاں نیں۔",
   "provider.connect.chatgptWelcome.usage": "ChatGPT دیاں ترتیبات وچ ورتوں سنبھالو",
   "provider.connect.chatgptWelcome.confirm": "سمجھ آ گئی",
   "provider.connect.models.list": "⁨{{provider}}⁩ توں دستیاب ماڈل",

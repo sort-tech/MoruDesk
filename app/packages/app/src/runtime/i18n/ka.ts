@@ -948,7 +948,7 @@ export const dict = {
   "provider.connect.models.available": "ხელმისაწვდომი მოდელები",
   "provider.connect.chatgptWelcome.title": "ChatGPT დაკავშირებულია",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode-ში შესაბამის მოთხოვნებს შეუძლია თქვენი ChatGPT-ის გეგმის გამოყენება.",
+    "MoruDesk-ში შესაბამის მოთხოვნებს შეუძლია თქვენი ChatGPT-ის გეგმის გამოყენება.",
   "provider.connect.chatgptWelcome.usage": "გამოყენების მართვა ChatGPT-ის პარამეტრებში",
   "provider.connect.chatgptWelcome.confirm": "გასაგებია",
   "provider.connect.models.list": "{{provider}}-ის ხელმისაწვდომი მოდელები",

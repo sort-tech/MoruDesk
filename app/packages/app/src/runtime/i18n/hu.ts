@@ -944,7 +944,7 @@ export const dict = {
   "provider.connect.models.available": "Elérhető modellek",
   "provider.connect.chatgptWelcome.title": "ChatGPT csatlakoztatva",
   "provider.connect.chatgptWelcome.description":
-    "Az OpenCode jogosult kérései használhatják az Ön ChatGPT-előfizetését.",
+    "Az MoruDesk jogosult kérései használhatják az Ön ChatGPT-előfizetését.",
   "provider.connect.chatgptWelcome.usage": "Használat kezelése a ChatGPT beállításaiban",
   "provider.connect.chatgptWelcome.confirm": "Értem",
   "provider.connect.models.list": "A(z) {{provider}} elérhető modelljei",

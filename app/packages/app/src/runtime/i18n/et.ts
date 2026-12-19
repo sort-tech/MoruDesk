@@ -935,7 +935,7 @@ export const dict = {
   "provider.connect.models.description": "Vali mudel, millega alustada. Mudelit saad igal ajal vahetada.",
   "provider.connect.models.available": "Saadaolevad mudelid",
   "provider.connect.chatgptWelcome.title": "ChatGPT ühendatud",
-  "provider.connect.chatgptWelcome.description": "Sobivad OpenCode'i päringud saavad kasutada sinu ChatGPT paketti.",
+  "provider.connect.chatgptWelcome.description": "Sobivad MoruDesk'i päringud saavad kasutada sinu ChatGPT paketti.",
   "provider.connect.chatgptWelcome.usage": "Halda kasutust ChatGPT seadetes",
   "provider.connect.chatgptWelcome.confirm": "Selge",
   "provider.connect.models.list": "Pakkuja {{provider}} saadaolevad mudelid",

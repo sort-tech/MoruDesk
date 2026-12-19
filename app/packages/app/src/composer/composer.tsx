@@ -11,10 +11,11 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { ComposerEditor, ComposerEditorConfiguredSelect } from "./editor/editor"
 import type { ComposerSelectControl } from "./editor/interaction"
 import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
-import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
+import { hiddenProviders } from "@/providers/catalog/order"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
+import { useSettingsDialog } from "@/settings/command"
 import { useUsageFormat } from "@/usage/format"
 import type { ModelBadge } from "@/usage/limits"
 import type { ComposerModel } from "./model"
@@ -33,7 +34,9 @@ export function Composer(props: {
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
 }) {
-  const dialog = useDialog()
+  // MoruDesk: with no gateway connected, the model chip opens the connection settings, not OpenCode's free models and
+  // sign-ups for other providers: models come only from the company's gateway.
+  const openConnection = useSettingsDialog("providers")
   const command = useCommand()
   const language = useLanguage()
 
@@ -44,7 +47,9 @@ export function Composer(props: {
     const selection = props.model.model.selection
     const model = selection.current()
 
-    if (model) return model.name
+    // MoruDesk: OpenCode's own models (Zen, Go) are never offered, so a session that still holds one asks for a model.
+    if (model && !hiddenProviders.has(model.provider.id)) return model.name
+    if (model) return language.t("command.model.choose")
     const key = selection.key()
 
     if (key) return language.t("dialog.model.unavailable", { model: key.modelID })
@@ -52,11 +57,19 @@ export function Composer(props: {
     return language.t("dialog.model.select.title")
   }
 
+  const hiddenModel = () => {
+    const current = props.model.model.selection.current()
+
+    return !!current && hiddenProviders.has(current.provider.id)
+  }
+
   const modelLabel = () => {
     const preview = props.model.model.preview
     const label = preview ? preview.label : props.model.model.label
 
-    if (label) return label
+    if (label && !hiddenModel()) return label
+
+    if (hiddenModel()) return { model: modelName() }
 
     return { provider: preview ? preview.provider : props.model.model.providerName, model: modelName() }
   }
@@ -82,13 +95,13 @@ export function Composer(props: {
             loading={props.model.model.loading}
             preview={!!props.model.model.preview}
             paid={props.model.model.paid}
-            badge={(props.model.model.preview ?? props.model.model).badge}
+            badge={hiddenModel() ? undefined : (props.model.model.preview ?? props.model.model).badge}
             title={language.t("command.model.choose")}
             keybind={command.keybindParts("model.choose")}
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
-            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
+            onUnpaidClick={openConnection}
           />
         }
       />
@@ -101,13 +114,13 @@ export function Composer(props: {
             loading={props.model.model.loading}
             preview={!!props.model.model.preview}
             paid={props.model.model.paid}
-            badge={(props.model.model.preview ?? props.model.model).badge}
+            badge={hiddenModel() ? undefined : (props.model.model.preview ?? props.model.model).badge}
             title={language.t("command.model.choose")}
             keybind={command.keybindParts("model.choose")}
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
-            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
+            onUnpaidClick={openConnection}
           />
         }
       />
@@ -116,7 +129,7 @@ export function Composer(props: {
 }
 
 // MultiCode: like Claude Code, the model and effort pickers sit under the box in that order, as menus, and the agent
-// (Build / Plan) sits at the far right. Without a paid model the old chip stays, so its sign-up dialog still opens.
+// (Build / Plan) sits at the far right. Without a paid model the old chip stays, and opens the connection settings.
 function ComposerFooter(props: {
   model: ComposerModel
   readOnly?: boolean
@@ -131,7 +144,10 @@ function ComposerFooter(props: {
 
   const models: ComposerSelectControl = {
     options: () => {
-      const all = selection().list()
+      // MoruDesk: OpenCode's own models (Zen, Go) are not offered; models come from the company's gateway.
+      const all = selection()
+        .list()
+        .filter((item) => !hiddenProviders.has(item.provider.id))
       const shown = all.filter((item) => selection().visible({ providerID: item.provider.id, modelID: item.id }))
 
       return (shown.length > 0 ? shown : all)

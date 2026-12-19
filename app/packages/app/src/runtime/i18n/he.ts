@@ -935,7 +935,7 @@ export const dict = {
   "provider.connect.models.description": "בחר מודל להתחלה. אפשר להחליף מודל בכל עת.",
   "provider.connect.models.available": "מודלים זמינים",
   "provider.connect.chatgptWelcome.title": "ChatGPT מחובר",
-  "provider.connect.chatgptWelcome.description": "בקשות מתאימות ב-OpenCode יכולות להשתמש בתוכנית ChatGPT שלך.",
+  "provider.connect.chatgptWelcome.description": "בקשות מתאימות ב-MoruDesk יכולות להשתמש בתוכנית ChatGPT שלך.",
   "provider.connect.chatgptWelcome.usage": "נהל את השימוש בהגדרות ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "הבנתי",
   "provider.connect.models.list": "מודלים זמינים מ-{{provider}}",

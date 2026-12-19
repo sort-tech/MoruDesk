@@ -947,7 +947,7 @@ export const dict = {
   "provider.connect.models.available": "ලබා ගත හැකි ආකෘති",
   "provider.connect.chatgptWelcome.title": "ChatGPT සම්බන්ධයි",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode හි සුදුසුකම් ලත් ඉල්ලීම්වලට ඔබගේ ChatGPT සැලැස්ම භාවිතා කළ හැක.",
+    "MoruDesk හි සුදුසුකම් ලත් ඉල්ලීම්වලට ඔබගේ ChatGPT සැලැස්ම භාවිතා කළ හැක.",
   "provider.connect.chatgptWelcome.usage": "ChatGPT සැකසීම්වල භාවිතය කළමනාකරණය කරන්න",
   "provider.connect.chatgptWelcome.confirm": "තේරුණා",
   "provider.connect.models.list": "{{provider}} වෙතින් ලබා ගත හැකි ආකෘති",

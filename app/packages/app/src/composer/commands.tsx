@@ -127,6 +127,10 @@ export const useComposerCommands = (input: { model?: ModelSelection } = {}) => {
       title: language.t("command.usage.view"),
       description: language.t("command.usage.view.description"),
       slash: "usage",
+      // MoruDesk: usage is OpenCode Go's and OpenCode Console's, which MoruDesk does not use (models come from the
+      // company's gateway), so the command is not offered.
+      disabled: true,
+      hidden: true,
       onSelect: () => void viewUsage(),
     }),
     providerCommand({

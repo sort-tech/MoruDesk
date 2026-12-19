@@ -928,7 +928,7 @@ export const dict = {
   "provider.connect.models.description": "Veldu líkan til að byrja með. Þú getur skipt um líkan hvenær sem er.",
   "provider.connect.models.available": "Tiltæk líkön",
   "provider.connect.chatgptWelcome.title": "ChatGPT tengt",
-  "provider.connect.chatgptWelcome.description": "Gjaldgengar beiðnir í OpenCode geta notað ChatGPT-áskriftina þína.",
+  "provider.connect.chatgptWelcome.description": "Gjaldgengar beiðnir í MoruDesk geta notað ChatGPT-áskriftina þína.",
   "provider.connect.chatgptWelcome.usage": "Stjórnaðu notkun í stillingum ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Skilið",
   "provider.connect.models.list": "Líkön í boði frá {{provider}}",

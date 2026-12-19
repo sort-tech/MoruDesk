@@ -965,7 +965,7 @@ export const dict = {
   "provider.connect.models.available": "འཐོབ་ཚུགས་པའི་དཔེ་ཚད་ཚུ།",
   "provider.connect.chatgptWelcome.title": "ChatGPT མཐུད་ཡོདཔ།",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode ནང་གི་ འོས་འབབ་ཅན་གྱི་ཞུ་བ་ཚུ་གིས་ ཁྱོད་ཀྱི་ ChatGPT འཆར་གཞི་ལག་ལེན་འཐབ་ཚུགས།",
+    "MoruDesk ནང་གི་ འོས་འབབ་ཅན་གྱི་ཞུ་བ་ཚུ་གིས་ ཁྱོད་ཀྱི་ ChatGPT འཆར་གཞི་ལག་ལེན་འཐབ་ཚུགས།",
   "provider.connect.chatgptWelcome.usage": "ChatGPT སྒྲིག་སྟངས་ནང་ ལག་ལེན་འཛིན་སྐྱོང་འཐབ།",
   "provider.connect.chatgptWelcome.confirm": "གོ་ཡི།",
   "provider.connect.models.list": "{{provider}} ལས་འཐོབ་ཚུགས་པའི་དཔེ་ཚད་ཚུ།",

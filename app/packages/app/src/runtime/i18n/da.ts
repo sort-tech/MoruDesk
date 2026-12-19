@@ -1002,7 +1002,7 @@ export const dict = {
   "provider.connect.models.available": "Tilgængelige modeller",
   "provider.connect.chatgptWelcome.title": "ChatGPT forbundet",
   "provider.connect.chatgptWelcome.description":
-    "Berettigede forespørgsler i OpenCode kan bruge dit ChatGPT-abonnement.",
+    "Berettigede forespørgsler i MoruDesk kan bruge dit ChatGPT-abonnement.",
   "provider.connect.chatgptWelcome.usage": "Administrer forbrug i ChatGPT-indstillingerne",
   "provider.connect.chatgptWelcome.confirm": "Forstået",
   "provider.connect.models.list": "Modeller tilgængelige fra {{provider}}",

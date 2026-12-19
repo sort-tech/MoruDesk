@@ -960,7 +960,7 @@ export const dict = {
   "provider.connect.models.description": "شروع کرنے کے لیے ایک ماڈل منتخب کریں۔ آپ کسی بھی وقت ماڈل تبدیل کر سکتے ہیں۔",
   "provider.connect.models.available": "دستیاب ماڈلز",
   "provider.connect.chatgptWelcome.title": "ChatGPT منسلک ہو گیا",
-  "provider.connect.chatgptWelcome.description": "OpenCode میں اہل درخواستیں آپ کا ChatGPT پلان استعمال کر سکتی ہیں۔",
+  "provider.connect.chatgptWelcome.description": "MoruDesk میں اہل درخواستیں آپ کا ChatGPT پلان استعمال کر سکتی ہیں۔",
   "provider.connect.chatgptWelcome.usage": "ChatGPT کی ترتیبات میں استعمال کا نظم کریں",
   "provider.connect.chatgptWelcome.confirm": "سمجھ آ گیا",
   "provider.connect.models.list": "⁨{{provider}}⁩ سے دستیاب ماڈلز",

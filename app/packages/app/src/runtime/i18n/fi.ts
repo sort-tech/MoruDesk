@@ -945,7 +945,7 @@ export const dict = {
   "provider.connect.models.description": "Valitse malli, jolla aloitat. Voit vaihtaa mallia milloin tahansa.",
   "provider.connect.models.available": "Saatavilla olevat mallit",
   "provider.connect.chatgptWelcome.title": "ChatGPT yhdistetty",
-  "provider.connect.chatgptWelcome.description": "Kelpoiset OpenCoden pyynnöt voivat käyttää ChatGPT-tilaustasi.",
+  "provider.connect.chatgptWelcome.description": "Kelpoiset MoruDeskn pyynnöt voivat käyttää ChatGPT-tilaustasi.",
   "provider.connect.chatgptWelcome.usage": "Hallitse käyttöä ChatGPT:n asetuksissa",
   "provider.connect.chatgptWelcome.confirm": "Selvä",
   "provider.connect.models.list": "Palveluntarjoajan {{provider}} mallit",

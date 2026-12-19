@@ -964,7 +964,7 @@ export const dict = {
   "provider.connect.models.description": "Alege un model cu care să începi. Poți schimba modelul oricând.",
   "provider.connect.models.available": "Modele disponibile",
   "provider.connect.chatgptWelcome.title": "ChatGPT conectat",
-  "provider.connect.chatgptWelcome.description": "Cererile eligibile din OpenCode pot folosi abonamentul tău ChatGPT.",
+  "provider.connect.chatgptWelcome.description": "Cererile eligibile din MoruDesk pot folosi abonamentul tău ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Gestionează utilizarea în setările ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Am înțeles",
   "provider.connect.models.list": "Modele disponibile de la {{provider}}",

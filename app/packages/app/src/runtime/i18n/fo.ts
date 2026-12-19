@@ -941,7 +941,7 @@ export const dict = {
   "provider.connect.models.description": "Vel eitt modell at byrja við. Tú kanst skifta modell nær tú vilt.",
   "provider.connect.models.available": "Tøk modell",
   "provider.connect.chatgptWelcome.title": "ChatGPT tengt",
-  "provider.connect.chatgptWelcome.description": "Hóskandi umbønir í OpenCode kunnu brúka ChatGPT-ætlanina hjá tær.",
+  "provider.connect.chatgptWelcome.description": "Hóskandi umbønir í MoruDesk kunnu brúka ChatGPT-ætlanina hjá tær.",
   "provider.connect.chatgptWelcome.usage": "Umsit nýtslu í ChatGPT-innstillingunum",
   "provider.connect.chatgptWelcome.confirm": "Skilt",
   "provider.connect.models.list": "Modell tøk frá {{provider}}",

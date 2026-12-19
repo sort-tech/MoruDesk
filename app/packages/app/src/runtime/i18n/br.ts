@@ -981,7 +981,7 @@ export const dict = {
     "Escolha um modelo para começar. Você pode trocar de modelo a qualquer momento.",
   "provider.connect.models.available": "Modelos disponíveis",
   "provider.connect.chatgptWelcome.title": "ChatGPT conectado",
-  "provider.connect.chatgptWelcome.description": "Solicitações elegíveis no OpenCode podem usar seu plano do ChatGPT.",
+  "provider.connect.chatgptWelcome.description": "Solicitações elegíveis no MoruDesk podem usar seu plano do ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Gerencie o uso nas configurações do ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Entendi",
   "provider.connect.models.list": "Modelos disponíveis de {{provider}}",

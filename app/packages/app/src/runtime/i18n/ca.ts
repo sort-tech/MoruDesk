@@ -973,7 +973,7 @@ export const dict = {
   "provider.connect.models.available": "Models disponibles",
   "provider.connect.chatgptWelcome.title": "ChatGPT connectat",
   "provider.connect.chatgptWelcome.description":
-    "Les sol·licituds aptes d'OpenCode poden utilitzar el vostre pla de ChatGPT.",
+    "Les sol·licituds aptes d'MoruDesk poden utilitzar el vostre pla de ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Gestioneu l'ús a la configuració de ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Entesos",
   "provider.connect.models.list": "Models disponibles de {{provider}}",

@@ -941,7 +941,7 @@ export const dict = {
   "provider.connect.models.available": "مدل‌های در دسترس",
   "provider.connect.chatgptWelcome.title": "ChatGPT متصل شد",
   "provider.connect.chatgptWelcome.description":
-    "درخواست‌های واجد شرایط در OpenCode می‌توانند از طرح ChatGPT شما استفاده کنند.",
+    "درخواست‌های واجد شرایط در MoruDesk می‌توانند از طرح ChatGPT شما استفاده کنند.",
   "provider.connect.chatgptWelcome.usage": "مدیریت مصرف در تنظیمات ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "متوجه شدم",
   "provider.connect.models.list": "مدل‌های در دسترس از ⁨{{provider}}⁩",

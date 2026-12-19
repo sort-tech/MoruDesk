@@ -938,7 +938,7 @@ export const dict = {
   "provider.connect.models.description": "Başlamak üçin model saýlaň. Modeli islän wagtyňyz çalşyp bilersiňiz.",
   "provider.connect.models.available": "Elýeterli modeller",
   "provider.connect.chatgptWelcome.title": "ChatGPT birikdirildi",
-  "provider.connect.chatgptWelcome.description": "OpenCode-daky laýyk haýyşlar ChatGPT meýilnamaňyzy ulanyp biler.",
+  "provider.connect.chatgptWelcome.description": "MoruDesk-daky laýyk haýyşlar ChatGPT meýilnamaňyzy ulanyp biler.",
   "provider.connect.chatgptWelcome.usage": "Ulanylyşy ChatGPT sazlamalarynda dolandyryň",
   "provider.connect.chatgptWelcome.confirm": "Düşnükli",
   "provider.connect.models.list": "{{provider}} üpjün edijisinden elýeterli modeller",

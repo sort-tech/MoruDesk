@@ -969,7 +969,7 @@ export const dict = {
   "provider.connect.models.available": "Διαθέσιμα μοντέλα",
   "provider.connect.chatgptWelcome.title": "Το ChatGPT συνδέθηκε",
   "provider.connect.chatgptWelcome.description":
-    "Τα επιλέξιμα αιτήματα στο OpenCode μπορούν να χρησιμοποιούν το πρόγραμμα ChatGPT σας.",
+    "Τα επιλέξιμα αιτήματα στο MoruDesk μπορούν να χρησιμοποιούν το πρόγραμμα ChatGPT σας.",
   "provider.connect.chatgptWelcome.usage": "Διαχείριση χρήσης στις ρυθμίσεις του ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Κατάλαβα",
   "provider.connect.models.list": "Διαθέσιμα μοντέλα από {{provider}}",

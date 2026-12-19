@@ -949,7 +949,7 @@ export const dict = {
   "provider.connect.models.available": "উপলব্ধ মডেল",
   "provider.connect.chatgptWelcome.title": "ChatGPT সংযুক্ত",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode-এর যোগ্য অনুরোধগুলি আপনার ChatGPT প্ল্যান ব্যবহার করতে পারে।",
+    "MoruDesk-এর যোগ্য অনুরোধগুলি আপনার ChatGPT প্ল্যান ব্যবহার করতে পারে।",
   "provider.connect.chatgptWelcome.usage": "ChatGPT সেটিংসে ব্যবহার পরিচালনা করুন",
   "provider.connect.chatgptWelcome.confirm": "বুঝেছি",
   "provider.connect.models.list": "{{provider}} থেকে উপলব্ধ মডেল",

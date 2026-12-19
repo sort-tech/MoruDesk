@@ -931,7 +931,7 @@ export const dict = {
   "provider.connect.models.description": "ເລືອກຕົວແບບເພື່ອເລີ່ມຕົ້ນ. ທ່ານສາມາດປ່ຽນຕົວແບບໄດ້ທຸກເວລາ.",
   "provider.connect.models.available": "ຕົວແບບທີ່ມີໃຫ້ໃຊ້",
   "provider.connect.chatgptWelcome.title": "ເຊື່ອມຕໍ່ ChatGPT ແລ້ວ",
-  "provider.connect.chatgptWelcome.description": "ຄຳຂໍທີ່ມີສິດໃນ OpenCode ສາມາດໃຊ້ແພັກເກດ ChatGPT ຂອງທ່ານໄດ້.",
+  "provider.connect.chatgptWelcome.description": "ຄຳຂໍທີ່ມີສິດໃນ MoruDesk ສາມາດໃຊ້ແພັກເກດ ChatGPT ຂອງທ່ານໄດ້.",
   "provider.connect.chatgptWelcome.usage": "ຈັດການການນຳໃຊ້ໃນການຕັ້ງຄ່າ ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "ເຂົ້າໃຈແລ້ວ",
   "provider.connect.models.list": "ຕົວແບບທີ່ມີໃຫ້ຈາກ {{provider}}",

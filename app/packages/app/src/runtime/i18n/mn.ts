@@ -952,7 +952,7 @@ export const dict = {
   "provider.connect.models.available": "Боломжтой загварууд",
   "provider.connect.chatgptWelcome.title": "ChatGPT холбогдлоо",
   "provider.connect.chatgptWelcome.description":
-    "OpenCode дахь шаардлага хангасан хүсэлтүүд таны ChatGPT багцыг ашиглаж болно.",
+    "MoruDesk дахь шаардлага хангасан хүсэлтүүд таны ChatGPT багцыг ашиглаж болно.",
   "provider.connect.chatgptWelcome.usage": "Хэрэглээг ChatGPT тохиргоонд удирдах",
   "provider.connect.chatgptWelcome.confirm": "Ойлголоо",
   "provider.connect.models.list": "{{provider}}-оос боломжтой загварууд",

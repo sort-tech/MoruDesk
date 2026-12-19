@@ -987,7 +987,7 @@ export const dict = {
   "provider.connect.models.description": "เลือกโมเดลเพื่อเริ่มต้น คุณเปลี่ยนโมเดลได้ทุกเมื่อ",
   "provider.connect.models.available": "โมเดลที่พร้อมใช้งาน",
   "provider.connect.chatgptWelcome.title": "เชื่อมต่อ ChatGPT แล้ว",
-  "provider.connect.chatgptWelcome.description": "คำขอที่เข้าเกณฑ์ใน OpenCode สามารถใช้แพ็กเกจ ChatGPT ของคุณได้",
+  "provider.connect.chatgptWelcome.description": "คำขอที่เข้าเกณฑ์ใน MoruDesk สามารถใช้แพ็กเกจ ChatGPT ของคุณได้",
   "provider.connect.chatgptWelcome.usage": "จัดการการใช้งานในการตั้งค่า ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "เข้าใจแล้ว",
   "provider.connect.models.list": "โมเดลที่พร้อมใช้งานจาก {{provider}}",

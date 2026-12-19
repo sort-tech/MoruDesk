@@ -954,7 +954,7 @@ export const dict = {
   "provider.connect.models.available": "Налични модели",
   "provider.connect.chatgptWelcome.title": "ChatGPT е свързан",
   "provider.connect.chatgptWelcome.description":
-    "Допустимите заявки в OpenCode могат да използват плана ви за ChatGPT.",
+    "Допустимите заявки в MoruDesk могат да използват плана ви за ChatGPT.",
   "provider.connect.chatgptWelcome.usage": "Управлявайте използването в настройките на ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Разбрах",
   "provider.connect.models.list": "Налични модели от {{provider}}",

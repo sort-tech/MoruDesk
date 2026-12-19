@@ -944,7 +944,7 @@ export const dict = {
   "provider.connect.models.available": "Model tersedia",
   "provider.connect.chatgptWelcome.title": "ChatGPT disambungkan",
   "provider.connect.chatgptWelcome.description":
-    "Permintaan yang layak dalam OpenCode boleh menggunakan pelan ChatGPT anda.",
+    "Permintaan yang layak dalam MoruDesk boleh menggunakan pelan ChatGPT anda.",
   "provider.connect.chatgptWelcome.usage": "Urus penggunaan dalam tetapan ChatGPT",
   "provider.connect.chatgptWelcome.confirm": "Faham",
   "provider.connect.models.list": "Model yang tersedia daripada {{provider}}",
