@@ -2,3 +2,6 @@
 *.cmd text eol=crlf
 *.md  text eol=lf
 *.patch -text
+
+# app/ 은 OpenCode 소스다: 위의 줄바꿈 규칙을 쓰지 않고 app/.gitattributes 를 따른다.
+app/** !text !eol
