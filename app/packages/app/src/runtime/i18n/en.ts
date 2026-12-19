@@ -994,6 +994,7 @@ export const dict = {
   "common.learnMore": "Learn more",
   "common.rename": "Rename",
   "common.regenerateTitle": "Regenerate title",
+  "multicode.session.lastActivity": "Last activity {{time}}",
   "common.export": "Export",
   "common.reset": "Reset",
   "common.archive": "Archive",

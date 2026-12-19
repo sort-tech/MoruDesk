@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test"
-import { getRelativeTime } from "./time"
+import { formatDayTime, getRelativeTime } from "./time"
 
 const now = new Date(2026, 8, 22, 12)
 
@@ -20,4 +20,15 @@ test.each([
   setSystemTime(now)
 
   expect(getRelativeTime(new Date(now.getTime() - ago).toISOString(), t, "en-US")).toBe(expected)
+})
+
+test.each([
+  ["en-US", 2 * 3_600_000, "Today, 10:00 AM"],
+  ["en-US", 20 * 3_600_000, "Yesterday, 4:00 PM"],
+  ["ko-KR", 2 * 3_600_000, "오늘 오전 10:00"],
+  ["ko-KR", 20 * 3_600_000, "어제 오후 4:00"],
+  ["ko-KR", 5 * 86_400_000, "9월 17일 오후 12:00"],
+  ["ko-KR", 400 * 86_400_000, "2025년 8월 18일 오후 12:00"],
+])("names %s %pms ago by day and time", (locale, ago, expected) => {
+  expect(formatDayTime(now.getTime() - ago, locale, now)).toBe(expected)
 })

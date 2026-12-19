@@ -1709,6 +1709,7 @@ export const dict = {
   "project.start.reconnect": "다시 연결",
   "session.new.workspace.useMainCheckout": "기본 체크아웃 사용",
   "common.regenerateTitle": "제목 다시 만들기",
+  "multicode.session.lastActivity": "마지막 대화 {{time}}",
   "sidebar.inbox.working.placement": "작업 중인 세션",
   "sidebar.inbox.working.shelf": "맨 아래에 고정",
   "sidebar.inbox.working.inline": "보관됨 위에 표시",

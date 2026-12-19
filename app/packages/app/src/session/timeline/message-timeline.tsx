@@ -15,6 +15,7 @@ import { TextShimmer } from "@opencode/ui/text-shimmer"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { PluginSlot } from "@/runtime/plugin/render"
 import { useLanguage } from "@/runtime/i18n/language"
+import { formatDayTime } from "@/shell/time"
 import { useSettings } from "@/settings/model"
 import { useServer } from "@/runtime/server/current"
 import { useWorkspaceLocation } from "@/workspaces/location"
@@ -304,6 +305,20 @@ function MessageTimelineView(
   const VirtualizedTimeline = virtualized.View
 
   const title = props.title.view
+
+  // MoruDesk: the session menu's one line of time: when its newest message was sent or answered. A plain function, so
+  // each menu open reads the messages then and compares against the current day.
+  const lastActivity = () => {
+    let at = 0
+
+    for (const message of messageByID().values()) {
+      const time = ("completed" in message.time ? message.time.completed : undefined) ?? message.time.created
+
+      if (Number.isFinite(time) && time > at) at = time
+    }
+
+    return at > 0 ? formatDayTime(at, language.locale()) : undefined
+  }
 
   command.register(() =>
     props.active === false || props.hideHeader
@@ -788,6 +803,18 @@ function MessageTimelineView(
                           props.title.menuClosed()
                         }}
                       >
+                        <Show when={lastActivity()}>
+                          {(time) => (
+                            <>
+                              <Menu.Group>
+                                <Menu.GroupLabel>
+                                  {language.t("multicode.session.lastActivity", { time: time() })}
+                                </Menu.GroupLabel>
+                              </Menu.Group>
+                              <Menu.Separator />
+                            </>
+                          )}
+                        </Show>
                         <Menu.Item disabled={props.action.regeneratingTitle(id)} onSelect={props.title.chooseRename}>
                           {language.t("common.rename")}
                         </Menu.Item>
