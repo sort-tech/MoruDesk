@@ -1,0 +1,275 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MoruDesk <noreply@github.com>
+Date: Sat, 19 Dec 2026 13:16:30 +0900
+Subject: [PATCH] MoruDesk: unified M-anvil logo, wordmarks, and home tagline
+
+Updates the main new-session screen, @opencode/ui/logo (Mark, Splash, Logo),
+@opencode/ui/wordmark, and the Settings > About wordmark to share the M-anvil
+symbol and clean MoruDesk typography matching icon/moduaidesk.png. Adds a short
+localized tagline under the new-session logo in both English and Korean.
+---
+ .../src/new-session/multicode-wordmark.tsx    | 48 ++++++++++++++-----
+ packages/app/src/runtime/i18n/en.ts           |  1 +
+ packages/app/src/runtime/i18n/ko.ts           |  1 +
+ .../src/settings/about/animated-wordmark.tsx  | 26 ++++++----
+ packages/ui/src/components/logo.tsx           | 35 +++++++++-----
+ .../ui/src/components/multicode-glyphs.tsx    |  9 +++-
+ .../ui/src/typography/wordmark/wordmark.tsx   | 29 +++++++++--
+ 7 files changed, 109 insertions(+), 40 deletions(-)
+
+diff --git a/packages/app/src/new-session/multicode-wordmark.tsx b/packages/app/src/new-session/multicode-wordmark.tsx
+index d71c5f99..17c284df 100644
+--- a/packages/app/src/new-session/multicode-wordmark.tsx
++++ b/packages/app/src/new-session/multicode-wordmark.tsx
+@@ -1,27 +1,49 @@
+-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "@opencode/ui/multicode-glyphs"
++import { MORUDESK_MARK_PATH } from "@opencode/ui/multicode-glyphs"
++import { useLanguage } from "@/runtime/i18n/language"
+ 
+-// MultiCode: the new-session wordmark in place of the interactive OpenCode one, drawn the same way: faint letters,
+-// "multi" in the base colour and "code" in the strong one.
++// MoruDesk: the new-session brand lockup matching the M-anvil app icon, plus a one-line tagline for office users.
+ export function MultiCodeWordmark() {
++  const language = useLanguage()
+   return (
+     <div
+       data-component="new-session-wordmark"
+       aria-label="MoruDesk"
+       role="img"
+-      class="pointer-events-none mx-auto w-full max-w-[720px] text-v2-background-bg-inverse"
++      class="pointer-events-none mx-auto flex w-full max-w-[720px] select-none flex-col items-center justify-center gap-3 py-4"
+     >
+-      <div data-slot="wordmark-box" class="relative mx-auto aspect-[234/42] w-4/5">
+-        <svg viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`} fill="none" class="block size-full overflow-visible">
+-          <g class="opacity-[0.16]">
+-            {MULTICODE_LETTERS.map((letter) => (
+-              <>
+-                {letter.counter && <path d={letter.counter} fill="var(--icon-weak-base)" />}
+-                <path d={letter.d} fill={letter.strong ? "var(--icon-strong-base)" : "var(--icon-base)"} />
+-              </>
+-            ))}
++      <div data-slot="wordmark-box" class="inline-flex items-center gap-3.5">
++        <svg viewBox="0 0 64 64" fill="none" class="size-12 shrink-0" aria-hidden="true">
++          <defs>
++            <linearGradient id="morudesk-tile-bg" x1="0" y1="0" x2="0" y2="1">
++              <stop offset="0%" stop-color="#232E3C" />
++              <stop offset="100%" stop-color="#141C25" />
++            </linearGradient>
++            <linearGradient id="morudesk-bar-amber" x1="0" y1="0" x2="0" y2="1">
++              <stop offset="0%" stop-color="#EC8B37" />
++              <stop offset="100%" stop-color="#D96F24" />
++            </linearGradient>
++          </defs>
++          <rect
++            x="1"
++            y="1"
++            width="62"
++            height="62"
++            rx="15"
++            fill="url(#morudesk-tile-bg)"
++            stroke="rgba(255,255,255,0.08)"
++            stroke-width="1"
++          />
++          <g transform="translate(11 17.5) scale(0.42)">
++            <path d={MORUDESK_MARK_PATH} fill="#F6F7F9" />
++            <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill="url(#morudesk-bar-amber)" />
+           </g>
+         </svg>
++        <span class="text-[38px] leading-none tracking-[-0.025em]" style={{ "font-family": "inherit" }}>
++          <span style={{ color: "var(--icon-base)", "font-weight": "400" }}>Moru</span>
++          <span style={{ color: "var(--icon-strong-base)", "font-weight": "700" }}>Desk</span>
++        </span>
+       </div>
++      <p class="text-[13.5px] leading-normal text-v2-text-text-faint">{language.t("morudesk.home.tagline")}</p>
+     </div>
+   )
+ }
+diff --git a/packages/app/src/runtime/i18n/en.ts b/packages/app/src/runtime/i18n/en.ts
+index c6b80094..77e4c94a 100644
+--- a/packages/app/src/runtime/i18n/en.ts
++++ b/packages/app/src/runtime/i18n/en.ts
+@@ -541,6 +541,7 @@ export const dict = {
+   "multicode.card.translate.title": "Translate",
+   "multicode.card.translate.description": "Work documents, Korean ↔ English",
+   "multicode.card.notice": "Internal AI server only · Nothing is sent outside",
++  "morudesk.home.tagline": "AI workspace for documents, data, and daily work",
+   "multicode.sidebar.new": "New",
+   "multicode.sidebar.search": "Search",
+   "prompt.action.attachFile": "Add files",
+diff --git a/packages/app/src/runtime/i18n/ko.ts b/packages/app/src/runtime/i18n/ko.ts
+index 0bf034d6..ecc533e7 100644
+--- a/packages/app/src/runtime/i18n/ko.ts
++++ b/packages/app/src/runtime/i18n/ko.ts
+@@ -295,6 +295,7 @@ export const dict = {
+   "multicode.card.translate.title": "영문 번역",
+   "multicode.card.translate.description": "업무 문서 한↔영",
+   "multicode.card.notice": "사내 AI 서버 전용 · 입력한 내용은 외부로 전송되지 않습니다",
++  "morudesk.home.tagline": "문서·데이터·업무를 위한 AI 공간",
+   "multicode.sidebar.new": "새로 만들기",
+   "multicode.sidebar.search": "검색",
+   "prompt.action.attachFile": "파일 추가",
+diff --git a/packages/app/src/settings/about/animated-wordmark.tsx b/packages/app/src/settings/about/animated-wordmark.tsx
+index b4dfda60..96b65ce0 100644
+--- a/packages/app/src/settings/about/animated-wordmark.tsx
++++ b/packages/app/src/settings/about/animated-wordmark.tsx
+@@ -1,16 +1,24 @@
+-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "@opencode/ui/multicode-glyphs"
++import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH, MULTICODE_HEIGHT, MULTICODE_WIDTH } from "@opencode/ui/multicode-glyphs"
+ 
+-// MultiCode: the About page shows the MultiCode wordmark. The OpenCode letter-shuffle animation needs equal-width
+-// letters, which "multicode" does not have, so this one is still.
++// MoruDesk: the About page shows the unified M-anvil badge and MoruDesk wordmark.
+ export function AnimatedWordmark(_props: { active: boolean }) {
+   return (
+     <svg class="settings-about-wordmark" viewBox={`0 0 ${MULTICODE_WIDTH} ${MULTICODE_HEIGHT}`} aria-hidden="true">
+-      {MULTICODE_LETTERS.map((letter) => (
+-        <>
+-          {letter.counter && <path class="settings-about-letter-shadow" d={letter.counter} />}
+-          <path d={letter.d} />
+-        </>
+-      ))}
++      <rect x="24" y="3" width="36" height="36" rx="9" fill="#1D2733" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
++      <g transform="translate(30 12.6) scale(0.24)">
++        <path d={MORUDESK_MARK_PATH} fill="#F6F7F9" />
++        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
++      </g>
++      <text
++        x="70"
++        y="31.5"
++        font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"
++        font-size="30"
++        letter-spacing="-0.025em"
++      >
++        <tspan fill="var(--icon-base)" font-weight="400">Moru</tspan>
++        <tspan fill="var(--icon-strong-base)" font-weight="700">Desk</tspan>
++      </text>
+     </svg>
+   )
+ }
+diff --git a/packages/ui/src/components/logo.tsx b/packages/ui/src/components/logo.tsx
+index 4e887c32..a180ff01 100644
+--- a/packages/ui/src/components/logo.tsx
++++ b/packages/ui/src/components/logo.tsx
+@@ -1,4 +1,4 @@
+-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "./multicode-glyphs"
++import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH, MULTICODE_HEIGHT, MULTICODE_WIDTH } from "./multicode-glyphs"
+ import { type ComponentProps } from "solid-js"
+ 
+ export const Mark = (props: { class?: string }) => {
+@@ -10,8 +10,11 @@ export const Mark = (props: { class?: string }) => {
+       fill="none"
+       xmlns="http://www.w3.org/2000/svg"
+     >
+-      {/* MultiCode: a pixel "m" in place of the OpenCode "o". */}
+-      <path data-slot="logo-logo-mark-o" d="M0 0H16V20H12V4H10V20H6V4H4V20H0V0Z" fill="var(--icon-strong-base)" />
++      {/* MoruDesk: M-anvil symbol matching the desktop app icon. */}
++      <g transform="translate(0 4.4) scale(0.16)">
++        <path data-slot="logo-logo-mark-o" d={MORUDESK_MARK_PATH} fill="var(--icon-strong-base)" />
++        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
++      </g>
+     </svg>
+   )
+ }
+@@ -26,7 +29,10 @@ export const Splash = (props: Pick<ComponentProps<"svg">, "ref" | "class">) => {
+       fill="none"
+       xmlns="http://www.w3.org/2000/svg"
+     >
+-      <path d="M0 0H80V100H60V20H50V100H30V20H20V100H0V0Z" fill="var(--icon-strong-base)" />
++      <g transform="translate(0 22) scale(0.8)">
++        <path d={MORUDESK_MARK_PATH} fill="var(--icon-strong-base)" />
++        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
++      </g>
+     </svg>
+   )
+ }
+@@ -39,14 +45,21 @@ export const Logo = (props: { class?: string }) => {
+       fill="none"
+       classList={{ [props.class ?? ""]: !!props.class }}
+     >
+-      <g>
+-        {MULTICODE_LETTERS.map((letter) => (
+-          <>
+-            {letter.counter && <path d={letter.counter} fill="var(--icon-weak-base)" />}
+-            <path d={letter.d} fill={letter.strong ? "var(--icon-strong-base)" : "var(--icon-base)"} />
+-          </>
+-        ))}
++      <rect x="24" y="3" width="36" height="36" rx="9" fill="#1D2733" stroke="rgba(255,255,255,0.08)" stroke-width="1" />
++      <g transform="translate(30 12.6) scale(0.24)">
++        <path d={MORUDESK_MARK_PATH} fill="#F6F7F9" />
++        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
+       </g>
++      <text
++        x="70"
++        y="31.5"
++        font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"
++        font-size="30"
++        letter-spacing="-0.025em"
++      >
++        <tspan fill="var(--icon-base)" font-weight="400">Moru</tspan>
++        <tspan fill="var(--icon-strong-base)" font-weight="700">Desk</tspan>
++      </text>
+     </svg>
+   )
+ }
+diff --git a/packages/ui/src/components/multicode-glyphs.tsx b/packages/ui/src/components/multicode-glyphs.tsx
+index 74b29fc7..e708c351 100644
+--- a/packages/ui/src/components/multicode-glyphs.tsx
++++ b/packages/ui/src/components/multicode-glyphs.tsx
+@@ -1,5 +1,10 @@
+-// MultiCode: the app's wordmark on the OpenCode logo's 6-unit pixel grid. MoruDesk: "morudesk" in a 234×42 box.
+-// `strong` marks the "desk" half, drawn in the stronger colour like "code" in the original logo.
++// MoruDesk: shared M-anvil brand mark geometry matching icon/moduaidesk.png.
++export const MORUDESK_MARK_PATH =
++  "M2 0H23L44.2 24.5H55.8L77 0H98L100 2V10L91.5 16V68L89.5 70H76L74 68V25.5L57.8 44H42.2L26 25.5V68L24 70H10.5L8.5 68V16L0 10V2Z"
++
++export const MORUDESK_BAR_COLOR = "#E68A3E"
++
++// Kept for backward compatibility with any external imports referencing the previous 234×42 box.
+ export const MULTICODE_WIDTH = 234
+ 
+ export const MULTICODE_HEIGHT = 42
+diff --git a/packages/ui/src/typography/wordmark/wordmark.tsx b/packages/ui/src/typography/wordmark/wordmark.tsx
+index f742c318..4ea375eb 100644
+--- a/packages/ui/src/typography/wordmark/wordmark.tsx
++++ b/packages/ui/src/typography/wordmark/wordmark.tsx
+@@ -1,4 +1,4 @@
+-import { MULTICODE_HEIGHT, MULTICODE_LETTERS, MULTICODE_WIDTH } from "../../components/multicode-glyphs"
++import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH, MULTICODE_HEIGHT, MULTICODE_WIDTH } from "../../components/multicode-glyphs"
+ import { createUniqueId, type ComponentProps } from "solid-js"
+ 
+ export function Wordmark(
+@@ -25,11 +25,30 @@ export function Wordmark(
+             stroke={props.outline ? "currentColor" : undefined}
+             stroke-width={props.outline ? 1 : undefined}
+           >
+-            {/* MultiCode: the app's pixel glyphs (MoruDesk: 234×42) scaled into this 720×129 box, centred. */}
++            {/* MoruDesk: M-anvil mark + clean MoruDesk lockup scaled into this 720×129 box, centred. */}
+             <g transform={`translate(${(720 - MULTICODE_WIDTH * (129 / MULTICODE_HEIGHT)) / 2} 0) scale(${129 / MULTICODE_HEIGHT})`}>
+-              {MULTICODE_LETTERS.map((letter) => (
+-                <path pathLength={props.outline ? 1 : undefined} d={letter.d} />
+-              ))}
++              <g transform="translate(24 9.5) scale(0.32)">
++                <path pathLength={props.outline ? 1 : undefined} d={MORUDESK_MARK_PATH} />
++                <rect
++                  x="35"
++                  y="0.5"
++                  width="30"
++                  height="7"
++                  rx="2.2"
++                  fill={props.outline ? "none" : MORUDESK_BAR_COLOR}
++                  stroke={props.outline ? "currentColor" : undefined}
++                />
++              </g>
++              <text
++                x="68"
++                y="31.5"
++                font-family="ui-sans-serif, system-ui, -apple-system, sans-serif"
++                font-size="30"
++                letter-spacing="-0.025em"
++              >
++                <tspan font-weight="400">Moru</tspan>
++                <tspan font-weight="700">Desk</tspan>
++              </text>
+             </g>
+           </g>
+         </g>
