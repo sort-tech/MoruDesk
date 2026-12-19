@@ -528,13 +528,11 @@
   /* MoruDesk: a document, picture or page the answer hands over is a file button: its type's badge and its name. The
      folders stay in the text (a click opens it, a copy takes it) but out of sight; the whole path is the tooltip. */
   :not(pre) > code[data-inline-code-kind="path"][data-file-badge] {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    display: inline-block;
     max-width: 100%;
     margin: 1px 0;
     padding: 2px 9px 2px 4px;
+    overflow: hidden;
     border: 1px solid var(--v2-border-border-base);
     border-radius: 7px;
     background-color: var(--v2-background-bg-base);
@@ -542,6 +540,7 @@
     font-family: inherit;
     font-size: 0.93em;
     line-height: 1.5;
+    text-overflow: ellipsis;
     vertical-align: middle;
     white-space: nowrap;
     text-decoration: none;
@@ -550,12 +549,10 @@
   :not(pre) > code[data-inline-code-kind="path"][data-file-badge]::before {
     /* The badge is decoration: screen readers read the file name only. */
     content: attr(data-file-badge) / "";
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
+    display: inline-block;
     min-width: 18px;
     height: 18px;
+    margin-inline-end: 6px;
     padding: 0 3px;
     border-radius: 4px;
     background-color: var(--file-badge-color);
@@ -563,22 +560,18 @@
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: 0;
+    line-height: 18px;
+    text-align: center;
+    vertical-align: middle;
+    position: relative;
+    top: -1px;
+    box-sizing: border-box;
   }
 
-  /* Clipped, not removed, so a selection copied from the answer still holds the whole path. */
+  /* Out of sight but still inline text, so a selection copied from the answer holds the whole path on one line. */
   :not(pre) > code[data-inline-code-kind="path"][data-file-badge] [data-slot="file-folder"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  :not(pre) > code[data-inline-code-kind="path"][data-file-badge] [data-slot="file-name"] {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0;
+    letter-spacing: 0;
   }
 
   /* Code inside a link reads as part of its label, so it takes the link's colour and hover. */
