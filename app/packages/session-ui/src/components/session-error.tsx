@@ -40,6 +40,11 @@ export function SessionProblemAction(props: { help?: SessionProblemHelp }) {
             variant="neutral"
             size="small"
             data-action="session-problem-fix"
+            style={{
+              "background-color": "light-dark(#B45309, #E68A3E)",
+              "border-color": "light-dark(#B45309, #E68A3E)",
+              color: "light-dark(#FFFFFF, #141C25)",
+            }}
             onClick={() => action().run()}
           >
             {action().label}
