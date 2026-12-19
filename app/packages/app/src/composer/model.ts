@@ -38,6 +38,9 @@ import { isComposerPopoverOpen } from "./suggestions/machine"
 import { useAttachmentDestination } from "./attachments/destination"
 import { parseClientSlashCommand } from "./client-slash-command"
 
+/** MoruDesk: the command the side bar runs to put `/image ` in the composer. */
+export const IMAGE_COMMAND = "multicode.image.start"
+
 const NO_ATTACHMENTS: ComposerAttachment[] = []
 
 const NO_ATTACHMENT_MENTIONS: AttachmentMentionPart[] = []
@@ -689,6 +692,15 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   command.register("composer-editor", () => [
+    // MoruDesk: the side bar's "이미지 만들기" starts the gateway's image command here; off when the server has none.
+    {
+      id: IMAGE_COMMAND,
+      title: language.t("multicode.composer.image"),
+      category: language.t("command.category.session"),
+      hidden: true,
+      disabled: !(data.location.command.list({ directory: sdk().directory }) ?? []).some((item) => item.name === "image"),
+      onSelect: () => controller.startCommand("image"),
+    },
     {
       id: "file.attach",
       title: language.t("prompt.action.attachFile"),

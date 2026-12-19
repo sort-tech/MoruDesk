@@ -12,6 +12,7 @@ import { Tooltip } from "@opencode/ui/tooltip"
 import { useLayout } from "@/shell/state/layout"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useCommand } from "@/shell/commands/command"
+import { IMAGE_COMMAND } from "@/composer/model"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useProjectNavigation } from "@/shell/project-navigation"
@@ -528,6 +529,40 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             const firstSidebarAction = () => (
               <Show when={projectNavigation() || settings.appearance.navigationPrototype()} fallback={homeButton(true)}>
                 {newSessionButton()}
+              </Show>
+            )
+
+            // MoruDesk: "이미지 만들기" sits above 예약 작업 instead of under the composer. It puts `/image ` in the open
+            // session's composer, or in a new one when no session is shown; hidden when the server has no image command.
+            const imageOption = () => command.options.find((item) => item.id === IMAGE_COMMAND)
+            const startImage = () => {
+              const route = layout.route().type
+              const ready = () => {
+                const option = imageOption()
+
+                return option && !option.disabled ? option : undefined
+              }
+
+              if (route !== "home" && route !== "automations" && route !== "settings" && ready())
+                return void command.trigger(IMAGE_COMMAND)
+              openNewTab()
+              // The new session's composer registers the command once it mounts.
+              let frames = 0
+              const wait = () => {
+                if (ready()) return void command.trigger(IMAGE_COMMAND)
+                if (++frames < 60) requestAnimationFrame(wait)
+              }
+              requestAnimationFrame(wait)
+            }
+            const imageButton = () => (
+              <Show when={!imageOption()?.disabled}>
+                <SidebarAction
+                  action="vertical-tabs-image"
+                  icon="outline-photo"
+                  label={language.t("multicode.composer.image")}
+                  keybind={[]}
+                  onClick={startImage}
+                />
               </Show>
             )
 
@@ -1090,6 +1125,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                                           fallback={
                                             <>
                                               {searchButton(true)}
+                                              {imageButton()}
                                               {automationsButton(true)}
                                               {/* MultiCode: no Settings button above Add project; Settings opens from the menu bar or its shortcut. */}
                                               <Show when={!projectNavigation()}>{newSessionButton()}</Show>

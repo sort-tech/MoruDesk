@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
+import { Show, createEffect, createMemo, createSignal, onCleanup, untrack, type JSX } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Badge } from "@opencode/ui/badge"
@@ -241,7 +241,6 @@ function ComposerFooter(props: {
   return (
     <Show when={!props.readOnly}>
       <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
-        <ComposerMediaActions model={props.model} />
         <div class="flex-1" />
         <Show when={!props.loading}>
           <Show when={props.model.model.paid && models.options().length > 0} fallback={props.fallback}>
@@ -276,42 +275,6 @@ function ComposerFooter(props: {
             />
           )}
         </Show>
-      </div>
-    </Show>
-  )
-}
-
-// MultiCode: a one-click start for the gateway's image command, shown when the server has it.
-const MEDIA_COMMANDS = [
-  { name: "image", icon: "outline-photo", label: "multicode.composer.image" },
-] as const
-
-function ComposerMediaActions(props: { model: ComposerModel; disabled?: boolean }) {
-  const language = useLanguage()
-  const available = createMemo(() => {
-    const names = new Set(props.model.serverCommands ?? [])
-
-    return MEDIA_COMMANDS.filter((item) => names.has(item.name))
-  })
-
-  return (
-    <Show when={!props.disabled && available().length > 0}>
-      <div data-slot="composer-media-actions" class="flex min-w-0 shrink items-center gap-1 overflow-hidden">
-        <For each={available()}>
-          {(item) => (
-            <Button
-              variant="ghost-muted"
-              size="small"
-              icon={item.icon}
-              class="whitespace-nowrap"
-              data-action={`composer-${item.name}`}
-              onMouseDown={(event: MouseEvent) => event.preventDefault()}
-              onClick={() => props.model.startCommand(item.name)}
-            >
-              {language.t(item.label)}
-            </Button>
-          )}
-        </For>
       </div>
     </Show>
   )
