@@ -535,6 +535,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             // MoruDesk: "이미지 만들기" sits above 예약 작업 instead of under the composer. It puts `/image ` in the open
             // session's composer, or in a new one when no session is shown; hidden when the server has no image command.
             const imageOption = () => command.options.find((item) => item.id === IMAGE_COMMAND)
+            // Screens without a composer (settings, 예약 작업) register no command: keep what the last composer said, and
+            // hide the button until one has said the server has the image command.
+            let imageKnown = false
+            const imageAvailable = createMemo(() => {
+              const option = imageOption()
+
+              if (option) imageKnown = !option.disabled
+
+              return imageKnown
+            })
             const startImage = () => {
               const route = layout.route().type
               const ready = () => {
@@ -546,16 +556,16 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
               if (route !== "home" && route !== "automations" && route !== "settings" && ready())
                 return void command.trigger(IMAGE_COMMAND)
               openNewTab()
-              // The new session's composer registers the command once it mounts.
-              let frames = 0
+              // The new session's composer registers the command once it mounts; a slow start gets up to 5 seconds.
+              const started = Date.now()
               const wait = () => {
                 if (ready()) return void command.trigger(IMAGE_COMMAND)
-                if (++frames < 60) requestAnimationFrame(wait)
+                if (Date.now() - started < 5000) setTimeout(wait, 50)
               }
-              requestAnimationFrame(wait)
+              setTimeout(wait, 0)
             }
             const imageButton = () => (
-              <Show when={!imageOption()?.disabled}>
+              <Show when={imageAvailable()}>
                 <SidebarAction
                   action="vertical-tabs-image"
                   icon="outline-photo"
