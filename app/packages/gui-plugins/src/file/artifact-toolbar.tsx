@@ -11,6 +11,7 @@ import { getDirectory, getFilename } from "@opencode/util/path"
 import { usePlugin, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
 import { current, useShared } from "./context"
 import { OpenInAppMenuItemsV2, useOpenInApp } from "./open-in-app"
+import { officeProgram, type OfficeProgram } from "./office-program"
 import { resolveOpenInAppPath } from "./path"
 
 export function ArtifactToolbar(props: {
@@ -94,19 +95,22 @@ export function ArtifactToolbar(props: {
           </For>
         </div>
         <div data-slot="artifact-toolbar-actions">
-          {/* MoruDesk: an Excel file opens in Excel (the computer's own program for it) in one click. */}
-          <Show when={kind() === "spreadsheet" && apps.canOpen()}>
-            <Button
-              data-action="artifact-open-excel"
-              variant="neutral"
-              size="small"
-              icon="outline-square-arrow"
-              class="whitespace-nowrap"
-              disabled={apps.opening()}
-              onClick={() => apps.openPath("finder", path(), false)}
-            >
-              {ctx.t("view.openInExcel")}
-            </Button>
+          {/* MoruDesk: an office file or PDF opens in the computer's own program for it in one click. */}
+          <Show when={apps.canOpen() && officeProgram(props.path)}>
+            {(program) => (
+              <Button
+                data-action="artifact-open-program"
+                data-program={program().id}
+                variant="neutral"
+                size="small"
+                class="whitespace-nowrap"
+                disabled={apps.opening()}
+                onClick={() => apps.openPath("finder", path(), false)}
+              >
+                <ProgramIcon program={program()} />
+                {ctx.t(program().label)}
+              </Button>
+            )}
           </Show>
           <Show when={props.onModeChange}>
             <Tooltip value={modeLabel()}>
@@ -184,5 +188,28 @@ export function ArtifactToolbar(props: {
         </div>
       </div>
     </div>
+  )
+}
+
+/** A sheet behind a coloured tile with the program's letter, so the button reads as that program at a glance. */
+function ProgramIcon(props: { program: OfficeProgram }) {
+  const wide = () => props.program.letter.length > 1
+
+  return (
+    <svg data-slot="artifact-program-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <rect x="5" y="1.5" width="9.5" height="13" rx="1.5" fill={props.program.dark} opacity="0.55" />
+      <rect x={wide() ? 0.5 : 1.5} y="4" width={wide() ? 12 : 8} height="8" rx="1.25" fill={props.program.color} />
+      <text
+        x={wide() ? 6.5 : 5.5}
+        y="10.4"
+        text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-weight="700"
+        font-size={wide() ? "5.2" : "6.6"}
+        fill="#fff"
+      >
+        {props.program.letter}
+      </text>
+    </svg>
   )
 }
