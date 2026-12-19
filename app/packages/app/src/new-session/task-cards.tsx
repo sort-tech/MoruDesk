@@ -27,7 +27,7 @@ export function NewSessionTaskCards(props: { composer: ComposerModel }) {
       data-action={`task-card-${card.id}`}
       onMouseDown={(event: MouseEvent) => event.preventDefault()}
       onClick={() => props.composer.startCommand(card.id)}
-      class="group flex min-h-[64px] min-w-0 flex-col items-start gap-1 rounded-[10px] border border-v2-border-border-base bg-v2-background-bg-base px-3 py-2.5 text-start transition-[background-color,border-color] hover:border-v2-border-border-strong hover:bg-v2-overlay-simple-overlay-hover focus-visible:outline-2 focus-visible:outline-v2-text-text-accent"
+      class="group flex min-h-[64px] min-w-0 flex-col items-start gap-1 rounded-[10px] border border-v2-border-border-base bg-v2-background-bg-base px-3 py-2.5 text-start transition-[background-color,border-color,box-shadow] hover:border-[#E68A3E]/55 hover:bg-v2-overlay-simple-overlay-hover hover:shadow-[0_2px_8px_rgba(230,138,62,0.08)] focus-visible:outline-2 focus-visible:outline-[#E68A3E]/80"
     >
       <span class="flex items-center gap-1.5 text-[13px] font-[530] text-v2-text-text-base">
         <span aria-hidden="true" class="text-[15px] leading-none">

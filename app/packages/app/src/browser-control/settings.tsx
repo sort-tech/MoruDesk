@@ -33,7 +33,17 @@ export function BrowserControlSettings() {
             >
               <Show when={control.action()}>
                 {(action) => (
-                  <Button type="button" variant="neutral" size="small" onClick={control.install}>
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="small"
+                    style={{
+                      "background-color": "light-dark(#B45309, #E68A3E)",
+                      "border-color": "light-dark(#B45309, #E68A3E)",
+                      color: "light-dark(#FFFFFF, #141C25)",
+                    }}
+                    onClick={control.install}
+                  >
                     {language.t(`morudesk.browserControl.${action()}`)}
                   </Button>
                 )}

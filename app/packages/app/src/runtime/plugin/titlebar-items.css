@@ -1,17 +1,17 @@
-/* White on these blues keeps a contrast of at least 4.5 in both themes. */
+/* MoruDesk brand palette: slate in light mode (15.1:1) and warm amber in dark mode (6.6:1). */
 [data-slot="titlebar-prominent"] {
   --icon-base: currentColor;
-  color: #ffffff;
-  background-color: #2563eb;
+  color: light-dark(#ffffff, #141c25);
+  background-color: light-dark(#1d2733, #e68a3e);
 }
 
 [data-slot="titlebar-prominent"]:active {
-  background-color: #1e40af;
+  background-color: light-dark(#141c25, #d96f24);
 }
 
 @media (hover: hover) {
   [data-slot="titlebar-prominent"]:hover:not(:disabled, :active) {
-    background-color: #1d4ed8;
+    background-color: light-dark(#232e3c, #ec8b37);
   }
 }
 

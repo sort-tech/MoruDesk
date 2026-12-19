@@ -159,7 +159,21 @@ export function SettingsMedia() {
             {language.t(media()?.hasKey || state()?.gateway?.hasKey ? "multicode.media.key.shared" : "multicode.media.key.none")}
           </span>
           <div class="flex items-center gap-2">
-            <Button type="submit" variant="neutral" size="normal" disabled={!changed() || saving() || !media()}>
+            <Button
+              type="submit"
+              variant="neutral"
+              size="normal"
+              disabled={!changed() || saving() || !media()}
+              style={
+                !changed() || saving() || !media()
+                  ? undefined
+                  : {
+                      "background-color": "light-dark(#1D2733, #F6F7F9)",
+                      "border-color": "light-dark(#1D2733, #F6F7F9)",
+                      color: "light-dark(#FFFFFF, #141C25)",
+                    }
+              }
+            >
               {saving() ? language.t("common.saving") : language.t("common.save")}
             </Button>
           </div>

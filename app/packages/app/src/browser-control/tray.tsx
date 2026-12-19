@@ -48,6 +48,11 @@ export function BrowserControlTray(props: { messages: Parameters<typeof browserC
                   size="small"
                   variant="contrast"
                   class="![font-weight:530]"
+                  style={{
+                    "background-color": "light-dark(#B45309, #E68A3E)",
+                    "border-color": "light-dark(#B45309, #E68A3E)",
+                    color: "light-dark(#FFFFFF, #141C25)",
+                  }}
                   onClick={control.install}
                 >
                   {language.t(`morudesk.browserControl.${action()}`)}

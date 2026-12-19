@@ -35,7 +35,18 @@ export function NewSessionConnectNotice(props: { directory: string; providerID: 
         class="flex items-center justify-between gap-3 rounded-[10px] border border-v2-border-border-base px-3 py-2 text-[13px] text-v2-text-text-base"
       >
         <span class="min-w-0">{language.t("multicode.connect.notice")}</span>
-        <Button type="button" variant="neutral" size="small" class="shrink-0" onClick={openSettings}>
+        <Button
+          type="button"
+          variant="neutral"
+          size="small"
+          class="shrink-0"
+          style={{
+            "background-color": "light-dark(#B45309, #E68A3E)",
+            "border-color": "light-dark(#B45309, #E68A3E)",
+            color: "light-dark(#FFFFFF, #141C25)",
+          }}
+          onClick={openSettings}
+        >
           {language.t("multicode.problem.settings")}
         </Button>
       </div>
