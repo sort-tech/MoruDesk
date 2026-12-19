@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { relative } from "node:path"
 import { homedir } from "node:os"
 import { fileURLToPath } from "node:url"
@@ -8,6 +9,13 @@ import { fileURLWithin } from "./policy"
 import { previewAddress, previewFile } from "./preview"
 import { remotePath } from "./remote-address"
 import { FileVerificationError } from "./file-verification"
+
+/** One origin per file: reloading or reopening it keeps the page's saved data. Different files never share one. */
+export function previewKey(root: string, document: string, remote?: string) {
+  const digest = createHash("sha256").update(`${remote ?? "local"}\0${root}\0${document}`).digest("hex")
+
+  return `f${digest.slice(0, 40)}`
+}
 
 /** Only main's explicit load mints an origin. Page navigation and history can use but never enlarge its grant. */
 export function workspacePages(
@@ -77,6 +85,7 @@ export function workspacePages(
           : // An unavailable initial bind must still let Chromium report a failed load. Never read without a pin.
             { ...source, ...scope, identity: identity ?? "" },
         lifetime,
+        previewKey(root, document, remote),
       )
 
       grants.set(grant.host, { document, identity: identity ?? "", release: grant.release })
