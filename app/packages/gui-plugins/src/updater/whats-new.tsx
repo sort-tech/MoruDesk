@@ -7,6 +7,8 @@ import type definition from "./index"
 
 const CHANGELOG_URL = "https://opencode.ai/changelog.json"
 
+const MORUDESK_NO_CHANGELOG = true
+
 export type Highlight = {
   title: string
   description: string
@@ -57,6 +59,10 @@ export async function loadWhatsNewHighlights(input: {
   readonly current: string
   readonly signal: AbortSignal
 }): Promise<readonly Highlight[]> {
+  // MoruDesk: the changelog is OpenCode's, whose versions are not MoruDesk's, so it would show OpenCode's features after
+  // a MoruDesk update. MoruDesk publishes no changelog of its own yet: show nothing.
+  if (MORUDESK_NO_CHANGELOG) return []
+
   const response = await fetch(CHANGELOG_URL, { signal: input.signal, headers: { Accept: "application/json" } })
 
   if (!response.ok) throw new Error(`The changelog request failed with ${response.status}`)
