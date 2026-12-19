@@ -25,7 +25,7 @@ export const dict = {
   "server.connect.scan": "Scansiona il codice QR",
   "server.connect.scan.description": "Punta la fotocamera sul codice QR mostrato da opencode pair.",
   "server.connect.scan.invalid":
-    "Questo non è un codice di abbinamento OpenCode. Scansiona il codice mostrato da opencode pair.",
+    "Questo non è un codice di abbinamento MoruDesk. Scansiona il codice mostrato da opencode pair.",
   "server.connect.camera": "Associazione della fotocamera",
   "server.connect.camera.starting": "Apertura della fotocamera…",
   "server.connect.mixedContent":
@@ -155,7 +155,7 @@ export const dict = {
   "settings.about.firstPublished": "Pubblicato per la prima volta nel Missouri, USA",
   "settings.about.firstIllustrated": "Illustrato per la prima volta a Londra, Inghilterra",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, l’agente di programmazione open source",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode è un marchio registrato di Anomaly Innovations, Inc.",
   "settings.about.typeset": "Composto in Inter e OpenMono",
   "settings.about.tagline": "L’IA non può creare software eccellente senza di te",
@@ -1099,7 +1099,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Impossibile raggiungere {{url}}. Verifica che questo dispositivo possa raggiungere il server, poi riprova.",
   "server.connect.link.legacy":
-    "Questo codice di abbinamento proviene da una versione precedente di OpenCode. Aggiorna OpenCode sul server, poi esegui di nuovo opencode pair.",
+    "Questo codice di abbinamento proviene da una versione precedente di MoruDesk. Aggiorna MoruDesk sul server, poi esegui di nuovo opencode pair.",
   "server.connect.camera.native":
     "Questa pagina non può usare la fotocamera tramite HTTP. Incolla il link di abbinamento qui sopra.",
   "dialog.server.signedOut":

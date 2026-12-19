@@ -25,7 +25,7 @@ export const dict = {
     "Kunne ikke oprette forbindelse. Tjek serveradressen og adgangskoden, og prøv derefter igen.",
   "server.connect.scan": "Scan QR kode",
   "server.connect.scan.description": "Ret dit kamera mod QR-koden vist af opencode pair.",
-  "server.connect.scan.invalid": "Dette er ikke en OpenCode-parringskode. Scan koden vist af opencode pair.",
+  "server.connect.scan.invalid": "Dette er ikke en MoruDesk-parringskode. Scan koden vist af opencode pair.",
   "server.connect.camera": "Parring af kamera",
   "server.connect.camera.starting": "Åbner kamera...",
   "server.connect.mixedContent":
@@ -143,7 +143,7 @@ export const dict = {
   "settings.about.firstPublished": "Først udgivet i Missouri, USA",
   "settings.about.firstIllustrated": "Først illustreret i London, England",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, open source-kodningsagenten",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode er et registreret varemærke tilhørende Anomaly Innovations, Inc.",
   "settings.about.typeset": "Sat med Inter og OpenMono",
   "settings.about.tagline": "AI kan ikke bygge fantastisk software uden dig",
@@ -1129,7 +1129,7 @@ export const dict = {
     "Dette parringslink er udløbet eller allerede brugt. Kør opencode pair for at få et nyt.",
   "server.connect.link.unreachable": "Kunne ikke nå {{url}}. Tjek, at denne enhed kan nå serveren, og prøv igen.",
   "server.connect.link.legacy":
-    "Denne parringskode er fra en ældre version af OpenCode. Opdater OpenCode på serveren, og kør derefter opencode pair igen.",
+    "Denne parringskode er fra en ældre version af MoruDesk. Opdater MoruDesk på serveren, og kør derefter opencode pair igen.",
   "server.connect.camera.native": "Denne side kan ikke bruge kameraet over HTTP. Indsæt parringslinket ovenfor.",
   "dialog.server.signedOut":
     "Dit login til denne server er ikke længere gyldigt. Indsæt et nyt parringslink, eller indtast serverens adgangskode.",

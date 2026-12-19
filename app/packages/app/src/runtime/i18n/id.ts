@@ -741,7 +741,7 @@ export const dict = {
   "settings.about.firstPublished": "Pertama kali diterbitkan di Missouri, AS",
   "settings.about.firstIllustrated": "Pertama kali diilustrasikan di London, Inggris",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, agen pengkodean sumber terbuka",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode adalah merek dagang terdaftar dari Anomaly Innovations, Inc.",
   "settings.about.typeset": "Pengesetan di Inter dan OpenMono",
   "settings.about.tagline": "AI tidak dapat membuat perangkat lunak yang hebat tanpa Anda",
@@ -793,7 +793,7 @@ export const dict = {
   "server.connect.failed": "Tidak dapat terhubung. Periksa alamat server dan kata sandi, lalu coba lagi.",
   "server.connect.scan": "Pindai kode QR",
   "server.connect.scan.description": "Arahkan kamera Anda ke kode QR yang ditampilkan oleh opencode pair.",
-  "server.connect.scan.invalid": "Ini bukan kode pemasangan OpenCode. Pindai kode yang ditampilkan oleh opencode pair.",
+  "server.connect.scan.invalid": "Ini bukan kode pemasangan MoruDesk. Pindai kode yang ditampilkan oleh opencode pair.",
   "server.connect.camera": "Kamera pemasangan",
   "server.connect.camera.starting": "Membuka kamera…",
   "server.connect.mixedContent":
@@ -1139,7 +1139,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Tidak dapat menjangkau {{url}}. Pastikan perangkat ini dapat menjangkau server, lalu coba lagi.",
   "server.connect.link.legacy":
-    "Kode pemasangan ini berasal dari versi OpenCode yang lebih lama. Perbarui OpenCode di server, lalu jalankan opencode pair lagi.",
+    "Kode pemasangan ini berasal dari versi MoruDesk yang lebih lama. Perbarui MoruDesk di server, lalu jalankan opencode pair lagi.",
   "server.connect.camera.native":
     "Halaman ini tidak dapat menggunakan kamera melalui HTTP. Tempel tautan pemasangan di atas.",
   "dialog.server.signedOut":

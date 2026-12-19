@@ -867,7 +867,7 @@ export const dict = {
   "settings.about.firstPublished": "미국 미주리주에서 처음 출간",
   "settings.about.firstIllustrated": "영국 런던에서 처음 그려짐",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "MoruDesk — 오픈소스 코딩 에이전트 OpenCode 기반",
+  "settings.about.description": "MoruDesk — 업무용 데스크톱 AI 도우미",
   "settings.about.trademark": "OpenCode는 Anomaly Innovations, Inc.의 등록 상표입니다.",
   "settings.about.typeset": "Inter와 OpenMono로 조판",
   "settings.about.tagline": "AI는 당신 없이는 훌륭한 소프트웨어를 만들 수 없습니다",
@@ -921,7 +921,7 @@ export const dict = {
   "server.connect.failed": "연결할 수 없습니다. 서버 주소와 비밀번호를 확인한 후 다시 시도하세요.",
   "server.connect.scan": "QR 코드 스캔",
   "server.connect.scan.description": "opencode pair에 표시된 QR 코드를 카메라로 스캔하세요.",
-  "server.connect.scan.invalid": "OpenCode 페어링 코드가 아닙니다. opencode pair가 표시한 코드를 스캔하세요.",
+  "server.connect.scan.invalid": "MoruDesk 페어링 코드가 아닙니다. opencode pair가 표시한 코드를 스캔하세요.",
   "server.connect.camera": "페어링용 카메라",
   "server.connect.camera.starting": "카메라 여는 중…",
   "server.connect.mixedContent":
@@ -1255,7 +1255,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}}에 연결할 수 없습니다. 이 기기에서 서버에 접근할 수 있는지 확인한 후 다시 시도하세요.",
   "server.connect.link.legacy":
-    "이 페어링 코드는 이전 버전의 OpenCode에서 생성되었습니다. 서버의 OpenCode를 업데이트한 후 opencode pair를 다시 실행하세요.",
+    "이 페어링 코드는 이전 버전의 MoruDesk에서 생성되었습니다. 서버의 MoruDesk를 업데이트한 후 opencode pair를 다시 실행하세요.",
   "server.connect.camera.native": "이 페이지는 HTTP에서 카메라를 사용할 수 없습니다. 위에 페어링 링크를 붙여넣으세요.",
   "dialog.server.signedOut": "이 서버의 로그인이 더 이상 유효하지 않습니다. 서버 비밀번호를 다시 입력하세요.",
   "toast.permissions.autoaccept.project.title": "이 프로젝트의 권한 자동 수락 중",

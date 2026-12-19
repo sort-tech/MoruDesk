@@ -682,7 +682,7 @@ export const dict = {
   "settings.about.firstPublished": "Xuất bản lần đầu ở Missouri, Mỹ",
   "settings.about.firstIllustrated": "Minh họa đầu tiên ở London, Anh",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, tác nhân mã hóa nguồn mở",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode là nhãn hiệu đã đăng ký của Anomaly Innovations, Inc.",
   "settings.about.typeset": "Bộ sắp chữ trong Inter và OpenMono",
   "settings.about.tagline": "AI không thể xây dựng phần mềm tuyệt vời nếu không có bạn",
@@ -741,7 +741,7 @@ export const dict = {
   "server.connect.scan": "Quét mã QR",
   "server.connect.scan.description": "Hướng camera của bạn vào mã QR được hiển thị bởi lệnh opencode pair.",
   "server.connect.scan.invalid":
-    "Đây không phải mã ghép cặp của OpenCode. Hãy quét mã được hiển thị bởi lệnh opencode pair.",
+    "Đây không phải mã ghép cặp của MoruDesk. Hãy quét mã được hiển thị bởi lệnh opencode pair.",
   "server.connect.camera": "Ghép cặp camera",
   "server.connect.camera.starting": "Đang mở camera…",
   "server.connect.mixedContent":
@@ -1079,7 +1079,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Không thể kết nối tới {{url}}. Kiểm tra xem thiết bị này có kết nối được tới máy chủ không, sau đó thử lại.",
   "server.connect.link.legacy":
-    "Mã ghép cặp này từ phiên bản OpenCode cũ hơn. Cập nhật OpenCode trên máy chủ, sau đó chạy lại opencode pair.",
+    "Mã ghép cặp này từ phiên bản MoruDesk cũ hơn. Cập nhật MoruDesk trên máy chủ, sau đó chạy lại opencode pair.",
   "server.connect.camera.native": "Trang này không thể dùng camera qua HTTP. Hãy dán liên kết ghép cặp ở trên.",
   "dialog.server.signedOut":
     "Thông tin đăng nhập của bạn cho máy chủ này không còn hợp lệ. Dán liên kết ghép cặp mới hoặc nhập mật khẩu máy chủ.",

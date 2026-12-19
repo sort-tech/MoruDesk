@@ -687,7 +687,7 @@ export const dict = {
   "settings.about.firstPublished": "米国ミズーリ州で初公開",
   "settings.about.firstIllustrated": "イングランド、ロンドンで最初のイラスト",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "オープンソースのコーディングエージェントであるOpenCode",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCodeはAnomaly Innovations, Inc.の登録商標です。",
   "settings.about.typeset": "InterおよびOpenMonoのタイプセット",
   "settings.about.tagline": "AIはあなたなしで素晴らしいソフトウェアを構築することはできません",
@@ -741,7 +741,7 @@ export const dict = {
   "server.connect.scan": "QRコードをスキャン",
   "server.connect.scan.description": "opencode pair に表示されたQRコードにカメラを向けてください。",
   "server.connect.scan.invalid":
-    "これはOpenCodeのペアリングコードではありません。opencode pair に表示されたコードをスキャンしてください。",
+    "これはMoruDeskのペアリングコードではありません。opencode pair に表示されたコードをスキャンしてください。",
   "server.connect.camera": "ペアリング用カメラ",
   "server.connect.camera.starting": "カメラを開いています…",
   "server.connect.mixedContent":
@@ -1085,7 +1085,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}}にアクセスできませんでした。このデバイスからサーバーにアクセスできることを確認して、再試行してください。",
   "server.connect.link.legacy":
-    "このペアリングコードは古いバージョンのOpenCodeのものです。サーバーのOpenCodeを更新してから、もう一度 opencode pair を実行してください。",
+    "このペアリングコードは古いバージョンのMoruDeskのものです。サーバーのMoruDeskを更新してから、もう一度 opencode pair を実行してください。",
   "server.connect.camera.native":
     "このページではHTTP経由でカメラを使用できません。上にペアリングリンクを貼り付けてください。",
   "dialog.server.signedOut":

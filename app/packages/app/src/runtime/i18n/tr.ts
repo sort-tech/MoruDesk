@@ -748,7 +748,7 @@ export const dict = {
   "settings.about.firstPublished": "İlk olarak Missouri, ABD'de yayınlandı",
   "settings.about.firstIllustrated": "İlk kez Londra, İngiltere'de resmedildi",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, açık kaynak kodlama aracısı",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc.'in tescilli ticari markasıdır.",
   "settings.about.typeset": "Inter ve OpenMono'da dizgi",
   "settings.about.tagline": "Yapay zeka siz olmadan mükemmel yazılım geliştiremez",
@@ -791,7 +791,7 @@ export const dict = {
   "server.connect.scan": "QR kodunu tarayın",
   "server.connect.scan.description": "Kameranızı opencode pair tarafından gösterilen QR koduna doğrultun.",
   "server.connect.scan.invalid":
-    "Bu bir OpenCode eşleştirme kodu değildir. opencode pair tarafından gösterilen kodu tarayın.",
+    "Bu bir MoruDesk eşleştirme kodu değildir. opencode pair tarafından gösterilen kodu tarayın.",
   "server.connect.camera": "Kamera eşleniyor",
   "server.connect.camera.starting": "Kamera açılıyor…",
   "server.connect.mixedContent":
@@ -1148,7 +1148,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} adresine ulaşılamadı. Bu cihazın sunucuya erişebildiğini kontrol edip tekrar deneyin.",
   "server.connect.link.legacy":
-    "Bu eşleştirme kodu OpenCode'un eski bir sürümüne ait. Sunucudaki OpenCode'u güncelleyip opencode pair komutunu yeniden çalıştırın.",
+    "Bu eşleştirme kodu MoruDesk'un eski bir sürümüne ait. Sunucudaki MoruDesk'u güncelleyip opencode pair komutunu yeniden çalıştırın.",
   "server.connect.camera.native":
     "Bu sayfa HTTP üzerinden kamerayı kullanamaz. Eşleştirme bağlantısını yukarıya yapıştırın.",
   "dialog.server.signedOut":

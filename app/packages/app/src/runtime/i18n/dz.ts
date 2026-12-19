@@ -684,7 +684,7 @@ export const dict = {
   "settings.about.firstPublished": "འགོ་དང་པ་ ཡུ་ཨེས་ཨེ་གི་ མི་སོ་རི་ལུ་ དཔར་བསྐྲུན་འབད་ཡོདཔ།",
   "settings.about.firstIllustrated": "འགོ་དང་པ་ ཨིང་ལེནཌ་གི་ ལོན་ཌོན་ལུ་ པར་རིས་བཀོད་ཡོདཔ།",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ཁ་ཕྱེ་ཡོད་པའི་ཐོན་ཁུངས་གསང་ཡིག་ལས་ཚབ་པ།",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode འདི་ Anomaly Innovations, Inc གི་ཐོ་བཀོད་ཚོང་རྟགས་ཅིག་ཨིན།",
   "settings.about.typeset": "ཨིན་ཊར་དང་ OpenMono ནང་ཡིག་དཔར་གཞི་སྒྲིག།",
   "settings.about.tagline": "ཁྱོད་མེད་པར་ AI གིས་མཉེན་ཆས་ལེགས་ཤོམ་བཟོ་མི་ཐུབ།",
@@ -729,7 +729,7 @@ export const dict = {
   "server.connect.scan": "QR གསང་གྲངས་པར་བཤུས་",
   "server.connect.scan.description": "ཁྱོད་རའི་པར་ཆས་འདི་ opencode pair གིས་སྟོན་མི་ QR གསང་ཡིག་ལུ་སྟོན་དགོ།",
   "server.connect.scan.invalid":
-    "འདི་ OpenCode ཆ་སྒྲིག་ཨང་རྟགས་ཅིག་མེན། opencode pair གིས་སྟོན་ཡོད་པའི་ཨང་རྟགས་འདི་པར་བཤུས་འབད།",
+    "འདི་ MoruDesk ཆ་སྒྲིག་ཨང་རྟགས་ཅིག་མེན། opencode pair གིས་སྟོན་ཡོད་པའི་ཨང་རྟགས་འདི་པར་བཤུས་འབད།",
   "server.connect.camera": "པར་ཆས་ཆ་སྒྲིག་འབད་དོ།",
   "server.connect.camera.starting": "པར་ཆས་ཁ་ཕྱེ་དོ...",
   "server.connect.mixedContent":
@@ -1096,7 +1096,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} ལུ་ལྷོད་མ་ཚུགས། ཐབས་འཕྲུལ་འདི་གིས་ སར་བར་ལུ་ལྷོད་ཚུགསཔ་ཨིན་ན་ ཞིབ་དཔྱད་འབད་ཞིནམ་ལས་ ལོག་འབད་རྩོལ་བསྐྱེད།",
   "server.connect.link.legacy":
-    "ཆ་སྒྲིག་ཨང་རྟགས་འདི་ OpenCode གི་ཐོན་རིམ་རྙིངམ་ལས་ཨིན། སར་བར་གུ་ OpenCode དུས་མཐུན་བཟོ་ཞིནམ་ལས་ opencode pair ལོག་གཡོག་བཀོལ།",
+    "ཆ་སྒྲིག་ཨང་རྟགས་འདི་ MoruDesk གི་ཐོན་རིམ་རྙིངམ་ལས་ཨིན། སར་བར་གུ་ MoruDesk དུས་མཐུན་བཟོ་ཞིནམ་ལས་ opencode pair ལོག་གཡོག་བཀོལ།",
   "server.connect.camera.native":
     "ཤོག་ལེབ་འདི་གིས་ HTTP གུ་ པར་ཆས་ལག་ལེན་འཐབ་མི་ཚུགས། གོང་གི་ཆ་སྒྲིག་འབྲེལ་མཐུད་འདི་སྦྱར།",
   "dialog.server.signedOut":

@@ -675,7 +675,7 @@ export const dict = {
   "settings.about.firstPublished": "Prvi put objavljeno u Missouriju, SAD",
   "settings.about.firstIllustrated": "Prvi put ilustrirano u Londonu, Engleska",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, agent za kodiranje otvorenog koda",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode je registrirani zaštitni znak Anomaly Innovations, Inc.",
   "settings.about.typeset": "Označeno u Inter i OpenMono",
   "settings.about.tagline": "AI ne može izgraditi odličan softver, bez vas",
@@ -730,7 +730,7 @@ export const dict = {
   "server.connect.failed": "Povezivanje nije uspjelo. Provjerite adresu poslužitelja i lozinku, pa pokušajte ponovno.",
   "server.connect.scan": "Skeniraj QR kod",
   "server.connect.scan.description": "Usmjerite kameru prema QR kodu koji prikazuje opencode pair.",
-  "server.connect.scan.invalid": "Ovo nije OpenCode kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
+  "server.connect.scan.invalid": "Ovo nije MoruDesk kod za uparivanje. Skenirajte kod koji prikazuje opencode pair.",
   "server.connect.camera": "Kamera za uparivanje",
   "server.connect.camera.starting": "Otvaranje kamere…",
   "server.connect.mixedContent":
@@ -1082,7 +1082,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Nije moguće pristupiti {{url}}. Provjerite može li ovaj uređaj pristupiti poslužitelju, a zatim pokušajte ponovno.",
   "server.connect.link.legacy":
-    "Ovaj kod za uparivanje potječe iz starije verzije OpenCodea. Ažurirajte OpenCode na poslužitelju, a zatim ponovno pokrenite opencode pair.",
+    "Ovaj kod za uparivanje potječe iz starije verzije MoruDeska. Ažurirajte MoruDesk na poslužitelju, a zatim ponovno pokrenite opencode pair.",
   "server.connect.camera.native":
     "Ova stranica ne može koristiti kameru preko HTTP-a. Zalijepite poveznicu za uparivanje iznad.",
   "dialog.server.signedOut":

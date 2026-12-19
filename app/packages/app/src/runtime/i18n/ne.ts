@@ -676,7 +676,7 @@ export const dict = {
   "settings.about.firstPublished": "पहिलो पटक मिसौरी, संयुक्त राज्य अमेरिकामा प्रकाशित",
   "settings.about.firstIllustrated": "पहिलो पटक लन्डन, इङ्ग्ल्यान्डमा चित्रित",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, खुला स्रोत कोडिङ एजेन्ट",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. को दर्ता गरिएको ट्रेडमार्क हो।",
   "settings.about.typeset": "Inter र OpenMono मा अक्षर संयोजन",
   "settings.about.tagline": "तपाईंबिना AI ले उत्कृष्ट सफ्टवेयर बनाउन सक्दैन",
@@ -730,7 +730,7 @@ export const dict = {
   "server.connect.failed": "जडान हुन सकेन। सर्भर ठेगाना र पासवर्ड जाँच गर्नुहोस्, त्यसपछि फेरि प्रयास गर्नुहोस्।",
   "server.connect.scan": "QR कोड स्क्यान गर्नुहोस्",
   "server.connect.scan.description": "ओपनकोड जोडीद्वारा देखाइएको QR कोडमा आफ्नो क्यामेरा देखाउनुहोस्।",
-  "server.connect.scan.invalid": "यो एक OpenCode जोडा कोड होइन। ओपनकोड जोडी द्वारा देखाइएको कोड स्क्यान गर्नुहोस्।",
+  "server.connect.scan.invalid": "यो एक MoruDesk जोडा कोड होइन। ओपनकोड जोडी द्वारा देखाइएको कोड स्क्यान गर्नुहोस्।",
   "server.connect.camera": "क्यामेरा जोड्दै",
   "server.connect.camera.starting": "क्यामेरा खोल्दै…",
   "server.connect.mixedContent":
@@ -1076,7 +1076,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} मा पुग्न सकिएन। यो यन्त्रले सर्भरमा पुग्न सक्छ भनी जाँच गरी फेरि प्रयास गर्नुहोस्।",
   "server.connect.link.legacy":
-    "यो जोडी कोड OpenCode को पुरानो संस्करणको हो। सर्भरमा OpenCode अद्यावधिक गर्नुहोस्, त्यसपछि फेरि opencode pair चलाउनुहोस्।",
+    "यो जोडी कोड MoruDesk को पुरानो संस्करणको हो। सर्भरमा MoruDesk अद्यावधिक गर्नुहोस्, त्यसपछि फेरि opencode pair चलाउनुहोस्।",
   "server.connect.camera.native": "यो पृष्ठले HTTP मार्फत क्यामेरा प्रयोग गर्न सक्दैन। माथि जोडी लिङ्क टाँस्नुहोस्।",
   "dialog.server.signedOut":
     "यस सर्भरका लागि तपाईंको साइन इन अब मान्य छैन। नयाँ जोडी लिङ्क टाँस्नुहोस्, वा सर्भरको पासवर्ड प्रविष्ट गर्नुहोस्।",

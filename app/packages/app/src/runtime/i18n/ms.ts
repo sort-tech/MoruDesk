@@ -676,7 +676,7 @@ export const dict = {
   "settings.about.firstPublished": "Pertama kali diterbitkan di Missouri, Amerika Syarikat",
   "settings.about.firstIllustrated": "Pertama digambarkan di London, England",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ejen pengekodan sumber terbuka",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode ialah tanda dagangan berdaftar Anomaly Innovations, Inc.",
   "settings.about.typeset": "Set taip dalam Inter dan OpenMono",
   "settings.about.tagline": "AI tidak boleh membina perisian yang hebat, tanpa anda",
@@ -728,7 +728,7 @@ export const dict = {
   "server.connect.failed": "Tidak dapat menyambung. Semak alamat pelayan dan kata laluan, kemudian cuba lagi.",
   "server.connect.scan": "Imbas kod QR",
   "server.connect.scan.description": "Tujukan kamera anda ke kod QR yang dipaparkan oleh pasangan opencode.",
-  "server.connect.scan.invalid": "Ini bukan kod pasangan OpenCode. Imbas kod yang ditunjukkan oleh pasangan opencode.",
+  "server.connect.scan.invalid": "Ini bukan kod pasangan MoruDesk. Imbas kod yang ditunjukkan oleh pasangan opencode.",
   "server.connect.camera": "Memasangkan kamera",
   "server.connect.camera.starting": "Membuka kamera…",
   "server.connect.mixedContent":
@@ -1074,7 +1074,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Tidak dapat mencapai {{url}}. Pastikan peranti ini boleh mencapai pelayan, kemudian cuba lagi.",
   "server.connect.link.legacy":
-    "Kod pasangan ini daripada versi OpenCode yang lebih lama. Kemas kini OpenCode pada pelayan, kemudian jalankan opencode pair semula.",
+    "Kod pasangan ini daripada versi MoruDesk yang lebih lama. Kemas kini MoruDesk pada pelayan, kemudian jalankan opencode pair semula.",
   "server.connect.camera.native":
     "Halaman ini tidak boleh menggunakan kamera melalui HTTP. Tampal pautan pasangan di atas.",
   "dialog.server.signedOut":

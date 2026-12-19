@@ -677,7 +677,7 @@ export const dict = {
   "settings.about.firstPublished": "প্রথম প্রকাশিত মিসৌরি, যুক্তরাষ্ট্রে",
   "settings.about.firstIllustrated": "প্রথম অলংকৃত লন্ডন, ইংল্যান্ডে",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ওপেন সোর্স কোডিং এজেন্ট",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc.-এর নিবন্ধিত ট্রেডমার্ক।",
   "settings.about.typeset": "Inter এবং OpenMono-তে টাইপসেট",
   "settings.about.tagline": "আপনাকে ছাড়া AI দারুণ সফটওয়্যার তৈরি করতে পারে না",
@@ -732,7 +732,7 @@ export const dict = {
   "server.connect.failed": "সংযোগ করা যায়নি। সার্ভার ঠিকানা এবং পাসওয়ার্ড পরীক্ষা করুন, তারপর আবার চেষ্টা করুন.",
   "server.connect.scan": "QR কোড স্ক্যান করুন",
   "server.connect.scan.description": "আপনার ক্যামেরাকে ওপেনকোড পেয়ার দ্বারা দেখানো QR কোডে নির্দেশ করুন৷",
-  "server.connect.scan.invalid": "এটি একটি OpenCode পেয়ারিং কোড নয়৷ ওপেনকোড পেয়ার দ্বারা দেখানো কোডটি স্ক্যান করুন।",
+  "server.connect.scan.invalid": "এটি একটি MoruDesk পেয়ারিং কোড নয়৷ ওপেনকোড পেয়ার দ্বারা দেখানো কোডটি স্ক্যান করুন।",
   "server.connect.camera": "পেয়ারিং ক্যামেরা",
   "server.connect.camera.starting": "ক্যামেরা খোলা হচ্ছে...",
   "server.connect.mixedContent":
@@ -1077,7 +1077,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}}-এ পৌঁছানো যায়নি। এই ডিভাইস সার্ভারে পৌঁছাতে পারে কিনা পরীক্ষা করুন, তারপর আবার চেষ্টা করুন।",
   "server.connect.link.legacy":
-    "এই পেয়ারিং কোডটি OpenCode-এর একটি পুরোনো সংস্করণের। সার্ভারে OpenCode আপডেট করুন, তারপর আবার opencode pair চালান।",
+    "এই পেয়ারিং কোডটি MoruDesk-এর একটি পুরোনো সংস্করণের। সার্ভারে MoruDesk আপডেট করুন, তারপর আবার opencode pair চালান।",
   "server.connect.camera.native": "এই পৃষ্ঠা HTTP-তে ক্যামেরা ব্যবহার করতে পারে না। উপরে পেয়ারিং লিঙ্কটি পেস্ট করুন।",
   "dialog.server.signedOut":
     "এই সার্ভারের জন্য আপনার সাইন-ইন আর বৈধ নয়। একটি নতুন পেয়ারিং লিঙ্ক পেস্ট করুন, অথবা সার্ভারের পাসওয়ার্ড লিখুন।",

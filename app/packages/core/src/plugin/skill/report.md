@@ -4,23 +4,23 @@
   content.
 -->
 
-# Report an opencode Issue
+# Report a MoruDesk Issue
 
-Use this skill when the user wants to report an opencode issue or bug. Your job
+Use this skill when the user wants to report a MoruDesk issue or bug. The repository is public: before publishing, leave out API keys, tokens, passwords, internal addresses and IPs, email addresses and user names (for example in paths), and show the user the issue text first. Your job
 is to turn the user's problem into a useful GitHub issue with standard
 diagnostics plus the context needed to reproduce and resolve it.
 
 ## Workflow
 
 1. Check that it is a bug. Read the documentation page for the area at
-   <https://opencode.ai/docs/>. If OpenCode works as documented, tell the user
+   <https://opencode.ai/docs/>. If MoruDesk works as documented, tell the user
    instead of filing an issue.
 2. Search for an existing issue with
-   `gh issue list --repo anomalyco/opencode --state all --search "<keywords>"`.
+   `gh issue list --repo sort-tech/MoruDesk --state all --search "<keywords>"`.
    If one matches, give the user its URL and offer to add their details there
    instead of opening a new one.
 3. Collect the standard diagnostics below. Compare the opencode version with the
-   latest release (`gh release view --repo anomalyco/opencode --json tagName`).
+   latest release (`gh release view --repo sort-tech/MoruDesk --json tagName`).
    If the user is behind, ask them to update and check whether it still happens.
 4. Ask only for missing details that are necessary to reproduce or understand
    impact.
@@ -140,7 +140,7 @@ Examples: `tui: skills dialog crashes outside location provider`,
 Use GitHub CLI from the repository checkout when available:
 
 ```sh
-gh issue create --title "<title>" --body-file <file>
+gh issue create --repo sort-tech/MoruDesk --title "<title>" --body-file <file>
 ```
 
 Write the body to a temporary markdown file first so quoting, newlines, logs,

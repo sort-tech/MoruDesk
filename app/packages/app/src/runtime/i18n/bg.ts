@@ -678,7 +678,7 @@ export const dict = {
   "settings.about.firstPublished": "Първо публикувано в Мисури, САЩ",
   "settings.about.firstIllustrated": "Първо илюстрирано в Лондон, Англия",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, агентът за кодиране с отворен код",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode е регистрирана търговска марка на Anomaly Innovations, Inc.",
   "settings.about.typeset": "Набор в Inter и OpenMono",
   "settings.about.tagline": "AI не може да създаде страхотен софтуер без вас",
@@ -731,7 +731,7 @@ export const dict = {
   "server.connect.failed": "Свързването е неуспешно. Проверете адреса и паролата на сървъра и опитайте отново.",
   "server.connect.scan": "Сканиране на QR код",
   "server.connect.scan.description": "Насочете камерата към QR кода, показан от opencode pair.",
-  "server.connect.scan.invalid": "Това не е код за сдвояване с OpenCode. Сканирайте кода, показан от opencode pair.",
+  "server.connect.scan.invalid": "Това не е код за сдвояване с MoruDesk. Сканирайте кода, показан от opencode pair.",
   "server.connect.camera": "Камера за сдвояване",
   "server.connect.camera.starting": "Отваряне на камерата…",
   "server.connect.mixedContent":
@@ -1084,7 +1084,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Няма връзка с {{url}}. Проверете дали това устройство има достъп до сървъра и опитайте отново.",
   "server.connect.link.legacy":
-    "Този код за сдвояване е от по-стара версия на OpenCode. Актуализирайте OpenCode на сървъра и изпълнете opencode pair отново.",
+    "Този код за сдвояване е от по-стара версия на MoruDesk. Актуализирайте MoruDesk на сървъра и изпълнете opencode pair отново.",
   "server.connect.camera.native":
     "Тази страница не може да използва камерата през HTTP. Поставете връзката за сдвояване по-горе.",
   "dialog.server.signedOut":

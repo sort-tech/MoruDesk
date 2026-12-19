@@ -683,7 +683,7 @@ export const dict = {
   "settings.about.firstPublished": "Poprvé publikováno v Missouri, USA",
   "settings.about.firstIllustrated": "Poprvé ilustrováno v Londýně, Anglie",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, open source kódovací agent",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode je registrovaná ochranná známka společnosti Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typová sada v Inter a OpenMono",
   "settings.about.tagline": "AI nemůže vytvořit skvělý software bez vás",
@@ -740,7 +740,7 @@ export const dict = {
   "server.connect.failed": "Připojení se nezdařilo. Zkontrolujte adresu serveru a heslo a zkuste to znovu.",
   "server.connect.scan": "Naskenovat QR kód",
   "server.connect.scan.description": "Namiřte kameru na QR kód zobrazený příkazem opencode pair.",
-  "server.connect.scan.invalid": "Toto není párovací kód OpenCode. Naskenujte kód zobrazený příkazem opencode pair.",
+  "server.connect.scan.invalid": "Toto není párovací kód MoruDesk. Naskenujte kód zobrazený příkazem opencode pair.",
   "server.connect.camera": "Kamera pro párování",
   "server.connect.camera.starting": "Otevírání kamery…",
   "server.connect.mixedContent":
@@ -1097,7 +1097,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} není dostupné. Ověřte, že se toto zařízení může spojit se serverem, a zkuste to znovu.",
   "server.connect.link.legacy":
-    "Tento párovací kód pochází ze starší verze OpenCode. Aktualizujte OpenCode na serveru a znovu spusťte opencode pair.",
+    "Tento párovací kód pochází ze starší verze MoruDesk. Aktualizujte MoruDesk na serveru a znovu spusťte opencode pair.",
   "server.connect.camera.native": "Tato stránka nemůže přes HTTP použít kameru. Vložte párovací odkaz výše.",
   "dialog.server.signedOut":
     "Vaše přihlášení k tomuto serveru již není platné. Vložte nový párovací odkaz nebo zadejte heslo serveru.",

@@ -673,7 +673,7 @@ export const dict = {
   "settings.about.firstPublished": "Առաջին անգամ հրատարակվել է Միսուրիում, ԱՄՆ",
   "settings.about.firstIllustrated": "Առաջին անգամ նկարազարդվել է Լոնդոնում, Անգլիա",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode՝ բաց կոդով կոդավորման գործակալ",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode-ը Anomaly Innovations, Inc.-ի գրանցված ապրանքային նշանն է։",
   "settings.about.typeset": "Շարված է Inter և OpenMono տառատեսակներով",
   "settings.about.tagline": "AI-ը չի կարող հիանալի ծրագրակազմ ստեղծել առանց ձեզ",
@@ -727,7 +727,7 @@ export const dict = {
   "server.connect.failed": "Չկապվեց. Ստուգեք սերվերի հասցեն և գաղտնաբառը, ապա փորձեք նորից։",
   "server.connect.scan": "Սկանավորեք QR կոդը",
   "server.connect.scan.description": "Տեսախցիկն ուղղեք opencode pair-ի ցուցադրած QR կոդին։",
-  "server.connect.scan.invalid": "Սա OpenCode-ի զուգակցման կոդ չէ։ Սկանավորեք opencode pair-ի ցուցադրած կոդը։",
+  "server.connect.scan.invalid": "Սա MoruDesk-ի զուգակցման կոդ չէ։ Սկանավորեք opencode pair-ի ցուցադրած կոդը։",
   "server.connect.camera": "Զույգագրման վահանակը",
   "server.connect.camera.starting": "Բացվում է վահանակը…",
   "server.connect.mixedContent": "Այս HTTP սերվերին հնարավոր չէ միանալ HTTPS էջից։ Օգտագործեք HTTPS սերվերի հասցե։",
@@ -1072,7 +1072,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Չհաջողվեց հասնել {{url}}-ին։ Ստուգեք, որ այս սարքը կարող է հասնել սերվերին, ապա կրկին փորձեք։",
   "server.connect.link.legacy":
-    "Այս զուգակցման կոդը OpenCode-ի ավելի հին տարբերակից է։ Թարմացրեք OpenCode-ը սերվերում, ապա կրկին գործարկեք opencode pair։",
+    "Այս զուգակցման կոդը MoruDesk-ի ավելի հին տարբերակից է։ Թարմացրեք MoruDesk-ը սերվերում, ապա կրկին գործարկեք opencode pair։",
   "server.connect.camera.native": "Այս էջը չի կարող օգտագործել տեսախցիկը HTTP-ով։ Տեղադրեք զուգակցման հղումը վերևում։",
   "dialog.server.signedOut":
     "Այս սերվերում ձեր մուտքն այլևս վավեր չէ։ Տեղադրեք նոր զուգակցման հղում կամ մուտքագրեք սերվերի գաղտնաբառը։",

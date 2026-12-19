@@ -664,7 +664,7 @@ export const dict = {
   "settings.about.firstPublished": "Fyrst gefin út í Missouri í Bandaríkjunum",
   "settings.about.firstIllustrated": "Fyrst myndskreytt í London á Englandi",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, opinn kóðunaraðili",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode er skráð vörumerki Anomaly Innovations, Inc.",
   "settings.about.typeset": "Tegund í Inter og OpenMono",
   "settings.about.tagline": "AI getur ekki smíðað frábæran hugbúnað án þín",
@@ -706,7 +706,7 @@ export const dict = {
   "server.connect.failed": "Ekki tókst að tengjast. Athugaðu netfang netþjóns og lykilorð, reyndu svo aftur.",
   "server.connect.scan": "Skanna QR kóða",
   "server.connect.scan.description": "Beindu myndavélinni þinni að QR kóðanum sem opencode pair sýnir.",
-  "server.connect.scan.invalid": "Þetta er ekki OpenCode pörunarkóði. Skannaðu kóðann sem opencode pair sýnir.",
+  "server.connect.scan.invalid": "Þetta er ekki MoruDesk pörunarkóði. Skannaðu kóðann sem opencode pair sýnir.",
   "server.connect.camera": "Pörun myndavél",
   "server.connect.camera.starting": "Opnar myndavél...",
   "server.connect.mixedContent":
@@ -1056,7 +1056,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Ekki náðist samband við {{url}}. Athugaðu að þetta tæki nái sambandi við netþjóninn og reyndu svo aftur.",
   "server.connect.link.legacy":
-    "Þessi pörunarkóði er úr eldri útgáfu af OpenCode. Uppfærðu OpenCode á netþjóninum og keyrðu svo opencode pair aftur.",
+    "Þessi pörunarkóði er úr eldri útgáfu af MoruDesk. Uppfærðu MoruDesk á netþjóninum og keyrðu svo opencode pair aftur.",
   "server.connect.camera.native":
     "Þessi síða getur ekki notað myndavélina yfir HTTP. Límdu pörunartengilinn hér fyrir ofan.",
   "dialog.server.signedOut":

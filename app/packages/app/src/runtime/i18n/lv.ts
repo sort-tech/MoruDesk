@@ -679,7 +679,7 @@ export const dict = {
   "settings.about.firstPublished": "Pirmo reizi publicēts Misūri štatā, ASV",
   "settings.about.firstIllustrated": "Pirmo reizi ilustrēts Londonā, Anglijā",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, atvērtā koda kodēšanas aģents",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode ir Anomaly Innovations, Inc. reģistrēta preču zīme.",
   "settings.about.typeset": "Salikums Inter un OpenMono",
   "settings.about.tagline": "AI nevar izveidot lielisku programmatūru bez jums",
@@ -726,7 +726,7 @@ export const dict = {
     "Nevarēja izveidot savienojumu. Pārbaudiet servera adresi un paroli, pēc tam mēģiniet vēlreiz.",
   "server.connect.scan": "Skenējiet QR kodu",
   "server.connect.scan.description": "Pavērsiet kameru pret QR kodu, ko parāda opencode pair.",
-  "server.connect.scan.invalid": "Šis nav kods OpenCode savienošanai pārī. Skenējiet kodu, ko parāda opencode pair.",
+  "server.connect.scan.invalid": "Šis nav kods MoruDesk savienošanai pārī. Skenējiet kodu, ko parāda opencode pair.",
   "server.connect.camera": "Kameras savienošana pārī",
   "server.connect.camera.starting": "Tiek atvērta kamera…",
   "server.connect.mixedContent":
@@ -1094,7 +1094,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Nevarēja sasniegt {{url}}. Pārbaudiet, vai šī ierīce var sasniegt serveri, un mēģiniet vēlreiz.",
   "server.connect.link.legacy":
-    "Šis kods savienošanai pārī ir no vecākas OpenCode versijas. Atjauniniet OpenCode serverī un vēlreiz izpildiet opencode pair.",
+    "Šis kods savienošanai pārī ir no vecākas MoruDesk versijas. Atjauniniet MoruDesk serverī un vēlreiz izpildiet opencode pair.",
   "server.connect.camera.native":
     "Šī lapa nevar izmantot kameru caur HTTP. Ielīmējiet saiti savienošanai pārī augstāk.",
   "dialog.server.signedOut":

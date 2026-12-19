@@ -678,7 +678,7 @@ export const dict = {
   "settings.about.firstPublished": "Pirmą kartą išleista Misūrio valstijoje, JAV",
   "settings.about.firstIllustrated": "Pirmą kartą iliustruotas Londone, Anglijoje",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, atvirojo kodo kodavimo agentas",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode yra registruotasis Anomaly Innovations, Inc. prekės ženklas.",
   "settings.about.typeset": "Rinkinys „Inter“ ir „OpenMono“.",
   "settings.about.tagline": "AI negali sukurti puikios programinės įrangos be jūsų",
@@ -728,7 +728,7 @@ export const dict = {
     "Nepavyko prisijungti. Patikrinkite serverio adresą ir slaptažodį, tada bandykite dar kartą.",
   "server.connect.scan": "Nuskaitykite QR kodą",
   "server.connect.scan.description": "Nukreipkite fotoaparatą į QR kodą, rodomą opencode pair.",
-  "server.connect.scan.invalid": "Tai nėra OpenCode susiejimo kodas. Nuskaitykite kodą, kurį rodo opencode pair.",
+  "server.connect.scan.invalid": "Tai nėra MoruDesk susiejimo kodas. Nuskaitykite kodą, kurį rodo opencode pair.",
   "server.connect.camera": "Kameros susiejimas",
   "server.connect.camera.starting": "Atidaroma kamera…",
   "server.connect.mixedContent":
@@ -1094,7 +1094,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Nepavyko pasiekti {{url}}. Patikrinkite, ar šis įrenginys gali pasiekti serverį, ir bandykite dar kartą.",
   "server.connect.link.legacy":
-    "Šis susiejimo kodas yra iš senesnės OpenCode versijos. Atnaujinkite OpenCode serveryje, tada vėl paleiskite opencode pair.",
+    "Šis susiejimo kodas yra iš senesnės MoruDesk versijos. Atnaujinkite MoruDesk serveryje, tada vėl paleiskite opencode pair.",
   "server.connect.camera.native":
     "Šis puslapis negali naudoti kameros per HTTP. Įklijuokite susiejimo nuorodą aukščiau.",
   "dialog.server.signedOut":

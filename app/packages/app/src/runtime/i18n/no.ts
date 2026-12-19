@@ -28,7 +28,7 @@ export const dict = {
   "server.connect.failed": "Kunne ikke koble til. Sjekk serveradressen og passordet, og prøv på nytt.",
   "server.connect.scan": "Skann QR-koden",
   "server.connect.scan.description": "Pek kameraet mot QR-koden vist av opencode pair.",
-  "server.connect.scan.invalid": "Dette er ikke en OpenCode-paringskode. Skann koden vist av opencode pair.",
+  "server.connect.scan.invalid": "Dette er ikke en MoruDesk-paringskode. Skann koden vist av opencode pair.",
   "server.connect.camera": "Sammenkobling av kamera",
   "server.connect.camera.starting": "Åpner kamera …",
   "server.connect.mixedContent":
@@ -145,7 +145,7 @@ export const dict = {
   "settings.about.firstPublished": "Først utgitt i Missouri, USA",
   "settings.about.firstIllustrated": "Først illustrert i London, England",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, kodeagenten med åpen kildekode",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode er et registrert varemerke for Anomaly Innovations, Inc.",
   "settings.about.typeset": "Satt med Inter og OpenMono",
   "settings.about.tagline": "KI kan ikke bygge fantastisk programvare uten deg",
@@ -1137,7 +1137,7 @@ export const dict = {
     "Denne paringslenken er utløpt eller allerede brukt. Kjør opencode pair for å få en ny.",
   "server.connect.link.unreachable": "Kunne ikke nå {{url}}. Sjekk at denne enheten kan nå serveren, og prøv igjen.",
   "server.connect.link.legacy":
-    "Denne paringskoden er fra en eldre versjon av OpenCode. Oppdater OpenCode på serveren, og kjør opencode pair på nytt.",
+    "Denne paringskoden er fra en eldre versjon av MoruDesk. Oppdater MoruDesk på serveren, og kjør opencode pair på nytt.",
   "server.connect.camera.native": "Denne siden kan ikke bruke kameraet over HTTP. Lim inn paringslenken ovenfor.",
   "dialog.server.signedOut":
     "Påloggingen din for denne serveren er ikke lenger gyldig. Lim inn en ny paringslenke, eller skriv inn serverpassordet.",

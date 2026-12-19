@@ -684,7 +684,7 @@ export const dict = {
   "settings.about.firstPublished": "پہلی واری میزوری، امریکہ وچ شائع ہویا",
   "settings.about.firstIllustrated": "پہلی واری لندن، انگلینڈ وچ تصویراں بݨیاں",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode، اوپن سورس کوڈنگ ایجنٹ",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode، Anomaly Innovations, Inc. دا رجسٹرڈ ٹریڈ مارک اے۔",
   "settings.about.typeset": "Inter تے OpenMono وچ ٹائپ سیٹ",
   "settings.about.tagline": "تہاڈے بغیر AI ودھیا سافٹ ویئر نئیں بݨا سکدا",
@@ -738,7 +738,7 @@ export const dict = {
   "server.connect.scan": "QR کوڈ اسکین کرو۔",
   "server.connect.scan.description": "اپنے کیمرے کو اوپن کوڈ پیئر دے ذریعے دکھائے گئے QR کوڈ دی طرف پوائنٹ کرو۔",
   "server.connect.scan.invalid":
-    "یہ OpenCode جوڑا بنانے والا کوڈ نئیں اے۔ اوپن کوڈ جوڑی دے ذریعہ دکھائے گئے کوڈ کو اسکین کرو۔",
+    "یہ MoruDesk جوڑا بنانے والا کوڈ نئیں اے۔ اوپن کوڈ جوڑی دے ذریعہ دکھائے گئے کوڈ کو اسکین کرو۔",
   "server.connect.camera": "کیمرہ جوڑنا",
   "server.connect.camera.starting": "کیمرہ کھل رہا ہے…",
   "server.connect.mixedContent":
@@ -1082,7 +1082,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "⁨{{url}}⁩ تک نئیں اپڑ سکے۔ چیک کرو کہ ایہہ ڈیوائس سرور تک اپڑ سکدی اے، فیر کوشش کرو۔",
   "server.connect.link.legacy":
-    "ایہہ پیئرنگ کوڈ OpenCode دے پرانے ورژن دا اے۔ سرور تے OpenCode اپ ڈیٹ کرو، فیر opencode pair دوبارہ چلاؤ۔",
+    "ایہہ پیئرنگ کوڈ MoruDesk دے پرانے ورژن دا اے۔ سرور تے MoruDesk اپ ڈیٹ کرو، فیر opencode pair دوبارہ چلاؤ۔",
   "server.connect.camera.native": "ایہہ صفحہ HTTP تے کیمرہ نئیں ورت سکدا۔ اُتے پیئرنگ لنک چپکاؤ۔",
   "dialog.server.signedOut":
     "ایس سرور لئی تہاڈا سائن ان ہن درست نئیں۔ نواں پیئرنگ لنک چپکاؤ، یا سرور دا پاس ورڈ درج کرو۔",

@@ -677,7 +677,7 @@ export const dict = {
   "settings.about.firstPublished": "Ilk bor Missuri, AQSHda nashr etilgan",
   "settings.about.firstIllustrated": "Ilk bor London, Angliyada bezatilgan",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ochiq manbali kodlash agenti",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode — Anomaly Innovations, Inc. kompaniyasining ro‘yxatdan o‘tgan savdo belgisi.",
   "settings.about.typeset": "Inter va OpenMono shriftlarida terilgan",
   "settings.about.tagline": "Sizsiz AI ajoyib dasturiy ta’minot yarata olmaydi",
@@ -729,7 +729,7 @@ export const dict = {
   "server.connect.failed": "Ulanib bo‘lmadi. Server manzili va parolni tekshiring, keyin qayta urinib ko'ring.",
   "server.connect.scan": "QR kodini skanerlang",
   "server.connect.scan.description": "Kamerani opencode pair koʻrsatgan QR kodga qarating.",
-  "server.connect.scan.invalid": "Bu OpenCode ulash kodi emas. opencode pair koʻrsatgan kodni skanerlang.",
+  "server.connect.scan.invalid": "Bu MoruDesk ulash kodi emas. opencode pair koʻrsatgan kodni skanerlang.",
   "server.connect.camera": "Kamerani ulash",
   "server.connect.camera.starting": "Kamera ochilmoqda…",
   "server.connect.mixedContent":
@@ -1085,7 +1085,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} ga ulanib bo‘lmadi. Ushbu qurilma serverga ulana olishini tekshiring, so‘ng qayta urinib ko‘ring.",
   "server.connect.link.legacy":
-    "Bu ulash kodi OpenCode’ning eski versiyasidan. Serverda OpenCode’ni yangilang, so‘ng opencode pair buyrug‘ini qayta ishga tushiring.",
+    "Bu ulash kodi MoruDesk’ning eski versiyasidan. Serverda MoruDesk’ni yangilang, so‘ng opencode pair buyrug‘ini qayta ishga tushiring.",
   "server.connect.camera.native":
     "Bu sahifa HTTP orqali kameradan foydalana olmaydi. Yuqoridagi ulash havolasini joylashtiring.",
   "dialog.server.signedOut":

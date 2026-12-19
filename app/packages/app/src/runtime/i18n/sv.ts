@@ -24,7 +24,7 @@ export const dict = {
   "server.connect.failed": "Kunde inte ansluta. Kontrollera serveradressen och lösenordet och försök sedan igen.",
   "server.connect.scan": "Skanna QR-koden",
   "server.connect.scan.description": "Rikta kameran mot QR-koden som visas av opencode pair.",
-  "server.connect.scan.invalid": "Detta är inte en OpenCode parningskod. Skanna koden som visas av opencode pair.",
+  "server.connect.scan.invalid": "Detta är inte en MoruDesk parningskod. Skanna koden som visas av opencode pair.",
   "server.connect.camera": "Para ihop kamera",
   "server.connect.camera.starting": "Öppnar kameran...",
   "server.connect.mixedContent":
@@ -145,7 +145,7 @@ export const dict = {
   "settings.about.firstPublished": "Först publicerad i Missouri, USA",
   "settings.about.firstIllustrated": "Först illustrerad i London, England",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, kodningsagenten med öppen källkod",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode är ett registrerat varumärke som tillhör Anomaly Innovations, Inc.",
   "settings.about.typeset": "Satt med Inter och OpenMono",
   "settings.about.tagline": "AI kan inte bygga fantastisk programvara utan dig",
@@ -1077,7 +1077,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Det gick inte att nå {{url}}. Kontrollera att den här enheten når servern och försök sedan igen.",
   "server.connect.link.legacy":
-    "Den här parningskoden kommer från en äldre version av OpenCode. Uppdatera OpenCode på servern och kör sedan opencode pair igen.",
+    "Den här parningskoden kommer från en äldre version av MoruDesk. Uppdatera MoruDesk på servern och kör sedan opencode pair igen.",
   "server.connect.camera.native": "Den här sidan kan inte använda kameran över HTTP. Klistra in parningslänken ovan.",
   "dialog.server.signedOut":
     "Din inloggning för den här servern är inte längre giltig. Klistra in en ny parningslänk eller ange serverns lösenord.",

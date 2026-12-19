@@ -672,7 +672,7 @@ export const dict = {
   "settings.about.firstPublished": "პირველად გამოქვეყნდა მისურიში, აშშ",
   "settings.about.firstIllustrated": "პირველად ილუსტრირდა ლონდონში, ინგლისი",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ღია კოდის მქონე კოდირების აგენტი",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode არის Anomaly Innovations, Inc.-ის რეგისტრირებული სავაჭრო ნიშანი.",
   "settings.about.typeset": "აწყობილია Inter და OpenMono შრიფტებით",
   "settings.about.tagline": "AI ვერ შექმნის შესანიშნავ პროგრამულ უზრუნველყოფას თქვენ გარეშე",
@@ -725,7 +725,7 @@ export const dict = {
   "server.connect.scan": "სკანირება QR კოდით",
   "server.connect.scan.description": "მიმართეთ კამერა opencode pair-ის მიერ ნაჩვენებ QR კოდზე.",
   "server.connect.scan.invalid":
-    "ეს OpenCode-ის დაწყვილების კოდი არ არის. დაასკანირეთ opencode pair-ის მიერ ნაჩვენები კოდი.",
+    "ეს MoruDesk-ის დაწყვილების კოდი არ არის. დაასკანირეთ opencode pair-ის მიერ ნაჩვენები კოდი.",
   "server.connect.camera": "კამერასთან წყვილობა",
   "server.connect.camera.starting": "კამერის გახსნა…",
   "server.connect.mixedContent":
@@ -1076,7 +1076,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}}-თან დაკავშირება ვერ მოხერხდა. შეამოწმეთ, აქვს თუ არა ამ მოწყობილობას სერვერთან წვდომა, და სცადეთ ხელახლა.",
   "server.connect.link.legacy":
-    "ეს დაწყვილების კოდი OpenCode-ის ძველი ვერსიიდანაა. განაახლეთ OpenCode სერვერზე, შემდეგ ხელახლა გაუშვით opencode pair.",
+    "ეს დაწყვილების კოდი MoruDesk-ის ძველი ვერსიიდანაა. განაახლეთ MoruDesk სერვერზე, შემდეგ ხელახლა გაუშვით opencode pair.",
   "server.connect.camera.native": "ეს გვერდი HTTP-ით კამერას ვერ გამოიყენებს. ჩასვით დაწყვილების ბმული ზემოთ.",
   "dialog.server.signedOut":
     "ამ სერვერზე თქვენი შესვლა აღარ მოქმედებს. ჩასვით ახალი დაწყვილების ბმული ან შეიყვანეთ სერვერის პაროლი.",

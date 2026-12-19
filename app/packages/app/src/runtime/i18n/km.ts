@@ -672,7 +672,7 @@ export const dict = {
   "settings.about.firstPublished": "បោះពុម្ព​លើក​ដំបូង​នៅ​រដ្ឋ Missouri សហរដ្ឋ​អាមេរិក",
   "settings.about.firstIllustrated": "គូរដំបូងនៅទីក្រុងឡុង ប្រទេសអង់គ្លេស",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode ដែលជាភ្នាក់ងារសរសេរកូដប្រភពបើកចំហ",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode គឺជាពាណិជ្ជសញ្ញាដែលបានចុះបញ្ជីរបស់ Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typeset នៅក្នុង Inter និង OpenMono",
   "settings.about.tagline": "AI មិនអាចបង្កើតកម្មវិធីដ៏អស្ចារ្យបានទេ បើគ្មានអ្នក",
@@ -724,7 +724,7 @@ export const dict = {
   "server.connect.failed": "មិនអាចភ្ជាប់បានទេ។ សូមពិនិត្យអាសយដ្ឋានម៉ាស៊ីនមេ និងពាក្យសម្ងាត់ រួចព្យាយាមម្តងទៀត។",
   "server.connect.scan": "ស្កេនកូដ QR",
   "server.connect.scan.description": "បង្ខំកាមេរ៉ារបស់អ្នកទៅកូដ QR ដែលបង្ហាញដោយ opencode pair។",
-  "server.connect.scan.invalid": "នេះមិនមែនជាកូដផ្គុំ OpenCode ទេ។ ស្កេនកូដដែលបង្ហាញដោយ opencode pair។",
+  "server.connect.scan.invalid": "នេះមិនមែនជាកូដផ្គុំ MoruDesk ទេ។ ស្កេនកូដដែលបង្ហាញដោយ opencode pair។",
   "server.connect.camera": "កំពុងផ្គុំកាមេរ៉ា",
   "server.connect.camera.starting": "កំពុងបើកកាមេរ៉ា…",
   "server.connect.mixedContent":
@@ -1064,7 +1064,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "មិនអាចទៅដល់ {{url}} បានទេ។ ពិនិត្យថាឧបករណ៍នេះអាចទៅដល់ម៉ាស៊ីនមេ រួចព្យាយាមម្តងទៀត។",
   "server.connect.link.legacy":
-    "លេខកូដផ្គូផ្គងនេះមកពីកំណែចាស់របស់ OpenCode។ ធ្វើបច្ចុប្បន្នភាព OpenCode នៅលើម៉ាស៊ីនមេ រួចដំណើរការ opencode pair ម្តងទៀត។",
+    "លេខកូដផ្គូផ្គងនេះមកពីកំណែចាស់របស់ MoruDesk។ ធ្វើបច្ចុប្បន្នភាព MoruDesk នៅលើម៉ាស៊ីនមេ រួចដំណើរការ opencode pair ម្តងទៀត។",
   "server.connect.camera.native": "ទំព័រនេះមិនអាចប្រើកាមេរ៉ាតាម HTTP បានទេ។ បិទភ្ជាប់តំណផ្គូផ្គងខាងលើ។",
   "dialog.server.signedOut":
     "ការចូលគណនីរបស់អ្នកសម្រាប់ម៉ាស៊ីនមេនេះលែងមានសុពលភាពហើយ។ បិទភ្ជាប់តំណផ្គូផ្គងថ្មី ឬបញ្ចូលពាក្យសម្ងាត់ម៉ាស៊ីនមេ។",

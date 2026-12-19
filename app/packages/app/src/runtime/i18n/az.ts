@@ -679,7 +679,7 @@ export const dict = {
   "settings.about.firstPublished": "İlk dəfə Missuri, ABŞ-da nəşr olunub",
   "settings.about.firstIllustrated": "İlk dəfə London, İngiltərədə illüstrasiya olunub",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, açıq mənbəli kodlaşdırma agenti",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. şirkətinin qeydiyyatdan keçmiş ticarət nişanıdır.",
   "settings.about.typeset": "Inter və OpenMono şriftləri ilə tərtib olunub",
   "settings.about.tagline": "Siz olmadan AI möhtəşəm proqram təminatı yarada bilməz",
@@ -731,7 +731,7 @@ export const dict = {
   "server.connect.failed": "Bağlana bilmədik. Server ünvanını və şifrəni yoxlayın, sonra yenidən cəhd edin.",
   "server.connect.scan": "QR kodu skan edin",
   "server.connect.scan.description": "Kameranızı opencode pair tərəfindən göstərilən QR koda yönəldin.",
-  "server.connect.scan.invalid": "Bu, OpenCode qoşulma kodu deyil. opencode pair tərəfindən göstərilən kodu skan edin.",
+  "server.connect.scan.invalid": "Bu, MoruDesk qoşulma kodu deyil. opencode pair tərəfindən göstərilən kodu skan edin.",
   "server.connect.camera": "Kamera cütləşdirilir",
   "server.connect.camera.starting": "Kamera açılır…",
   "server.connect.mixedContent":
@@ -1077,7 +1077,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} ünvanına çatmaq mümkün olmadı. Bu cihazın serverə çata bildiyini yoxlayıb yenidən cəhd edin.",
   "server.connect.link.legacy":
-    "Bu cütləşdirmə kodu OpenCode-un köhnə versiyasındandır. Serverdə OpenCode-u yeniləyin, sonra opencode pair-i yenidən işlədin.",
+    "Bu cütləşdirmə kodu MoruDesk-un köhnə versiyasındandır. Serverdə MoruDesk-u yeniləyin, sonra opencode pair-i yenidən işlədin.",
   "server.connect.camera.native":
     "Bu səhifə HTTP üzərindən kameradan istifadə edə bilməz. Cütləşdirmə linkini yuxarıya yapışdırın.",
   "dialog.server.signedOut":

@@ -733,7 +733,7 @@ export const dict = {
   "settings.about.firstPublished": "ตีพิมพ์ครั้งแรกในรัฐมิสซูรี สหรัฐอเมริกา",
   "settings.about.firstIllustrated": "ภาพประกอบครั้งแรกในลอนดอน ประเทศอังกฤษ",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode เอเจนต์การเข้ารหัสโอเพ่นซอร์ส",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode เป็นเครื่องหมายการค้าจดทะเบียนของ Anomaly Innovations, Inc.",
   "settings.about.typeset": "เรียงพิมพ์ใน Inter และ OpenMono",
   "settings.about.tagline": "AI ไม่สามารถสร้างซอฟต์แวร์ที่ยอดเยี่ยมได้หากไม่มีคุณ",
@@ -784,7 +784,7 @@ export const dict = {
   "server.connect.failed": "ไม่สามารถเชื่อมต่อได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์และรหัสผ่าน จากนั้นลองใหม่อีกครั้ง",
   "server.connect.scan": "สแกนรหัส QR",
   "server.connect.scan.description": "ชี้กล้องของคุณไปที่รหัส QR ที่แสดงโดยการจับคู่ opencode",
-  "server.connect.scan.invalid": "นี่ไม่ใช่รหัสจับคู่ OpenCode สแกนรหัสที่แสดงโดย opencode pair",
+  "server.connect.scan.invalid": "นี่ไม่ใช่รหัสจับคู่ MoruDesk สแกนรหัสที่แสดงโดย opencode pair",
   "server.connect.camera": "กำลังจับคู่กล้อง",
   "server.connect.camera.starting": "กำลังเปิดกล้อง…",
   "server.connect.mixedContent": "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ HTTP จากหน้า HTTPS ใช้ที่อยู่เซิร์ฟเวอร์ HTTPS แทน",
@@ -1111,7 +1111,7 @@ export const dict = {
   "server.connect.link.expired": "ลิงก์จับคู่นี้หมดอายุหรือถูกใช้ไปแล้ว รัน opencode pair เพื่อรับลิงก์ใหม่",
   "server.connect.link.unreachable": "เข้าถึง {{url}} ไม่ได้ ตรวจสอบว่าอุปกรณ์นี้เข้าถึงเซิร์ฟเวอร์ได้ แล้วลองอีกครั้ง",
   "server.connect.link.legacy":
-    "รหัสจับคู่นี้มาจาก OpenCode เวอร์ชันเก่า อัปเดต OpenCode บนเซิร์ฟเวอร์ แล้วรัน opencode pair อีกครั้ง",
+    "รหัสจับคู่นี้มาจาก MoruDesk เวอร์ชันเก่า อัปเดต MoruDesk บนเซิร์ฟเวอร์ แล้วรัน opencode pair อีกครั้ง",
   "server.connect.camera.native": "หน้านี้ใช้กล้องผ่าน HTTP ไม่ได้ วางลิงก์จับคู่ด้านบน",
   "dialog.server.signedOut":
     "การลงชื่อเข้าใช้เซิร์ฟเวอร์นี้ไม่ถูกต้องอีกต่อไป วางลิงก์จับคู่ใหม่ หรือป้อนรหัสผ่านเซิร์ฟเวอร์",

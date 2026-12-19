@@ -26,7 +26,7 @@ export const dict = {
   "server.connect.scan": "Scanner le code QR",
   "server.connect.scan.description": "Pointez votre appareil photo vers le code QR affiché par opencode pair.",
   "server.connect.scan.invalid":
-    "Il ne s'agit pas d'un code d'appairage OpenCode. Scannez le code affiché par opencode pair.",
+    "Il ne s'agit pas d'un code d'appairage MoruDesk. Scannez le code affiché par opencode pair.",
   "server.connect.camera": "Caméra de couplage",
   "server.connect.camera.starting": "Ouverture de la caméra…",
   "server.connect.mixedContent":
@@ -157,7 +157,7 @@ export const dict = {
   "settings.about.firstPublished": "Publié pour la première fois dans le Missouri, aux États-Unis",
   "settings.about.firstIllustrated": "Illustré pour la première fois à Londres, en Angleterre",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, l’agent de programmation open source",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode est une marque déposée d’Anomaly Innovations, Inc.",
   "settings.about.typeset": "Composé en Inter et OpenMono",
   "settings.about.tagline": "L’IA ne peut pas créer d’excellents logiciels sans vous",
@@ -1121,7 +1121,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Impossible de joindre {{url}}. Vérifiez que cet appareil peut accéder au serveur, puis réessayez.",
   "server.connect.link.legacy":
-    "Ce code d’appairage provient d’une ancienne version d’OpenCode. Mettez à jour OpenCode sur le serveur, puis exécutez à nouveau opencode pair.",
+    "Ce code d’appairage provient d’une ancienne version d’MoruDesk. Mettez à jour MoruDesk sur le serveur, puis exécutez à nouveau opencode pair.",
   "server.connect.camera.native":
     "Cette page ne peut pas utiliser la caméra via HTTP. Collez le lien d’appairage ci-dessus.",
   "dialog.server.signedOut":

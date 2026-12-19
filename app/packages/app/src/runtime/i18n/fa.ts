@@ -686,7 +686,7 @@ export const dict = {
   "settings.about.firstPublished": "نخستین انتشار در \u2068Missouri, USA\u2069",
   "settings.about.firstIllustrated": "نخستین تصویرسازی در \u2068London, England\u2069",
   "settings.about.website": "\u2068www.opencode.ai\u2069",
-  "settings.about.description": "\u2068OpenCode\u2069، عامل کدنویسی متن‌باز",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "\u2068OpenCode\u2069 علامت تجاری ثبت‌شدهٔ \u2068Anomaly Innovations, Inc.\u2069 است",
   "settings.about.typeset": "حروف‌چینی با \u2068Inter\u2069 و \u2068OpenMono\u2069",
   "settings.about.tagline": "هوش مصنوعی بدون شما نمی‌تواند نرم‌افزار عالی بسازد",
@@ -729,7 +729,7 @@ export const dict = {
   "server.connect.failed": "اتصال ممکن نشد. نشانی سرور و گذرواژه را بررسی کنید و دوباره تلاش کنید.",
   "server.connect.scan": "پویش کد QR",
   "server.connect.scan.description": "دوربین را به‌سمت کد QR نمایش‌داده‌شده توسط opencode pair بگیرید.",
-  "server.connect.scan.invalid": "این کد جفت‌سازی OpenCode نیست. کدی را پویش کنید که opencode pair نشان می‌دهد.",
+  "server.connect.scan.invalid": "این کد جفت‌سازی MoruDesk نیست. کدی را پویش کنید که opencode pair نشان می‌دهد.",
   "server.connect.camera": "دوربین جفت‌سازی",
   "server.connect.camera.starting": "در حال باز کردن دوربین…",
   "server.connect.mixedContent":
@@ -1069,7 +1069,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "دسترسی به ⁨{{url}}⁩ ممکن نشد. مطمئن شوید این دستگاه به سرور دسترسی دارد و دوباره تلاش کنید.",
   "server.connect.link.legacy":
-    "این کد جفت‌سازی از نسخه قدیمی‌تر OpenCode است. OpenCode را روی سرور به‌روزرسانی کنید و دوباره opencode pair را اجرا کنید.",
+    "این کد جفت‌سازی از نسخه قدیمی‌تر MoruDesk است. MoruDesk را روی سرور به‌روزرسانی کنید و دوباره opencode pair را اجرا کنید.",
   "server.connect.camera.native":
     "این صفحه نمی‌تواند از طریق HTTP از دوربین استفاده کند. پیوند جفت‌سازی را در بالا بچسبانید.",
   "dialog.server.signedOut":

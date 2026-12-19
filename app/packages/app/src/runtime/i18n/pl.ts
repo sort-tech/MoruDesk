@@ -696,7 +696,7 @@ export const dict = {
   "settings.about.firstPublished": "Opublikowano po raz pierwszy w Missouri, USA",
   "settings.about.firstIllustrated": "Pierwsza ilustracja w Londynie, w Anglii",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, agent kodujący typu open source",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode jest zastrzeżonym znakiem towarowym firmy Anomaly Innovations, Inc.",
   "settings.about.typeset": "Zestaw w Inter i OpenMono",
   "settings.about.tagline": "AI nie może zbudować świetnego oprogramowania bez Ciebie",
@@ -754,7 +754,7 @@ export const dict = {
   "server.connect.failed": "Nie można się połączyć. Sprawdź adres serwera i hasło, a następnie spróbuj ponownie.",
   "server.connect.scan": "Zeskanuj kod QR",
   "server.connect.scan.description": "Skieruj kamerę na kod QR pokazany przez sparowanie opencode.",
-  "server.connect.scan.invalid": "To nie jest kod parowania OpenCode. Zeskanuj kod pokazany przez sparowanie opencode.",
+  "server.connect.scan.invalid": "To nie jest kod parowania MoruDesk. Zeskanuj kod pokazany przez sparowanie opencode.",
   "server.connect.camera": "Łączenie aparatu",
   "server.connect.camera.starting": "Otwieranie kamery…",
   "server.connect.mixedContent":
@@ -1115,7 +1115,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Nie można połączyć się z {{url}}. Sprawdź, czy to urządzenie ma dostęp do serwera, i spróbuj ponownie.",
   "server.connect.link.legacy":
-    "Ten kod parowania pochodzi ze starszej wersji OpenCode. Zaktualizuj OpenCode na serwerze, a następnie ponownie uruchom opencode pair.",
+    "Ten kod parowania pochodzi ze starszej wersji MoruDesk. Zaktualizuj MoruDesk na serwerze, a następnie ponownie uruchom opencode pair.",
   "server.connect.camera.native": "Ta strona nie może używać kamery przez HTTP. Wklej link parowania powyżej.",
   "dialog.server.signedOut":
     "Twoje logowanie do tego serwera jest już nieważne. Wklej nowy link parowania lub wprowadź hasło serwera.",

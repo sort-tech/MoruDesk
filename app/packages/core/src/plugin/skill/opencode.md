@@ -1,4 +1,6 @@
-# OpenCode
+# MoruDesk
+
+MoruDesk is built on OpenCode, so OpenCode's docs describe how it works. When you answer the user, call the app MoruDesk.
 
 This is an index of core OpenCode concepts. Before answering a question or
 editing config, fetch the linked page at <https://opencode.ai/docs/> and use it

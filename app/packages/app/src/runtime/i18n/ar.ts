@@ -724,7 +724,7 @@ export const dict = {
   "settings.about.firstPublished": "نُشر أول مرة في \u2068Missouri, USA\u2069",
   "settings.about.firstIllustrated": "رُسم أول مرة في \u2068London, England\u2069",
   "settings.about.website": "\u2068www.opencode.ai\u2069",
-  "settings.about.description": "\u2068OpenCode\u2069، وكيل البرمجة مفتوح المصدر",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "\u2068OpenCode\u2069 علامة تجارية مسجلة لشركة \u2068Anomaly Innovations, Inc.\u2069",
   "settings.about.typeset": "منضّد بخطي \u2068Inter\u2069 و\u2068OpenMono\u2069",
   "settings.about.tagline": "لا يستطيع الذكاء الاصطناعي بناء برمجيات رائعة من دونك",
@@ -767,7 +767,7 @@ export const dict = {
   "server.connect.failed": "تعذر الاتصال. تحقق من عنوان الخادم وكلمة المرور، ثم أعد المحاولة.",
   "server.connect.scan": "مسح رمز QR",
   "server.connect.scan.description": "وجّه الكاميرا نحو رمز QR الذي يعرضه opencode pair.",
-  "server.connect.scan.invalid": "هذا ليس رمز إقران OpenCode. امسح الرمز الذي يعرضه opencode pair.",
+  "server.connect.scan.invalid": "هذا ليس رمز إقران MoruDesk. امسح الرمز الذي يعرضه opencode pair.",
   "server.connect.camera": "كاميرا الإقران",
   "server.connect.camera.starting": "جارٍ فتح الكاميرا…",
   "server.connect.mixedContent": "تعذر الاتصال بخادم HTTP هذا من صفحة HTTPS. استخدم عنوان خادم HTTPS بدلًا منه.",
@@ -1120,7 +1120,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "تعذر الوصول إلى {{url}}. تأكد من أن هذا الجهاز يمكنه الوصول إلى الخادم، ثم حاول مرة أخرى.",
   "server.connect.link.legacy":
-    "رمز الإقران هذا من إصدار أقدم من OpenCode. حدّث OpenCode على الخادم، ثم شغّل opencode pair مرة أخرى.",
+    "رمز الإقران هذا من إصدار أقدم من MoruDesk. حدّث MoruDesk على الخادم، ثم شغّل opencode pair مرة أخرى.",
   "server.connect.camera.native": "لا يمكن لهذه الصفحة استخدام الكاميرا عبر HTTP. الصق رابط الإقران أعلاه.",
   "dialog.server.signedOut":
     "لم يعد تسجيل دخولك إلى هذا الخادم صالحًا. الصق رابط إقران جديدًا، أو أدخل كلمة مرور الخادم.",

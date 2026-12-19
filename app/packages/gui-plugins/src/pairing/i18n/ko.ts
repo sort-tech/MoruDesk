@@ -1,15 +1,15 @@
 export default {
   "command.title": "기기 페어링",
   title: "페어링",
-  description: "다른 기기를 이 컴퓨터의 OpenCode 서버에 연결합니다.",
+  description: "다른 기기를 이 컴퓨터의 MoruDesk 서버에 연결합니다.",
   "pair.title": "기기 페어링",
   "pair.description": "종단 간 암호화된 터널로 어디서나 휴대폰, 태블릿 또는 다른 컴퓨터를 연결합니다.",
   "pair.open": "기기 페어링",
   "pair.unavailable": "지금은 페어링을 사용할 수 없습니다.",
-  "dialog.description": "다른 기기의 OpenCode 앱으로 코드를 스캔하거나 링크를 복사하세요.",
+  "dialog.description": "다른 기기의 MoruDesk 앱으로 코드를 스캔하거나 링크를 복사하세요.",
   "remote.title": "원격 접속",
   "remote.description":
-    "페어링한 기기가 인터넷을 통해 이 컴퓨터의 OpenCode 서버에 접속합니다. 끄면 다시 페어링할 때까지 기기 연결이 끊어집니다.",
+    "페어링한 기기가 인터넷을 통해 이 컴퓨터의 MoruDesk 서버에 접속합니다. 끄면 다시 페어링할 때까지 기기 연결이 끊어집니다.",
   "remote.error": "원격 접속 설정을 바꾸지 못했습니다. 다시 시도하세요.",
   "setup.title": "원격 접속 설정 중…",
   "setup.description": "1분 정도 걸릴 수 있습니다.",

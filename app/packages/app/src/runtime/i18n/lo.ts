@@ -672,7 +672,7 @@ export const dict = {
   "settings.about.firstPublished": "ພິມ​ເຜີຍ​ແຜ່​ຄັ້ງ​ທຳ​ອິດ​ຢູ່​ລັດ Missouri, ສະ​ຫະ​ລັດ",
   "settings.about.firstIllustrated": "ຮູບ​ພາບ​ຄັ້ງ​ທໍາ​ອິດ​ໃນ​ລອນ​ດອນ​, ປະ​ເທດ​ອັງ​ກິດ​",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ຕົວແທນລະຫັດແຫຼ່ງເປີດ",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode ເປັນເຄື່ອງໝາຍການຄ້າທີ່ຈົດທະບຽນຂອງ Anomaly Innovations, Inc.",
   "settings.about.typeset": "Typeset ໃນ Inter ແລະ OpenMono",
   "settings.about.tagline": "AI ບໍ່ສາມາດສ້າງຊອບແວທີ່ດີໄດ້, ຖ້າບໍ່ມີທ່ານ",
@@ -724,7 +724,7 @@ export const dict = {
   "server.connect.failed": "ບໍ່ສາມາດເຊື່ອມຕໍ່ໄດ້.ກວດເບິ່ງທີ່ຢູ່ເຊີບເວີແລະລະຫັດຜ່ານ, ແລ້ວລອງອີກຄັ້ງ.",
   "server.connect.scan": "ສະແກນ QR code",
   "server.connect.scan.description": "ຊີ້ກ້ອງຂອງທ່ານໄປທີ່ QR code ທີ່ສະແດງໂດຍຄູ່ opencode.",
-  "server.connect.scan.invalid": "ນີ້ບໍ່ແມ່ນລະຫັດການຈັດຄູ່ OpenCode.ສະແກນລະຫັດທີ່ສະແດງໂດຍຄູ່ OpenCode.",
+  "server.connect.scan.invalid": "ນີ້ບໍ່ແມ່ນລະຫັດການຈັດຄູ່ MoruDesk.ສະແກນລະຫັດທີ່ສະແດງໂດຍຄູ່ MoruDesk.",
   "server.connect.camera": "ການຈັບຄູ່ກ້ອງ",
   "server.connect.camera.starting": "ກໍາລັງເປີດກ້ອງ...",
   "server.connect.mixedContent": "ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີ HTTP ນີ້ຈາກຫນ້າ HTTPS ໄດ້.ໃຊ້ທີ່ຢູ່ເຊີບເວີ HTTPS ແທນ.",
@@ -1058,7 +1058,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "ບໍ່ສາມາດເຂົ້າເຖິງ {{url}} ໄດ້. ກວດສອບວ່າອຸປະກອນນີ້ສາມາດເຂົ້າເຖິງເຊີບເວີໄດ້, ແລ້ວລອງອີກຄັ້ງ.",
   "server.connect.link.legacy":
-    "ລະຫັດຈັບຄູ່ນີ້ມາຈາກ OpenCode ລຸ້ນເກົ່າ. ອັບເດດ OpenCode ໃນເຊີບເວີ, ແລ້ວແລ່ນ opencode pair ອີກຄັ້ງ.",
+    "ລະຫັດຈັບຄູ່ນີ້ມາຈາກ MoruDesk ລຸ້ນເກົ່າ. ອັບເດດ MoruDesk ໃນເຊີບເວີ, ແລ້ວແລ່ນ opencode pair ອີກຄັ້ງ.",
   "server.connect.camera.native": "ໜ້ານີ້ບໍ່ສາມາດໃຊ້ກ້ອງຜ່ານ HTTP ໄດ້. ວາງລິ້ງຈັບຄູ່ຂ້າງເທິງ.",
   "dialog.server.signedOut":
     "ການເຂົ້າສູ່ລະບົບຂອງທ່ານສຳລັບເຊີບເວີນີ້ບໍ່ຖືກຕ້ອງອີກຕໍ່ໄປ. ວາງລິ້ງຈັບຄູ່ໃໝ່, ຫຼືໃສ່ລະຫັດຜ່ານເຊີບເວີ.",

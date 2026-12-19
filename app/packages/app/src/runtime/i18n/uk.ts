@@ -754,7 +754,7 @@ export const dict = {
   "settings.about.firstPublished": "Уперше видано в Міссурі, США",
   "settings.about.firstIllustrated": "Уперше проілюстровано в Лондоні, Англія",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, агент кодування з відкритим кодом",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode є зареєстрованою торговою маркою Anomaly Innovations, Inc.",
   "settings.about.typeset": "Набрано шрифтами Inter та OpenMono",
   "settings.about.tagline": "AI не може створити чудове програмне забезпечення без вас",
@@ -807,7 +807,7 @@ export const dict = {
   "server.connect.failed": "Не вдалося підключитися. Перевірте адресу сервера та пароль, потім повторіть спробу.",
   "server.connect.scan": "Сканувати QR-код",
   "server.connect.scan.description": "Наведіть камеру на QR-код, показаний opencode pair.",
-  "server.connect.scan.invalid": "Це не код підключення OpenCode. Відскануйте код, показаний opencode pair.",
+  "server.connect.scan.invalid": "Це не код підключення MoruDesk. Відскануйте код, показаний opencode pair.",
   "server.connect.camera": "Камера для сполучення",
   "server.connect.camera.starting": "Відкриваємо камеру…",
   "server.connect.mixedContent":
@@ -1159,7 +1159,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Не вдалося зв’язатися з {{url}}. Переконайтеся, що цей пристрій має доступ до сервера, і спробуйте ще раз.",
   "server.connect.link.legacy":
-    "Цей код сполучення зі старішої версії OpenCode. Оновіть OpenCode на сервері, потім знову виконайте opencode pair.",
+    "Цей код сполучення зі старішої версії MoruDesk. Оновіть MoruDesk на сервері, потім знову виконайте opencode pair.",
   "server.connect.camera.native":
     "Ця сторінка не може використовувати камеру через HTTP. Вставте посилання для сполучення вище.",
   "dialog.server.signedOut":

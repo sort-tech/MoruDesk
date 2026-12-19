@@ -699,7 +699,7 @@ export const dict = {
   "settings.about.firstPublished": "Prvýkrát publikované v Missouri, USA",
   "settings.about.firstIllustrated": "Prvýkrát ilustrovaný v Londýne, Anglicko",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, kódovací agent s otvoreným zdrojovým kódom",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode je registrovaná ochranná známka spoločnosti Anomaly Innovations, Inc.",
   "settings.about.typeset": "typová súprava v Inter a OpenMono",
   "settings.about.tagline": "AI nedokáže vytvoriť skvelý softvér bez vás",
@@ -750,7 +750,7 @@ export const dict = {
   "server.connect.failed": "Nepodarilo sa pripojiť. Skontrolujte adresu servera a heslo a skúste znova.",
   "server.connect.scan": "Naskenujte QR kód",
   "server.connect.scan.description": "Namierte kameru na QR kód zobrazený pomocou opencode pair.",
-  "server.connect.scan.invalid": "Toto nie je párovací kód OpenCode. Naskenujte kód zobrazený pomocou opencode pair.",
+  "server.connect.scan.invalid": "Toto nie je párovací kód MoruDesk. Naskenujte kód zobrazený pomocou opencode pair.",
   "server.connect.camera": "Párovacia kamera",
   "server.connect.camera.starting": "Otvorenie kamery…",
   "server.connect.mixedContent":
@@ -1103,7 +1103,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Adresa {{url}} nie je dostupná. Skontrolujte, či sa toto zariadenie dostane k serveru, a skúste to znova.",
   "server.connect.link.legacy":
-    "Tento párovací kód pochádza zo staršej verzie OpenCode. Aktualizujte OpenCode na serveri a potom znova spustite opencode pair.",
+    "Tento párovací kód pochádza zo staršej verzie MoruDesk. Aktualizujte MoruDesk na serveri a potom znova spustite opencode pair.",
   "server.connect.camera.native": "Táto stránka nemôže cez HTTP používať kameru. Vložte párovací odkaz vyššie.",
   "dialog.server.signedOut":
     "Vaše prihlásenie k tomuto serveru už nie je platné. Vložte nový párovací odkaz alebo zadajte heslo servera.",

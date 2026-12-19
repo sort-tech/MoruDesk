@@ -677,7 +677,7 @@ export const dict = {
   "settings.about.firstPublished": "पहली बार मिसौरी, अमेरिका में प्रकाशित",
   "settings.about.firstIllustrated": "पहली बार लंदन, इंग्लैंड में चित्रित",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, ओपन-सोर्स कोडिंग एजेंट",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode, Anomaly Innovations, Inc. का पंजीकृत ट्रेडमार्क है।",
   "settings.about.typeset": "Inter और OpenMono में अक्षर-संयोजन",
   "settings.about.tagline": "आपके बिना AI बेहतरीन सॉफ़्टवेयर नहीं बना सकता",
@@ -731,7 +731,7 @@ export const dict = {
   "server.connect.failed": "कनेक्ट नहीं हो सका। सर्वर पता और पासवर्ड जांचें, फिर पुनः प्रयास करें।",
   "server.connect.scan": "QR कोड स्कैन करें",
   "server.connect.scan.description": "अपने कैमरे को ओपनकोड जोड़ी द्वारा दिखाए गए QR कोड पर इंगित करें।",
-  "server.connect.scan.invalid": "यह कोई OpenCode युग्मन कोड नहीं है. ओपनकोड जोड़ी द्वारा दिखाए गए कोड को स्कैन करें।",
+  "server.connect.scan.invalid": "यह कोई MoruDesk युग्मन कोड नहीं है. ओपनकोड जोड़ी द्वारा दिखाए गए कोड को स्कैन करें।",
   "server.connect.camera": "कैमरा युग्मित करना",
   "server.connect.camera.starting": "कैमरा खुल रहा है...",
   "server.connect.mixedContent":
@@ -1077,7 +1077,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "{{url}} तक नहीं पहुँचा जा सका। जाँचें कि यह डिवाइस सर्वर तक पहुँच सकता है, फिर पुनः प्रयास करें।",
   "server.connect.link.legacy":
-    "यह पेयरिंग कोड OpenCode के पुराने संस्करण का है। सर्वर पर OpenCode अपडेट करें, फिर opencode pair दोबारा चलाएँ।",
+    "यह पेयरिंग कोड MoruDesk के पुराने संस्करण का है। सर्वर पर MoruDesk अपडेट करें, फिर opencode pair दोबारा चलाएँ।",
   "server.connect.camera.native": "यह पेज HTTP पर कैमरे का उपयोग नहीं कर सकता। ऊपर पेयरिंग लिंक चिपकाएँ।",
   "dialog.server.signedOut":
     "इस सर्वर के लिए आपका साइन-इन अब मान्य नहीं है। नया पेयरिंग लिंक चिपकाएँ, या सर्वर पासवर्ड दर्ज करें।",

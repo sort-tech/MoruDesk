@@ -668,7 +668,7 @@ export const dict = {
   "settings.about.firstPublished": "Esmakordselt avaldati USA-s Missouris",
   "settings.about.firstIllustrated": "Esmakordselt illustreeritud Londonis, Inglismaal",
   "settings.about.website": "www.opencode.ai",
-  "settings.about.description": "OpenCode, avatud lähtekoodiga kodeerimisagent",
+  "settings.about.description": "MoruDesk",
   "settings.about.trademark": "OpenCode on ettevõtte Anomaly Innovations, Inc. registreeritud kaubamärk.",
   "settings.about.typeset": "Sisestatud Inter ja OpenMono",
   "settings.about.tagline": "AI ei saa ilma sinuta suurepärast tarkvara luua",
@@ -710,7 +710,7 @@ export const dict = {
   "server.connect.failed": "Ühendust ei õnnestunud luua. Kontrollige serveri aadressi ja parooli ning proovige uuesti.",
   "server.connect.scan": "Skaneeri QR-kood",
   "server.connect.scan.description": "Suunake oma kaamera koodile QR, mida näitab opencode pair.",
-  "server.connect.scan.invalid": "See ei ole OpenCode sidumiskood. Skannige koodi, mida näitab opencode pair.",
+  "server.connect.scan.invalid": "See ei ole MoruDesk sidumiskood. Skannige koodi, mida näitab opencode pair.",
   "server.connect.camera": "Kaamera sidumine",
   "server.connect.camera.starting": "Kaamera avamine…",
   "server.connect.mixedContent":
@@ -1061,7 +1061,7 @@ export const dict = {
   "server.connect.link.unreachable":
     "Aadressiga {{url}} ei õnnestunud ühendust saada. Kontrolli, et see seade pääseb serverini, ja proovi uuesti.",
   "server.connect.link.legacy":
-    "See sidumiskood on OpenCode'i vanemast versioonist. Uuenda serveris OpenCode ja käivita uuesti opencode pair.",
+    "See sidumiskood on MoruDesk'i vanemast versioonist. Uuenda serveris MoruDesk ja käivita uuesti opencode pair.",
   "server.connect.camera.native":
     "See leht ei saa HTTP kaudu kaamerat kasutada. Kleebi sidumislink ülalolevale väljale.",
   "dialog.server.signedOut":
