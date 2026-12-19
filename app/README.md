@@ -96,6 +96,7 @@
 | 0079 | 앱 아이콘(`icon/moduaidesk.png`)에 맞춰 **메인(새 세션) 화면·설정→정보·공용 `Logo`/`Mark`/`Splash`/`Wordmark`를 모두 M-모루 심볼(웜 앰버 바) + `MoruDesk` 워드마크로 통일**. 새 세션 화면 로고 아래에는 한 줄 부제(`morudesk.home.tagline`: `문서·데이터·업무를 위한 AI 공간`)를 한국어·영어 사전에 추가해 처음 보는 사용자도 용도를 바로 알 수 있게 함. 기존 테마 변수(`--icon-base`, `--icon-strong-base`)를 써서 라이트·다크 모드 자동 대응. |
 | 0080 | 설정 → 프로바이더 → 이미지·영상·음성의 **기본 목소리 라디오 버튼**(`packages/app/src/settings/providers/media.tsx`)을 기존 `ghost-muted` 한 줄 나열에서 **5×2(여성 1~5 / 남성 1~5) 카드형 라디오 + 원형 도트 + 웜 앰버(`#E68A3E`) 선택 포인트**로 개선. 바깥 `<label>` 대신 `aria-label`을 가진 `role="radiogroup"` 컨테이너로 접근성 정리. |
 | 0081 | 버튼·카드 색감을 **딥 슬레이트(`#1D2733`) + 웜 앰버(`#E68A3E` / 라이트 버튼 `#B45309`)** 브랜드 팔레트로 통일(WCAG AA/AAA 대비 준수). 타이틀바 `다시 시작하여 업데이트 →` 알약 버튼(`#2563EB` 블루 제거 → `light-dark(#1D2733, #E68A3E)`), 새 세션 작업 카드 6개 호버·포커스 링(인디고→앰버), 설정 프로바이더 `저장` 버튼 2개(활성 시 슬레이트/오프화이트), 연결 안내·브라우저 `설치`/`확장 연결` CTA 버튼 3곳(`light-dark(#B45309, #E68A3E)`). |
+| 0082 | 대화 중 오류 카드 안의 **`연결 설정 열기` 버튼**(`packages/session-ui/src/components/session-error.tsx`, `SessionProblemAction`)도 연결 안내·브라우저 설치 버튼과 동일한 딥 앰버/앰버 CTA(`light-dark(#B45309, #E68A3E)` / `light-dark(#FFFFFF, #141C25)`)로 통일. |
 
 ## 빌드와 릴리스
 
