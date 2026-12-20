@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- 짝짓기 화면. browse 가 설치 때 여는 welcome.html#code=… 가 browse 의 영문 첫 화면 대신 여기로 온다(build.py). -->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoruDesk 브라우저 연결</title>
+    <style>
+      :root { color-scheme: light dark; --soft: light-dark(#f4f4f5, #27272a); --dim: light-dark(#52525b, #a1a1aa); }
+      body { margin: 0; font: 15px/1.6 "Malgun Gothic", system-ui, sans-serif; background: light-dark(#fff, #18181b); color: light-dark(#18181b, #f4f4f5); }
+      main { max-width: 560px; margin: 72px auto; padding: 0 24px; text-align: center; }
+      img { width: 56px; height: 56px; }
+      h1 { font-size: 22px; margin: 16px 0 8px; }
+      p { color: var(--dim); margin: 0 0 8px; }
+      .example { display: inline-block; margin: 12px 0 24px; padding: 10px 14px; background: var(--soft); border-radius: 8px; color: inherit; }
+      button { padding: 8px 18px; border: 0; border-radius: 6px; background: #B45309; color: #fff; font: inherit; cursor: pointer; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="icons/icon-128.png" alt="" />
+      <section id="wait">
+        <h1>MoruDesk 와 연결하고 있습니다…</h1>
+        <p>잠시만 기다려 주세요.</p>
+      </section>
+      <section id="done" hidden>
+        <h1>연결되었습니다</h1>
+        <p>이 탭은 닫고 MoruDesk 로 돌아가 요청하세요.</p>
+        <div class="example">예: 내 크롬으로 네이버를 열고 오늘 날씨를 알려줘</div>
+        <p><button type="button" id="close">이 탭 닫기</button></p>
+      </section>
+      <section id="fail" hidden>
+        <h1>연결하지 못했습니다</h1>
+        <p>MoruDesk 설정 → 브라우저에서 <b>확장 연결</b>을 다시 눌러 주세요.</p>
+      </section>
+    </main>
+    <script src="connected.js"></script>
+  </body>
+</html>

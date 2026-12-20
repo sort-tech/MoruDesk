@@ -51,6 +51,8 @@ PATCHES = {
         ),
     ],
     "welcome.html": [("<title>browse</title>", f"<title>{NAME}</title>")],
+    # 설치 때 browse 가 여는 짝짓기 주소(welcome.html#code=…)를 영문 첫 화면 대신 우리 한글 화면으로 (pages/connected.*)
+    "assets/welcome-DoPKnGcG.js": [("location.replace(`onboarding.html${", "location.replace(`connected.html${")],
     "onboarding.html": [("· browse</title>", f"· {NAME}</title>")],
     "settings.html": [("· browse</title>", f"· {NAME}</title>")],
 }
@@ -105,6 +107,8 @@ def build(out: Path) -> None:
 
     for icon in (HERE / "icons").iterdir():
         shutil.copyfile(icon, target / "icons" / icon.name)
+    for page in (HERE / "pages").iterdir():
+        shutil.copyfile(page, target / page.name)
     shutil.copyfile(HERE / "LICENSE-browse.txt", target / "LICENSE-browse.txt")
     shutil.copyfile(HERE / "guide.html", out / "guide.html")
     print(f"{NAME} {VERSION} ({EXTENSION_ID}) -> {target}")
