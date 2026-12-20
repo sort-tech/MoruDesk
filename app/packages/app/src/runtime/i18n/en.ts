@@ -523,7 +523,7 @@ export const dict = {
   "morudesk.browserControl.extension": "Installed, but your browser doesn't have the MoruDesk browser extension yet.",
   "morudesk.browserControl.installing": "Installing…",
   "morudesk.browserControl.adding": "Add the MoruDesk browser extension once, as the page that opened in your browser shows: Extensions, Developer mode, Load unpacked, then pick the folder.",
-  "morudesk.browserControl.failed": "Couldn't install it. Check the internet connection and try again.",
+  "morudesk.browserControl.failed": "Setup didn't finish. Check the reason below and try again.",
   "morudesk.browserControl.install": "Install",
   "morudesk.browserControl.connect": "Connect extension",
   "morudesk.browserControl.tray.off": "To work in your Chrome or Edge, install browser control first.",

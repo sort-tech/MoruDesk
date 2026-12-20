@@ -277,7 +277,7 @@ export const dict = {
   "morudesk.browserControl.extension": "설치되어 있지만 브라우저에 MoruDesk 브라우저 연결 확장이 없습니다.",
   "morudesk.browserControl.installing": "설치하고 있습니다…",
   "morudesk.browserControl.adding": "브라우저에 열린 안내대로 MoruDesk 브라우저 연결 확장을 한 번 추가해 주세요. (새 탭에서 확장 화면 → 개발자 모드 → 경로 복사 → 압축해제된 확장 프로그램 로드 → 폴더 붙여넣기)",
-  "morudesk.browserControl.failed": "설치하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.",
+  "morudesk.browserControl.failed": "설치를 마치지 못했습니다. 아래 이유를 확인하고 다시 눌러 주세요.",
   "morudesk.browserControl.install": "설치",
   "morudesk.browserControl.connect": "확장 연결",
   "morudesk.browserControl.tray.off": "내 크롬이나 Edge에서 작업하려면 브라우저 제어를 먼저 설치해 주세요.",

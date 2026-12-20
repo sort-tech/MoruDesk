@@ -153,10 +153,19 @@ function Test-Installed([string]$Text, [string]$Id) {
   }
   return $false
 }
+# 브라우저를 그냥 켤 때 열리는 프로필(마지막에 쓴 것). 안내도 여기 열리고 browse 도 여기와 연결된다.
+# 다른 프로필에만 있는 확장은 쓰이지 않으므로 없는 것으로 본다. 앱(morudesk-browser-control-files.ts)도 같다.
+function Get-Profile($b) {
+  $name = try { ([IO.File]::ReadAllText("$($b.data)\Local State") | ConvertFrom-Json).profile.last_used } catch { $null }
+  if (-not $name -or $name -match '[\\/]' -or $name -match '^\.\.?$') { $name = 'Default' }
+  return Join-Path $b.data $name
+}
 function Test-Extension([string]$Id = $ExtId) {
   foreach ($b in $browsers) {
-    foreach ($f in Get-ChildItem -Path "$($b.data)\*\Secure Preferences", "$($b.data)\*\Preferences" -File -ErrorAction SilentlyContinue) {
-      $text = try { [IO.File]::ReadAllText($f.FullName) } catch { '' }
+    if (-not (Test-Path -LiteralPath $b.data)) { continue }
+    $dir = Get-Profile $b
+    foreach ($name in 'Secure Preferences', 'Preferences') {
+      $text = try { [IO.File]::ReadAllText((Join-Path $dir $name)) } catch { '' }
       if (Test-Installed $text $Id) { return $true }
     }
   }
@@ -188,4 +197,4 @@ $until = (Get-Date).AddSeconds(40)
 while (-not (Test-Connected) -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
 if (Test-Extension $OldExtId) { Warn '예전 OpenCode Browse 확장은 이제 쓰지 않습니다. 브라우저의 확장 프로그램 화면에서 삭제해 주세요.' }
 if (Test-Connected) { Ok '연결되었습니다. MoruDesk 를 다시 켠 뒤 "크롬으로 ○○ 사이트를 열어 정리해줘"처럼 시켜 보세요.' }
-else { Warn '확장은 있지만 연결되지 않았습니다. 브라우저를 켠 채로 install-browser.cmd 를 다시 실행해 주세요.' }
+else { throw '확장은 있지만 연결되지 않았습니다. 크롬(또는 Edge)을 켠 채로 다시 눌러 주세요.' }

@@ -2,12 +2,12 @@
 // program. install-browser.ps1 (the MoruDesk repository's, shipped in resources/browser-control) sets it up; this reads
 // how far that got. Node only, no Electron, so tests can run it on temporary folders.
 import { existsSync } from "node:fs"
-import { readdir, readFile } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import path from "node:path"
 
 /**
  * - `off`: the program is missing, or opencode.json does not name it.
- * - `extension`: the program is there, but no Chrome or Edge profile has its extension.
+ * - `extension`: the program is there, but the Chrome or Edge profile in use does not have its extension.
  * - `ready`: both are there.
  */
 export type BrowserControlState = "off" | "extension" | "ready"
@@ -84,16 +84,29 @@ export function installed(text: string, id = EXTENSION) {
   return false
 }
 
-/** The same files browse and install-browser.ps1 look at: each profile's preferences list its extensions. */
+/**
+ * The profile the browser opens when started without one, where install-browser.ps1 shows its guide and browse
+ * connects. An extension added to another profile does not count: that profile is not the one in use.
+ */
+export function lastProfile(localState: string) {
+  try {
+    const name = JSON.parse(localState)?.profile?.last_used
+
+    return typeof name === "string" && name && !/[\\/]|^\.\.?$/.test(name) ? name : "Default"
+  } catch {
+    return "Default"
+  }
+}
+
+/** The same files install-browser.ps1 looks at: the preferences of each browser's profile in use. */
 export async function hasExtension(localAppData: string) {
   for (const browser of ["Google/Chrome", "Microsoft/Edge"]) {
     const root = path.join(localAppData, ...browser.split("/"), "User Data")
+    if (!existsSync(root)) continue
+    const profile = lastProfile(await read(path.join(root, "Local State")))
 
-    // One profile at a time: these files can be several megabytes.
-    for (const profile of await readdir(root).catch(() => [])) {
-      for (const name of ["Secure Preferences", "Preferences"]) {
-        if (installed(await read(path.join(root, profile, name)))) return true
-      }
+    for (const name of ["Secure Preferences", "Preferences"]) {
+      if (installed(await read(path.join(root, profile, name)))) return true
     }
   }
 
