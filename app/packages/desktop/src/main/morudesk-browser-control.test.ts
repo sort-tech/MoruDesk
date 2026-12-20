@@ -9,7 +9,7 @@ import {
   extensionOutdated,
   installed,
   lastLine,
-  lastProfile,
+  profilesInUse,
   manifestVersion,
 } from "./morudesk-browser-control-files"
 
@@ -49,17 +49,19 @@ test("goes from off to extension to ready", async () => {
     "local/Microsoft/Edge/User Data/Profile 1/Preferences",
     `{"extensions":{"settings":{"${EXTENSION}":{"location":4,"path":"C:\\\\x"}}}}`,
   )
-  // Profile 1 is not the one Edge opens
+  // Profile 1 is not in use
   expect(await state()).toBe("extension")
   write("local/Microsoft/Edge/User Data/Local State", `{"profile":{"last_used":"Profile 1"}}`)
   expect(await state()).toBe("ready")
 })
 
-test("only the profile the browser opens counts", () => {
-  expect(lastProfile(`{"profile":{"last_used":"Profile 2"}}`)).toBe("Profile 2")
-  expect(lastProfile(`{"profile":{}}`)).toBe("Default")
-  expect(lastProfile("not json")).toBe("Default")
-  expect(lastProfile(`{"profile":{"last_used":"..\\\\x"}}`)).toBe("Default")
+test("only the profiles in use count", () => {
+  expect(profilesInUse(`{"profile":{"last_used":"Profile 2","last_active_profiles":["Default","Profile 2"]}}`)).toEqual(
+    ["Profile 2", "Default"],
+  )
+  expect(profilesInUse(`{"profile":{}}`)).toEqual(["Default"])
+  expect(profilesInUse("not json")).toEqual(["Default"])
+  expect(profilesInUse(`{"profile":{"last_used":"..\\\\x"}}`)).toEqual(["Default"])
 })
 
 test("the last line says why the setup stopped", () => {

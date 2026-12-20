@@ -153,30 +153,35 @@ function Test-Installed([string]$Text, [string]$Id) {
   }
   return $false
 }
-# 브라우저를 그냥 켤 때 열리는 프로필(마지막에 쓴 것). 안내도 여기 열리고 browse 도 여기와 연결된다.
-# 다른 프로필에만 있는 확장은 쓰이지 않으므로 없는 것으로 본다. 앱(morudesk-browser-control-files.ts)도 같다.
-function Get-Profile($b) {
-  $name = try { ([IO.File]::ReadAllText("$($b.data)\Local State") | ConvertFrom-Json).profile.last_used } catch { $null }
-  if (-not $name -or $name -match '[\\/]' -or $name -match '^\.\.?$') { $name = 'Default' }
-  return Join-Path $b.data $name
+# 쓰고 있는 프로필: 마지막에 쓴 것과 함께 열려 있던 것들(Local State). 앱(morudesk-browser-control-files.ts)도 같다.
+# 오래 안 쓴 프로필에만 있는 확장은 쓰이지 않으므로 없는 것으로 본다.
+function Get-Profiles($b) {
+  $state = try { ([IO.File]::ReadAllText("$($b.data)\Local State") | ConvertFrom-Json).profile } catch { $null }
+  $names = @($state.last_used) + @($state.last_active_profiles) | Where-Object { $_ -and $_ -notmatch '[\\/]' -and $_ -notmatch '^\.\.?$' }
+  if (-not $names) { $names = @('Default') }
+  return @($names | Select-Object -Unique)
 }
-function Test-Extension([string]$Id = $ExtId) {
+# 확장이 설치된 프로필들 (@{ b; profile }). -All 이면 쓰지 않는 프로필도 본다.
+function Find-Extension([string]$Id = $ExtId, [switch]$All) {
   foreach ($b in $browsers) {
     if (-not (Test-Path -LiteralPath $b.data)) { continue }
-    $dir = Get-Profile $b
-    foreach ($name in 'Secure Preferences', 'Preferences') {
-      $text = try { [IO.File]::ReadAllText((Join-Path $dir $name)) } catch { '' }
-      if (Test-Installed $text $Id) { return $true }
+    $names = if ($All) { Get-ChildItem -LiteralPath $b.data -Directory | ForEach-Object Name } else { Get-Profiles $b }
+    foreach ($profile in $names) {
+      foreach ($name in 'Secure Preferences', 'Preferences') {
+        $text = try { [IO.File]::ReadAllText((Join-Path $b.data "$profile\$name")) } catch { '' }
+        if (Test-Installed $text $Id) { [pscustomobject]@{ b = $b; profile = $profile }; break }
+      }
     }
   }
-  return $false
 }
+function Test-Extension([string]$Id = $ExtId) { [bool](Find-Extension $Id | Select-Object -First 1) }
 function Test-Connected {
   try { [bool]((Invoke-Browse @('status', '--json') 20).text | ConvertFrom-Json).connected } catch { $false }
 }
 
 if (Test-Connected) { Ok '이미 연결되어 있습니다'; return }
-if (-not (Test-Extension)) {
+$found = Find-Extension | Select-Object -First 1
+if (-not $found) {
   $use = $browsers | Where-Object { Find-Browser $_ } | Select-Object -First 1
   if (-not $use) { Warn "크롬이나 Edge 를 찾지 못했습니다. 설치한 뒤 install-browser.cmd 를 다시 실행하세요."; return }
   # 브라우저 내부 화면(chrome://extensions)은 밖에서 열 수 없어서, 방법을 적은 안내 페이지를 연다.
@@ -185,16 +190,37 @@ if (-not (Test-Extension)) {
   Write-Host "    $($use.name) 에 열린 안내대로 MoruDesk 브라우저 연결 확장을 추가해 주세요."
   Write-Host "    (새 탭에서 확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 이 폴더 선택: $ExtDir)"
   Write-Host "    추가하면 자동으로 이어집니다. $WaitMinutes 분 동안 기다립니다."
+  # 안내가 어느 프로필에 열리든 사용자가 추가한 그 프로필과 짝짓는다: 전에 없던 프로필에 생기기를 기다린다
+  $before = @(Find-Extension -All | ForEach-Object { "$($_.b.key)/$($_.profile)" })
   $until = (Get-Date).AddMinutes($WaitMinutes)
-  while (-not (Test-Extension)) {
+  while (-not ($found = Find-Extension -All | Where-Object { "$($_.b.key)/$($_.profile)" -notin $before } | Select-Object -First 1)) {
     if ((Get-Date) -ge $until) { Warn '아직 확장이 없습니다. 나중에 install-browser.cmd 를 다시 실행하면 이어서 연결합니다.'; return }
     Start-Sleep -Seconds 2
   }
 }
-$null = Invoke-Browse @('install', '--agent', 'opencode', '--no-modify-path', '--wait-seconds', '60') 90
-# 전에 연결했던 브라우저는 browse 가 바로 끝내고, 확장이 30초 안에 스스로 다시 붙는다
-$until = (Get-Date).AddSeconds(40)
-while (-not (Test-Connected) -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
+# 짝짓기: browse 가 주는 코드를 확장이 있는 그 프로필로 직접 연다. browse install 이 열게 두면 브라우저가 고른
+# 다른 프로필 창에 열려 "차단됨"이 될 수 있다. 전에 짝지은 확장이면 코드를 쓰지 않고 스스로 다시 붙는다.
+Write-Host "    $($found.b.name) ($($found.profile)) 와 연결합니다."
+$id = [guid]::NewGuid().ToString('N')
+$out = Join-Path $env:TEMP "browse-pair-$id.out"
+$pair = Start-Process $Exe -ArgumentList 'pair', '--wait-seconds', '90' -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+$null = $pair.Handle
+try {
+  $code = $null; $until = (Get-Date).AddSeconds(20)
+  while (-not $code -and (Get-Date) -lt $until -and -not $pair.HasExited) {
+    Start-Sleep -Milliseconds 500
+    $text = Get-Content -LiteralPath $out -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+    if ($text -match 'Pairing code:\s*([0-9A-Za-z-]{8,9})') { $code = $Matches[1] }
+  }
+  if (-not $code) { throw "연결 코드를 받지 못했습니다: $((Get-Content -LiteralPath $out, "$out.err" -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -join ' ')" }
+  $link = "chrome-extension://$ExtId/welcome.html#code=$code"
+  Start-Process (Find-Browser $found.b) -ArgumentList "--profile-directory=`"$($found.profile)`"", $link
+  $until = (Get-Date).AddSeconds(100)
+  while (-not (Test-Connected) -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
+} finally {
+  if (-not $pair.HasExited) { $pair.Kill() }
+  Remove-Item -LiteralPath $out, "$out.err" -ErrorAction SilentlyContinue
+}
 if (Test-Extension $OldExtId) { Warn '예전 OpenCode Browse 확장은 이제 쓰지 않습니다. 브라우저의 확장 프로그램 화면에서 삭제해 주세요.' }
 if (Test-Connected) { Ok '연결되었습니다. MoruDesk 를 다시 켠 뒤 "크롬으로 ○○ 사이트를 열어 정리해줘"처럼 시켜 보세요.' }
 else { throw '확장은 있지만 연결되지 않았습니다. 크롬(또는 Edge)을 켠 채로 다시 눌러 주세요.' }

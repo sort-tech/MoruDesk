@@ -85,28 +85,37 @@ export function installed(text: string, id = EXTENSION) {
 }
 
 /**
- * The profile the browser opens when started without one, where install-browser.ps1 shows its guide and browse
- * connects. An extension added to another profile does not count: that profile is not the one in use.
+ * The profiles in use: the last one used and those open with it (Local State), as install-browser.ps1 reads them. An
+ * extension only in a profile nobody opens does not count: browse cannot reach it.
  */
-export function lastProfile(localState: string) {
+export function profilesInUse(localState: string) {
   try {
-    const name = JSON.parse(localState)?.profile?.last_used
+    const profile = JSON.parse(localState)?.profile
+    const names = [
+      profile?.last_used,
+      ...(Array.isArray(profile?.last_active_profiles) ? profile.last_active_profiles : []),
+    ]
+    const valid = names.filter(
+      (name): name is string => typeof name === "string" && name !== "" && !/[\\/]|^\.\.?$/.test(name),
+    )
 
-    return typeof name === "string" && name && !/[\\/]|^\.\.?$/.test(name) ? name : "Default"
+    return valid.length ? [...new Set(valid)] : ["Default"]
   } catch {
-    return "Default"
+    return ["Default"]
   }
 }
 
-/** The same files install-browser.ps1 looks at: the preferences of each browser's profile in use. */
+/** The same files install-browser.ps1 looks at: the preferences of each browser's profiles in use. */
 export async function hasExtension(localAppData: string) {
   for (const browser of ["Google/Chrome", "Microsoft/Edge"]) {
     const root = path.join(localAppData, ...browser.split("/"), "User Data")
     if (!existsSync(root)) continue
-    const profile = lastProfile(await read(path.join(root, "Local State")))
 
-    for (const name of ["Secure Preferences", "Preferences"]) {
-      if (installed(await read(path.join(root, profile, name)))) return true
+    // One file at a time: these can be several megabytes.
+    for (const profile of profilesInUse(await read(path.join(root, "Local State")))) {
+      for (const name of ["Secure Preferences", "Preferences"]) {
+        if (installed(await read(path.join(root, profile, name)))) return true
+      }
     }
   }
 
