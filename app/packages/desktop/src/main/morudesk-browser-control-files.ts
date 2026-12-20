@@ -12,8 +12,33 @@ import path from "node:path"
  */
 export type BrowserControlState = "off" | "extension" | "ready"
 
-/** The extension's id in the Chrome Web Store, as in install-browser.ps1. */
-export const EXTENSION = "mfnicocicmmlkpjnaffgihfjhdgjkdjg"
+/**
+ * The MoruDesk browser extension (browse's, renamed: the repository's browser-extension/build.py). Its manifest key fixes
+ * this id on every PC, as in install-browser.ps1. browse trusts it through OPENCODE_BROWSER_STORE_ID.
+ */
+export const EXTENSION = "kaphjpleglnogppghlofghngmenphkbb"
+
+/** Where install-browser.ps1 puts the extension's folder, which the person adds to their browser once. */
+export const extensionFolder = (localAppData: string) => path.join(localAppData, "MoruDesk", "browser-extension")
+
+/** The version in a folder's manifest.json, or undefined when there is none. */
+export function manifestVersion(text: string | undefined) {
+  try {
+    const version = JSON.parse(text ?? "").version
+
+    return typeof version === "string" ? version : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Whether the installed folder should take the app's copy: only once the person set it up (the folder is there), and
+ * only when the versions differ, since the browser reads these files as they are.
+ */
+export function extensionOutdated(bundled: string | undefined, installed: string | undefined) {
+  return bundled !== undefined && installed !== undefined && bundled !== installed
+}
 
 const read = (file: string) => readFile(file, "utf8").catch(() => "")
 
@@ -24,6 +49,41 @@ export async function registered(configDir: string) {
   return files.some((text) => /"browse"\s*:\s*\{/.test(text))
 }
 
+/**
+ * Whether a profile's preferences hold the extension. A removed extension leaves `"<id>":{...}` behind, so this looks for
+ * the `path` only an installed one has, as install-browser.ps1 does.
+ */
+export function installed(text: string, id = EXTENSION) {
+  const key = `"${id}":{`
+
+  for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, at + 1)) {
+    const start = at + key.length - 1
+    let depth = 0
+    let quoted = false
+    let escaped = false
+    let end = start
+
+    for (; end < text.length; end++) {
+      const char = text[end]
+
+      if (quoted) {
+        if (escaped) escaped = false
+        else if (char === "\\") escaped = true
+        else if (char === '"') quoted = false
+        continue
+      }
+
+      if (char === '"') quoted = true
+      else if (char === "{") depth++
+      else if (char === "}" && --depth === 0) break
+    }
+
+    if (text.slice(start, end).includes('"path":"')) return true
+  }
+
+  return false
+}
+
 /** The same files browse and install-browser.ps1 look at: each profile's preferences list its extensions. */
 export async function hasExtension(localAppData: string) {
   for (const browser of ["Google/Chrome", "Microsoft/Edge"]) {
@@ -32,7 +92,7 @@ export async function hasExtension(localAppData: string) {
     // One profile at a time: these files can be several megabytes.
     for (const profile of await readdir(root).catch(() => [])) {
       for (const name of ["Secure Preferences", "Preferences"]) {
-        if ((await read(path.join(root, profile, name))).includes(`"${EXTENSION}":{`)) return true
+        if (installed(await read(path.join(root, profile, name)))) return true
       }
     }
   }

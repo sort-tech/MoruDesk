@@ -6,9 +6,9 @@ import path from "node:path"
 import { app, net } from "electron"
 import { browserControlState, lastLine } from "./morudesk-browser-control-files"
 
-// The program comes from npm and the extension from the Chrome Web Store, so both must answer. A PC on an internal
-// network may have the internet or not, so this asks instead of going by where the app was installed from.
-const SOURCES = ["https://registry.npmjs.org/-/ping", "https://chromewebstore.google.com/"]
+// The program comes from npm (the extension is in the app). A PC on an internal network may have the internet or not,
+// so this asks instead of going by where the app was installed from.
+const SOURCES = ["https://registry.npmjs.org/-/ping"]
 
 const ONLINE_MS = 5 * 60_000
 

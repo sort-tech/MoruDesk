@@ -34,14 +34,14 @@
 ## 브라우저 제어 (선택)
 MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대로 웹 작업(열기, 읽기, 클릭, 입력)을 합니다. 오픈소스 [browse](https://github.com/anomalyco/browse)(MIT)를 씁니다. 처음에는 없이 설치되고, 필요할 때 추가합니다(Windows 용 MoruDesk 1.0.9 이상).
 1. "내 크롬에서 메일 열어줘"처럼 시키면 입력창 위에 **설치** 버튼이 나옵니다. 설정 → 브라우저에도 같은 버튼이 있고, 설치가 끝나면 사라집니다.
-2. 크롬(없으면 Edge)에 열린 페이지에서 **browse** 확장을 추가합니다. 추가하면 자동으로 연결됩니다.
+2. 크롬(없으면 Edge)에 열린 안내대로 **MoruDesk 브라우저 연결** 확장을 한 번 추가합니다(확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → `%LOCALAPPDATA%\MoruDesk\browser-extension` 폴더 선택). 추가하면 자동으로 연결되고, 그 뒤로는 MoruDesk 업데이트 때 확장도 함께 새 버전이 됩니다(브라우저를 다시 켜면 반영).
 3. 요청을 다시 보냅니다.
 
 - AI 가 읽은 페이지 내용은 모델 서버로 보내지고, 로그인된 계정으로 실제 등록·제출이 됩니다. 수동·편집 수락·계획 모드는 누르기·입력·제출처럼 웹페이지를 움직이는 작업 전에 묻고(열기와 읽기는 묻지 않습니다), **자동 모드는 묻지 않습니다.** 걱정되면 크롬에 프로필을 따로 만들어 거기에 확장을 추가하세요.
 - 프로그램은 정해 둔 버전을 npm 에서 받아 내용을 확인한 뒤 `%USERPROFILE%\.local\bin` 에 두고, 자동 업데이트는 끕니다.
 - 코드 서명이 없는 프로그램이라 스마트 앱 컨트롤이나 회사 정책이 막을 수 있습니다.
-- 버튼으로 설치하려면 인터넷이 필요합니다. npm 이나 크롬 웹스토어에 접속되지 않는 PC 에는 버튼 대신 그 사실을 알려 줍니다.
-- 제거: 이 저장소의 [install-browser.ps1](install-browser.ps1) 을 받아 `powershell -ExecutionPolicy Bypass -File install-browser.ps1 -Remove` 를 실행한 뒤, 브라우저에서 browse 확장을 지웁니다.
+- 버튼으로 설치하려면 인터넷이 필요합니다. npm 에 접속되지 않는 PC 에는 버튼 대신 그 사실을 알려 줍니다.
+- 제거: 이 저장소의 [install-browser.ps1](install-browser.ps1) 을 받아 `powershell -ExecutionPolicy Bypass -File install-browser.ps1 -Remove` 를 실행한 뒤, 브라우저에서 MoruDesk 브라우저 연결 확장을 지웁니다. 예전에 추가한 OpenCode Browse 확장도 이제 쓰지 않으니 지워도 됩니다.
 
 ## 업데이트
 - **MoruDesk 앱이 설치된 PC:** 앱 자동 업데이트가 config 와 파이썬까지 함께 바꿉니다. 매일 업데이트 작업은 쓰지 않습니다.

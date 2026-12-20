@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- install-browser.ps1 이 확장이 없을 때 브라우저로 여는 안내. 주소 뒤 ?b=chrome|edge&dir=<확장 폴더> 로 내용을 고른다. -->
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoruDesk 브라우저 연결 추가</title>
+    <style>
+      :root { color-scheme: light dark; --line: light-dark(#e4e4e7, #3f3f46); --soft: light-dark(#f4f4f5, #27272a); --dim: light-dark(#52525b, #a1a1aa); }
+      body { margin: 0; font: 15px/1.6 "Malgun Gothic", system-ui, sans-serif; background: light-dark(#fff, #18181b); color: light-dark(#18181b, #f4f4f5); }
+      main { max-width: 640px; margin: 48px auto; padding: 0 24px; }
+      header { display: flex; align-items: center; gap: 12px; }
+      header img { width: 40px; height: 40px; }
+      h1 { font-size: 22px; margin: 0; }
+      p.lead { color: var(--dim); margin: 8px 0 28px; }
+      ol { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+      li { counter-increment: step; position: relative; padding: 0 0 22px 44px; }
+      li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: #B45309; color: #fff; font-weight: 700; display: grid; place-items: center; }
+      b { font-weight: 700; }
+      .copy { display: flex; gap: 8px; margin-top: 8px; }
+      .copy code { flex: 1; padding: 8px 10px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; font: 13px Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+      .copy button { padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: inherit; font: inherit; cursor: pointer; }
+      .note { margin-top: 8px; padding: 14px 16px; background: var(--soft); border-radius: 8px; color: var(--dim); font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="extension/icons/icon-128.png" alt="" />
+        <h1>브라우저에 MoruDesk 연결 추가</h1>
+      </header>
+      <p class="lead">처음 한 번만 하면 됩니다. 끝나면 MoruDesk 가 알아서 연결합니다.</p>
+      <ol>
+        <li>
+          주소창에 아래 주소를 붙여 넣고 Enter 를 누르세요.
+          <div class="copy"><code id="page"></code><button type="button" data-copy="page">복사</button></div>
+        </li>
+        <li id="dev"></li>
+        <li id="load"></li>
+        <li>
+          창 아래 <b>폴더</b> 칸에 아래 경로를 붙여 넣고 <b>폴더 선택</b>을 누르세요. 경로는 이미 복사해 두었습니다.
+          <div class="copy"><code id="dir"></code><button type="button" data-copy="dir">복사</button></div>
+        </li>
+      </ol>
+      <p class="note">
+        목록에 <b>MoruDesk 브라우저 연결</b>이 보이면 끝입니다. 이 탭은 닫아도 됩니다.<br />
+        확장은 MoruDesk 업데이트 때 함께 새 버전이 됩니다. 위 폴더는 지우거나 옮기지 마세요.<br />
+        예전에 추가한 <b>OpenCode Browse</b> 확장이 있으면 이제 쓰지 않으니 같은 화면에서 삭제해 주세요.
+      </p>
+    </main>
+    <script>
+      const query = new URLSearchParams(location.search)
+      const edge = query.get("b") === "edge"
+      document.getElementById("page").textContent = edge ? "edge://extensions" : "chrome://extensions"
+      document.getElementById("dir").textContent = query.get("dir") || "%LOCALAPPDATA%\\MoruDesk\\browser-extension"
+      document.getElementById("dev").innerHTML = edge
+        ? "왼쪽 아래 <b>개발자 모드</b>를 켜세요."
+        : "오른쪽 위 <b>개발자 모드</b>를 켜세요."
+      document.getElementById("load").innerHTML = edge
+        ? "위에 생긴 <b>압축 풀린 파일 로드</b>를 누르세요."
+        : "왼쪽 위에 생긴 <b>압축해제된 확장 프로그램 로드</b>를 누르세요."
+      for (const button of document.querySelectorAll("[data-copy]")) {
+        button.addEventListener("click", async () => {
+          const text = document.getElementById(button.dataset.copy).textContent
+          try {
+            await navigator.clipboard.writeText(text)
+            button.textContent = "복사됨"
+          } catch {
+            getSelection().selectAllChildren(document.getElementById(button.dataset.copy))
+            button.textContent = "Ctrl+C"
+          }
+          setTimeout(() => (button.textContent = "복사"), 1500)
+        })
+      }
+    </script>
+  </body>
+</html>

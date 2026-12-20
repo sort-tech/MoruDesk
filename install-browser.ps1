@@ -6,9 +6,12 @@
   오픈소스 browse(https://github.com/anomalyco/browse, MIT)를 설치하고 연결합니다.
   1) browse 프로그램을 %USERPROFILE%\.local\bin 에 설치 (정해 둔 버전만, 받은 파일의 SHA-256 확인, 자동 업데이트 끔)
   2) opencode.json 에 MCP 서버 browse 로 등록
-  3) 크롬(없으면 Edge)으로 확장 페이지를 열고, 사용자가 확장을 추가하면 연결
+  3) MoruDesk 브라우저 연결 확장(browse 확장을 MoruDesk 이름으로 바꾼 것)을 %LOCALAPPDATA%\MoruDesk\browser-extension 에
+     두고, 크롬(없으면 Edge)에 안내 페이지를 열어 사용자가 그 폴더를 한 번 추가하면 연결
 
-  확장 추가는 브라우저가 사용자에게만 허용하므로 직접 눌러야 합니다.
+  확장은 스토어에 없는 폴더 확장이라 브라우저가 사용자에게만 추가를 허용합니다. 처음 한 번만 직접 추가하면 되고,
+  그 뒤에는 MoruDesk 가 업데이트 때 폴더를 새 버전으로 바꿉니다(브라우저를 다시 켜면 반영).
+  확장 폴더는 앱의 resources\browser-control\extension 에 있습니다 (저장소의 browser-extension\build.py 로 만듦).
   인터넷에서 받을 수 없는 PC 는 아래 $File 을 이 스크립트 옆에 두면 그 파일을 씁니다.
 
 .EXAMPLE
@@ -18,7 +21,7 @@
 [CmdletBinding()]
 param(
   [switch]$Remove,
-  [int]$WaitMinutes = 5   # 확장을 추가할 때까지 기다리는 시간
+  [int]$WaitMinutes = 10   # 확장을 추가할 때까지 기다리는 시간
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,15 +30,24 @@ function Step($m) { Write-Host "`n==> $m" -ForegroundColor Cyan }
 function Ok($m)   { Write-Host "    $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "    $m" -ForegroundColor Yellow }
 
-# 버전을 올릴 때는 두 값을 함께 바꾼다. baseline 은 AVX2 가 없는 PC 에서도 돈다.
-$Version = '0.4.0'
-$Sha256  = '5d0cc85fdccf51a47eceb16ccda00f9551fe42d521f5e124c08835bc215fea62'
+# 버전을 올릴 때는 두 값과 browser-extension\build.py 의 확장 버전을 함께 바꾼다. baseline 은 AVX2 가 없는 PC 에서도 돈다.
+$Version = '0.5.1'
+$Sha256  = 'cbae30a806677d28acf0b61d07b611cd643ea57873cbc87242b1518e277e30d6'
 $File    = "browse-windows-x64-baseline-$Version.tgz"
 $Url     = "https://registry.npmjs.org/@opencode/browse-windows-x64-baseline/-/$File"
-$StoreId = 'mfnicocicmmlkpjnaffgihfjhdgjkdjg'
-$Store   = "https://chromewebstore.google.com/detail/$StoreId"
 $Bin     = Join-Path $env:USERPROFILE '.local\bin'
 $Exe     = Join-Path $Bin 'browse.exe'
+
+# MoruDesk 브라우저 연결 확장. ID 는 manifest 의 공개키로 정해져 어느 PC 에서나 같다 (browser-extension\build.py).
+$ExtId     = 'kaphjpleglnogppghlofghngmenphkbb'
+$OldExtId  = 'mfnicocicmmlkpjnaffgihfjhdgjkdjg'   # 예전에 쓰던 Chrome 웹 스토어의 OpenCode Browse
+$ExtSource = Join-Path $PSScriptRoot 'extension'
+$ExtDir    = Join-Path $env:LOCALAPPDATA 'MoruDesk\browser-extension'
+$Guide     = Join-Path $PSScriptRoot 'guide.html'
+
+# browse 는 이 값의 확장만 받아들이고 짝짓기 페이지도 이 확장으로 연다. 이 스크립트가 부르는 browse 와 중계는 물론,
+# 나중에 MoruDesk 가 띄우는 browse 도 이어받도록 사용자 환경 변수로도 둔다 (앱도 시작할 때 넣는다).
+$env:OPENCODE_BROWSER_STORE_ID = $ExtId
 
 # browse 는 뒤에서 도는 중계 프로그램을 띄우고 그것이 출력 통로를 물려받는다. 파이프로 받으면 끝나지 않으므로 파일로 받는다.
 function Invoke-Browse([string[]]$Argv, [int]$TimeoutSec = 60) {
@@ -52,10 +64,13 @@ function Invoke-Browse([string[]]$Argv, [int]$TimeoutSec = 60) {
 
 if ($Remove) {
   Step '브라우저 제어 제거'
-  if (-not (Test-Path -LiteralPath $Exe)) { Ok '설치되어 있지 않습니다'; return }
-  $r = Invoke-Browse @('uninstall')
-  if ($r.code -ne 0) { throw "제거하지 못했습니다: $($r.text)" }
-  Ok '제거했습니다. 브라우저의 확장 프로그램 화면에서 browse 도 지우고, MoruDesk 를 다시 켜 주세요.'
+  if (Test-Path -LiteralPath $Exe) {
+    $r = Invoke-Browse @('uninstall')
+    if ($r.code -ne 0) { throw "제거하지 못했습니다: $($r.text)" }
+  }
+  Remove-Item -LiteralPath $ExtDir -Recurse -Force -ErrorAction SilentlyContinue
+  [Environment]::SetEnvironmentVariable('OPENCODE_BROWSER_STORE_ID', $null, 'User')
+  Ok '제거했습니다. 브라우저의 확장 프로그램 화면에서 MoruDesk 브라우저 연결도 삭제하고, MoruDesk 를 다시 켜 주세요.'
   return
 }
 
@@ -94,26 +109,55 @@ if ($have -and $have -ge [version]$Version) {
 }
 
 # ---------------------------------------------------------------- 2. MoruDesk 에 등록
+[Environment]::SetEnvironmentVariable('OPENCODE_BROWSER_STORE_ID', $ExtId, 'User')
 $r = Invoke-Browse @('install', '--agent', 'opencode', '--no-open', '--no-wait', '--no-modify-path')
 if ($r.code -ne 0) { throw "MoruDesk 설정에 등록하지 못했습니다: $($r.text)" }
+# 이미 돌던 중계는 예전 환경으로 떠 있을 수 있다: 이 환경으로 다시 띄운다 (열린 탭은 그대로)
+$null = Invoke-Browse @('restart') 30
 Ok 'MoruDesk 에 등록했습니다'
 
 # ---------------------------------------------------------------- 3. 브라우저 확장
 Step '브라우저 확장 연결'
+if (-not (Test-Path -LiteralPath (Join-Path $ExtSource 'manifest.json'))) { throw "확장 폴더가 없습니다: $ExtSource" }
+# 브라우저는 이 폴더를 그대로 읽는다. 버전이 다를 때만 바꾼다 (MoruDesk 도 시작할 때 같은 일을 한다).
+function Get-ExtVersion($dir) { try { (Get-Content -LiteralPath (Join-Path $dir 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { $null } }
+$extVersion = Get-ExtVersion $ExtSource
+if ((Get-ExtVersion $ExtDir) -ne $extVersion) {
+  if (Test-Path -LiteralPath $ExtDir) { Get-ChildItem -LiteralPath $ExtDir -Force | Remove-Item -Recurse -Force }
+  else { New-Item -ItemType Directory -Force $ExtDir | Out-Null }
+  Copy-Item -Path (Join-Path $ExtSource '*') -Destination $ExtDir -Recurse -Force
+}
+Ok "확장 폴더: $ExtDir ($extVersion)"
+
 $browsers = @(
-  @{ name = '크롬'; data = "$env:LOCALAPPDATA\Google\Chrome\User Data"; path = 'Google\Chrome\Application\chrome.exe' },
-  @{ name = 'Edge'; data = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"; path = 'Microsoft\Edge\Application\msedge.exe' }
+  @{ name = '크롬'; key = 'chrome'; data = "$env:LOCALAPPDATA\Google\Chrome\User Data"; path = 'Google\Chrome\Application\chrome.exe' },
+  @{ name = 'Edge'; key = 'edge'; data = "$env:LOCALAPPDATA\Microsoft\Edge\User Data"; path = 'Microsoft\Edge\Application\msedge.exe' }
 )
 function Find-Browser($b) {
   foreach ($root in $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) {
     if ($root -and (Test-Path -LiteralPath (Join-Path $root $b.path))) { return (Join-Path $root $b.path) }
   }
 }
-# browse 가 확장을 찾는 곳과 같은 파일을 본다. 폴더만 보면 browse 가 아직 못 찾아 기본 브라우저로 설치 페이지를 또 연다.
-function Test-Extension {
+# 각 프로필의 설정 파일에서 확장을 찾는다. 지운 확장도 "<ID>":{...} 흔적이 남으므로, 설치된 확장에만 있는 "path" 를 본다.
+function Test-Installed([string]$Text, [string]$Id) {
+  $i = 0
+  while (($i = $Text.IndexOf("`"$Id`":{", $i)) -ge 0) {
+    $start = $i + $Id.Length + 3; $depth = 0; $quoted = $false; $escaped = $false; $k = $start
+    for (; $k -lt $Text.Length; $k++) {
+      $c = $Text[$k]
+      if ($quoted) { if ($escaped) { $escaped = $false } elseif ($c -eq '\') { $escaped = $true } elseif ($c -eq '"') { $quoted = $false }; continue }
+      if ($c -eq '"') { $quoted = $true } elseif ($c -eq '{') { $depth++ } elseif ($c -eq '}') { $depth--; if ($depth -eq 0) { break } }
+    }
+    if ($Text.Substring($start, $k - $start).Contains('"path":"')) { return $true }
+    $i = $k
+  }
+  return $false
+}
+function Test-Extension([string]$Id = $ExtId) {
   foreach ($b in $browsers) {
     foreach ($f in Get-ChildItem -Path "$($b.data)\*\Secure Preferences", "$($b.data)\*\Preferences" -File -ErrorAction SilentlyContinue) {
-      if (Select-String -LiteralPath $f.FullName -SimpleMatch "`"$StoreId`":{" -Quiet -ErrorAction SilentlyContinue) { return $true }
+      $text = try { [IO.File]::ReadAllText($f.FullName) } catch { '' }
+      if (Test-Installed $text $Id) { return $true }
     }
   }
   return $false
@@ -126,8 +170,12 @@ if (Test-Connected) { Ok '이미 연결되어 있습니다'; return }
 if (-not (Test-Extension)) {
   $use = $browsers | Where-Object { Find-Browser $_ } | Select-Object -First 1
   if (-not $use) { Warn "크롬이나 Edge 를 찾지 못했습니다. 설치한 뒤 install-browser.cmd 를 다시 실행하세요."; return }
-  Start-Process (Find-Browser $use) -ArgumentList $Store
-  Write-Host "    $($use.name) 창에 열린 페이지에서 browse 확장을 추가해 주세요 (Chrome에 추가 → 확장 프로그램 추가)."
+  # 브라우저 내부 화면(chrome://extensions)은 밖에서 열 수 없어서, 방법을 적은 안내 페이지를 연다.
+  $page = ([uri]$Guide).AbsoluteUri + '?b=' + $use.key + '&dir=' + [uri]::EscapeDataString($ExtDir)
+  try { Set-Clipboard -Value $ExtDir } catch { }
+  Start-Process (Find-Browser $use) -ArgumentList $page
+  Write-Host "    $($use.name) 에 열린 안내대로 MoruDesk 브라우저 연결 확장을 추가해 주세요."
+  Write-Host "    (확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 이 폴더 선택: $ExtDir)"
   Write-Host "    추가하면 자동으로 이어집니다. $WaitMinutes 분 동안 기다립니다."
   $until = (Get-Date).AddMinutes($WaitMinutes)
   while (-not (Test-Extension)) {
@@ -139,5 +187,6 @@ $null = Invoke-Browse @('install', '--agent', 'opencode', '--no-modify-path', '-
 # 전에 연결했던 브라우저는 browse 가 바로 끝내고, 확장이 30초 안에 스스로 다시 붙는다
 $until = (Get-Date).AddSeconds(40)
 while (-not (Test-Connected) -and (Get-Date) -lt $until) { Start-Sleep -Seconds 2 }
+if (Test-Extension $OldExtId) { Warn '예전 OpenCode Browse 확장은 이제 쓰지 않습니다. 브라우저의 확장 프로그램 화면에서 삭제해 주세요.' }
 if (Test-Connected) { Ok '연결되었습니다. MoruDesk 를 다시 켠 뒤 "크롬으로 ○○ 사이트를 열어 정리해줘"처럼 시켜 보세요.' }
 else { Warn '확장은 있지만 연결되지 않았습니다. 브라우저를 켠 채로 install-browser.cmd 를 다시 실행해 주세요.' }

@@ -8,6 +8,11 @@ Apache License, Version 2.0, and stay available under it.
 This product includes software developed by the OpenCode project
 (https://github.com/anomalyco/opencode). The patches in app/patches/ modify
 OpenCode source code, and the desktop app built from them contains OpenCode.
+
+The MoruDesk browser extension (browser-extension/) is built from the browse
+extension (https://github.com/anomalyco/browse), by the same authors under the
+same MIT License (browser-extension/LICENSE-browse.txt, shipped in the extension).
+
 OpenCode is licensed under the MIT License, reproduced below:
 
 --------------------------------------------------------------------------------

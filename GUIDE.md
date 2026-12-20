@@ -297,6 +297,7 @@ PATH 는 새로 실행한 프로그램부터 적용됩니다. 설치 때 OpenCod
 ```
 install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
 install-browser.ps1       브라우저 제어(선택): browse 설치, opencode.json 등록, 크롬·Edge 확장 연결. 앱에 들어가 설치 버튼이 실행함. 버전을 올릴 때는 $Version 과 $Sha256 을 함께 바꿈
+browser-extension/        MoruDesk 브라우저 연결 확장: build.py 가 browse 확장(MIT)을 받아 이름·아이콘을 바꿔 폴더로 만듦(CI 가 앱에 넣음). 버전은 install-browser.ps1 의 browse 와 같이 올림
 update-config.ps1         config\ 자동 업데이트
 runtime\                  휴대용 파이썬 묶음 만들기 (build-python.sh, requirements.txt)
 config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더로 복사됨

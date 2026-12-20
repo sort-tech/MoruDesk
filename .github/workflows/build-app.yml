@@ -111,6 +111,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/browser-control"
           cp install-browser.ps1 "$RUNNER_TEMP/browser-control/"
+          # The MoruDesk browser extension (browse's, renamed) and the page that shows how to add it.
+          python browser-extension/build.py "$RUNNER_TEMP/browser-control"
           echo "MORUDESK_BROWSER_CONTROL_DIR=$(cygpath -w "$RUNNER_TEMP/browser-control")" >> "$GITHUB_ENV"
 
       - uses: oven-sh/setup-bun@v2
@@ -170,7 +172,11 @@ jobs:
           find "$r" -type f | sed "s|$r/||" | sort
 
       - name: Check browser control is in the app
-        run: cmp install-browser.ps1 "$RUNNER_TEMP/app/resources/browser-control/install-browser.ps1"
+        run: |
+          b="$RUNNER_TEMP/app/resources/browser-control"
+          cmp install-browser.ps1 "$b/install-browser.ps1"
+          test -f "$b/guide.html"
+          grep -q '"name": "MoruDesk' "$b/extension/manifest.json"
 
       - name: Check the update files are there
         # Installed apps update from latest.yml in the newest release; a release without it stops every update.

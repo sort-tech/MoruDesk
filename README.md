@@ -36,14 +36,14 @@ Image, video and speech features work only when the gateway has such models. To 
 ## Browser control (optional)
 MoruDesk works on websites for you (opens, reads, clicks, types) in **your own Chrome or Edge**, with your logins. It uses the open source [browse](https://github.com/anomalyco/browse) (MIT). MoruDesk is installed without it; add it when you need it (MoruDesk 1.0.9 or newer on Windows).
 1. Ask for something in your browser, such as "open my mail in Chrome", and press **Install** above the message box. The same button is in Settings → Browser, until browser control is set up.
-2. Add the **browse** extension on the page that opens in Chrome (or Edge when there is no Chrome). It connects by itself.
+2. Add the **MoruDesk browser extension** once, as the page that opens in Chrome (or Edge when there is no Chrome) shows: Extensions, Developer mode, Load unpacked, then the folder `%LOCALAPPDATA%\MoruDesk\browser-extension`. It connects by itself, and MoruDesk updates bring its new versions (the browser picks them up when it restarts).
 3. Send your request again.
 
 - What the AI reads on a page is sent to the model server, and what it submits is really submitted with your account. The Ask first, Accept edits and Plan modes ask before clicking, typing or submitting on a page (opening and reading pages does not ask); **the Auto mode does not ask.** If that worries you, make a separate Chrome profile and add the extension there.
 - A pinned version of the program is downloaded from npm, checked, and put in `%USERPROFILE%\.local\bin`, with automatic updates off.
 - The program is not code signed, so Smart App Control or a company policy may block it.
-- The button needs the internet: a PC that cannot reach npm and the Chrome Web Store is told so instead.
-- Remove: download [install-browser.ps1](install-browser.ps1) from this repository and run `powershell -ExecutionPolicy Bypass -File install-browser.ps1 -Remove`, then delete the browse extension in the browser.
+- The button needs the internet: a PC that cannot reach npm is told so instead.
+- Remove: download [install-browser.ps1](install-browser.ps1) from this repository and run `powershell -ExecutionPolicy Bypass -File install-browser.ps1 -Remove`, then delete the MoruDesk browser extension in the browser. The OpenCode Browse extension added by older versions is no longer used and can go too.
 
 ## Updates
 - **PCs with the MoruDesk app:** the app's auto-update also updates the config and Python. The daily update task is not used.
