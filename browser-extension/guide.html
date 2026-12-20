@@ -32,15 +32,15 @@
       <p class="lead">처음 한 번만 하면 됩니다. 끝나면 MoruDesk 가 알아서 연결합니다.</p>
       <ol>
         <li>
-          주소창에 아래 주소를 붙여 넣고 Enter 를 누르세요.
+          <b>새 탭</b>(Ctrl+T)을 열고 주소창에 아래 주소를 붙여 넣은 뒤 Enter 를 누르세요. 이 안내 탭은 그대로 두세요.
           <div class="copy"><code id="page"></code><button type="button" data-copy="page">복사</button></div>
         </li>
         <li id="dev"></li>
-        <li id="load"></li>
         <li>
-          창 아래 <b>폴더</b> 칸에 아래 경로를 붙여 넣고 <b>폴더 선택</b>을 누르세요. 경로는 이미 복사해 두었습니다.
+          이 안내 탭으로 돌아와 아래 경로를 복사하세요.
           <div class="copy"><code id="dir"></code><button type="button" data-copy="dir">복사</button></div>
         </li>
+        <li id="load"></li>
       </ol>
       <p class="note">
         목록에 <b>MoruDesk 브라우저 연결</b>이 보이면 끝입니다. 이 탭은 닫아도 됩니다.<br />
@@ -54,11 +54,11 @@
       document.getElementById("page").textContent = edge ? "edge://extensions" : "chrome://extensions"
       document.getElementById("dir").textContent = query.get("dir") || "%LOCALAPPDATA%\\MoruDesk\\browser-extension"
       document.getElementById("dev").innerHTML = edge
-        ? "왼쪽 아래 <b>개발자 모드</b>를 켜세요."
-        : "오른쪽 위 <b>개발자 모드</b>를 켜세요."
+        ? "열린 확장 화면 왼쪽 아래 <b>개발자 모드</b>를 켜세요."
+        : "열린 확장 프로그램 화면 오른쪽 위 <b>개발자 모드</b>를 켜세요."
       document.getElementById("load").innerHTML = edge
-        ? "위에 생긴 <b>압축 풀린 파일 로드</b>를 누르세요."
-        : "왼쪽 위에 생긴 <b>압축해제된 확장 프로그램 로드</b>를 누르세요."
+        ? "확장 탭에서 위에 생긴 <b>압축 풀린 파일 로드</b>를 누르고, 열린 창 아래 <b>폴더</b> 칸에 붙여 넣은 뒤(Ctrl+V) <b>폴더 선택</b>을 누르세요."
+        : "확장 프로그램 탭에서 왼쪽 위에 생긴 <b>압축해제된 확장 프로그램 로드</b>를 누르고, 열린 창 아래 <b>폴더</b> 칸에 붙여 넣은 뒤(Ctrl+V) <b>폴더 선택</b>을 누르세요."
       for (const button of document.querySelectorAll("[data-copy]")) {
         button.addEventListener("click", async () => {
           const text = document.getElementById(button.dataset.copy).textContent

@@ -172,10 +172,9 @@ if (-not (Test-Extension)) {
   if (-not $use) { Warn "크롬이나 Edge 를 찾지 못했습니다. 설치한 뒤 install-browser.cmd 를 다시 실행하세요."; return }
   # 브라우저 내부 화면(chrome://extensions)은 밖에서 열 수 없어서, 방법을 적은 안내 페이지를 연다.
   $page = ([uri]$Guide).AbsoluteUri + '?b=' + $use.key + '&dir=' + [uri]::EscapeDataString($ExtDir)
-  try { Set-Clipboard -Value $ExtDir } catch { }
   Start-Process (Find-Browser $use) -ArgumentList $page
   Write-Host "    $($use.name) 에 열린 안내대로 MoruDesk 브라우저 연결 확장을 추가해 주세요."
-  Write-Host "    (확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 이 폴더 선택: $ExtDir)"
+  Write-Host "    (새 탭에서 확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 이 폴더 선택: $ExtDir)"
   Write-Host "    추가하면 자동으로 이어집니다. $WaitMinutes 분 동안 기다립니다."
   $until = (Get-Date).AddMinutes($WaitMinutes)
   while (-not (Test-Extension)) {

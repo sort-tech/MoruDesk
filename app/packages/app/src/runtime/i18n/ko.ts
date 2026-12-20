@@ -276,7 +276,7 @@ export const dict = {
   "morudesk.browserControl.offline": "이 PC에서는 설치에 필요한 사이트(npm)에 접속되지 않습니다. 인터넷이 연결되었을 때 설치할 수 있습니다.",
   "morudesk.browserControl.extension": "설치되어 있지만 브라우저에 MoruDesk 브라우저 연결 확장이 없습니다.",
   "morudesk.browserControl.installing": "설치하고 있습니다…",
-  "morudesk.browserControl.adding": "브라우저에 열린 안내대로 MoruDesk 브라우저 연결 확장을 한 번 추가해 주세요. (확장 화면 → 개발자 모드 → 압축해제된 확장 프로그램 로드 → 폴더 선택)",
+  "morudesk.browserControl.adding": "브라우저에 열린 안내대로 MoruDesk 브라우저 연결 확장을 한 번 추가해 주세요. (새 탭에서 확장 화면 → 개발자 모드 → 경로 복사 → 압축해제된 확장 프로그램 로드 → 폴더 붙여넣기)",
   "morudesk.browserControl.failed": "설치하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.",
   "morudesk.browserControl.install": "설치",
   "morudesk.browserControl.connect": "확장 연결",
