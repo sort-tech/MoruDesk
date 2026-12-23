@@ -1507,7 +1507,7 @@ test.describe("background work", () => {
 })
 
 test.describe("compaction", () => {
-  test("renders compaction progress, summary, and outcome in order", async ({ page }) => {
+  test("hides a manual compaction's summary while it runs and after it ends", async ({ page }) => {
     const timeline = await setupTimeline(page, {
       settings: { timelineDetail: { ...detailed, notices: { placement: "separate" } } },
       sessionMessages: [user, completed],
@@ -1516,30 +1516,14 @@ test.describe("compaction", () => {
 
     await timeline.send(compactionStarted({ sessionID, reason: "manual", recent: "" }))
     const compaction = page.locator('[data-component="session-compaction-message"]')
-    await expect(compaction.getByText("Session compaction started", { exact: true })).toBeVisible()
-    await expect(compaction.getByRole("status").getByLabel("Compacting", { exact: true })).toBeVisible()
-    await expect(compaction.locator('[data-component="text-shimmer"]')).toHaveAttribute("data-active", "true")
-    await expect(compaction.getByText("Session compacted", { exact: true })).toHaveCount(0)
+    const divider = compaction.locator('[data-slot="session-compaction-divider"]')
+    await expect(divider).toHaveAttribute("data-state", "running")
+    await expect(divider).toHaveAccessibleName("Compacting")
     await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible()
     await expect(page.locator('[data-component="session-working"]')).toHaveCount(0)
 
-    await page.setViewportSize({ width: 480, height: 900 })
-    await expect(compaction.getByText("Session compaction started", { exact: true })).toBeInViewport()
-
     await timeline.send(compactionDelta({ sessionID, text: "## Checkpoint\n\nStreamed implementation details." }))
-    await expect(compaction.getByRole("heading", { name: "Checkpoint" })).toBeVisible()
-    await expect(compaction).toContainText("Streamed implementation details.")
-    const running = compaction.getByRole("status").getByLabel("Compacting", { exact: true })
-    await expect(running).toBeVisible()
-    await expect
-      .poll(async () => {
-        const summary = await compaction.locator('[data-component="text-part"]').boundingBox()
-        const status = await running.boundingBox()
-
-        return !!summary && !!status && status.y >= summary.y + summary.height
-      })
-      .toBe(true)
-    await expect(compaction.getByText("Session compacted", { exact: true })).toHaveCount(0)
+    await expect(compaction).not.toContainText("Streamed implementation details.")
 
     await timeline.send(
       compactionEnded({
@@ -1549,21 +1533,14 @@ test.describe("compaction", () => {
         recent: "",
       }),
     )
-    await expect(compaction).toContainText("Final implementation details.")
-    await expect(compaction).not.toContainText("Streamed implementation details.")
-    await expect(compaction.getByText("Session compaction started", { exact: true })).toBeVisible()
-    await expect(compaction.getByText("Session compacted", { exact: true })).toBeVisible()
-    await expect
-      .poll(async () => {
-        const summary = await compaction.locator('[data-component="text-part"]').boundingBox()
-        const done = await compaction.getByText("Session compacted", { exact: true }).boundingBox()
-
-        return !!summary && !!done && done.y >= summary.y + summary.height
-      })
-      .toBe(true)
-    await expect(compaction.getByRole("status")).toHaveCount(0)
+    await expect(divider).toHaveAttribute("data-state", "done")
+    await expect(divider).toHaveAccessibleName("Compacted")
+    await expect(compaction).not.toContainText("Final implementation details.")
     await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible()
     await expect(page.locator('[data-component="session-working"]')).toBeVisible()
+
+    await divider.click()
+    await expect(compaction).toContainText("Final implementation details.")
   })
 
   test("shows an automatic compaction as one quiet divider", async ({ page }) => {
@@ -1636,14 +1613,12 @@ test.describe("compaction", () => {
         await expect(compactions).toHaveCount(index + 1)
         const compaction = compactions.nth(index)
 
-        // An automatic compaction runs as one quiet divider; a manual one streams its summary.
-        if (outcome.reason === "auto")
-          await expect(compaction.locator('[data-slot="session-compaction-divider"]')).toHaveAttribute(
-            "data-state",
-            "running",
-          )
-
-        if (outcome.reason === "manual") await expect(compaction).toContainText(outcome.partial)
+        // Automatic or manual, a compaction runs as one quiet divider that keeps its summary hidden.
+        await expect(compaction.locator('[data-slot="session-compaction-divider"]')).toHaveAttribute(
+          "data-state",
+          "running",
+        )
+        await expect(compaction).not.toContainText(outcome.partial)
 
         if (name === "interrupted") {
           const request = page.waitForRequest(

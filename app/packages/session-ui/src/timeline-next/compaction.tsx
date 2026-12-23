@@ -2,7 +2,6 @@ import type { SessionMessageCompaction } from "@opencode/client/promise"
 import { Card } from "@opencode/ui/card"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js"
-import { BasicTool } from "../components/basic-tool"
 import { LinkedText } from "../components/linked-text"
 import {
   createCompactionEntranceState,
@@ -29,8 +28,8 @@ export function CompactionQueued() {
 
 /**
  * A compaction, drawn with the timeline's own dividers: as tall as their text, with a plain line, spaced like the rows
- * around them. An automatic one is one quiet divider instead. A failed one has no summary to open, so it draws only the
- * divider saying how it ended.
+ * around them. MoruDesk: a manual one is the same quiet divider as an automatic one, so its summary is never written out
+ * in the conversation. A failed one has no summary to open, so it draws only the divider saying how it ended.
  */
 export function CompactionMessage(props: { message: SessionMessageCompaction; error: string }) {
   const i18n = useI18n()
@@ -64,10 +63,7 @@ export function CompactionMessage(props: { message: SessionMessageCompaction; er
   }
 
   const outcome = () => {
-    if (props.message.status !== "failed")
-      return props.message.status === "completed" && props.message.native?.messages
-        ? "ui.messagePart.providerCompaction"
-        : "ui.messagePart.compaction"
+    if (props.message.status !== "failed") return "ui.messagePart.compaction"
 
     if (props.message.error.type === "aborted") return "ui.messagePart.compaction.cancelled"
 
@@ -80,7 +76,7 @@ export function CompactionMessage(props: { message: SessionMessageCompaction; er
 
   return (
     <Show
-      when={props.message.reason === "manual" || props.message.status === "failed"}
+      when={props.message.status === "failed"}
       fallback={
         <QuietCompaction
           id={props.message.id}
@@ -92,34 +88,7 @@ export function CompactionMessage(props: { message: SessionMessageCompaction; er
       }
     >
       <div data-component="session-compaction-message" class="flex flex-col gap-[var(--timeline-gap-m)]">
-        <Show when={props.message.status !== "failed"}>
-          <Separator label={i18n.t("ui.messagePart.compaction.started")} />
-        </Show>
-        <Show when={summary().trim()}>
-          <div data-component="text-part" data-timeline-part-id={props.message.id}>
-            <div data-slot="text-part-body">
-              <PacedMarkdown
-                text={summary()}
-                cacheKey={props.message.id}
-                streaming={props.message.status === "running"}
-              />
-            </div>
-          </div>
-        </Show>
-        <Show when={props.message.status === "running"}>
-          <div role="status">
-            <BasicTool
-              icon="archive"
-              trigger={{ title: i18n.t("ui.messagePart.compaction.running") }}
-              status="running"
-              locked
-              hideDetails
-            />
-          </div>
-        </Show>
-        <Show when={props.message.status !== "running"}>
-          <Separator label={label()} />
-        </Show>
+        <Separator label={label()} />
         <Show when={error()}>
           <Card variant="error" class="error-card">
             <LinkedText text={error()} />
@@ -131,8 +100,8 @@ export function CompactionMessage(props: { message: SessionMessageCompaction; er
 }
 
 /**
- * An automatic compaction, drawn as one divider that reads Compacting, then Compacted. Its height never changes, and
- * clicking it opens the summary.
+ * A compaction, drawn as one divider that reads Compacting, then Compacted. Its height never changes, and the summary
+ * stays hidden until the divider is clicked.
  */
 function QuietCompaction(props: { id: string; created: number; running: boolean; summary: string; usage: string }) {
   const i18n = useI18n()

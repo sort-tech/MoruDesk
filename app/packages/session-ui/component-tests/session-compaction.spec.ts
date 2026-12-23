@@ -187,14 +187,21 @@ test("keeps the space where a translated label splits", async ({ mount, page }) 
   expect(Math.abs(split - whole)).toBeLessThan(1)
 })
 
-test("keeps the full record for a manual compaction", async ({ mount }) => {
+test("hides a manual compaction's summary behind the same divider", async ({ mount }) => {
   const timeline = await mount(`${rows}--compaction-manual`)
   const message = timeline.locator('[data-component="session-compaction-message"]')
+  const divider = message.locator('[data-slot="session-compaction-divider"]')
+  const summary = "The Session timeline now consumes current nested assistant content."
 
-  await expect(message).not.toHaveAttribute("data-quiet")
-  await expect(message).toContainText("Session compaction started")
-  await expect(message).toContainText("The Session timeline now consumes current nested assistant content.")
-  await expect(message).toContainText("Session compacted · 11.9K in · 508 out")
+  await expect(message).toHaveAttribute("data-quiet", "")
+  await expect(divider).toHaveAccessibleName("Compacted")
+  await expect(divider).toHaveAttribute("aria-expanded", "false")
+  await expect(message).not.toContainText("Session compaction started")
+  await expect(message).not.toContainText(summary)
+
+  await divider.click()
+  await expect(message).toContainText(summary)
+  await expect(message).toContainText("11.9K in · 508 out")
 })
 
 test("shows only the failed divider and error for a failed automatic compaction", async ({ mount }) => {
