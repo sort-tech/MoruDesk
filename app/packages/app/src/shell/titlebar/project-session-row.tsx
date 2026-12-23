@@ -1,10 +1,12 @@
-import { createMemo, createSignal, onCleanup, Show, untrack, type JSX } from "solid-js"
+import { createMemo, createSignal, onCleanup, Show, untrack, useContext, type JSX } from "solid-js"
 import { useQueryClient } from "@tanstack/solid-query"
 import type { SessionInfo } from "@opencode/client/promise"
 import { ActivityRing } from "@opencode/ui/activity-ring"
 import { Button } from "@opencode/ui/button"
 import { useDialog, useDialogLayer } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitleGroup } from "@opencode/ui/dialog"
+import { Icon } from "@opencode/ui/icon"
+import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { Menu } from "@opencode/ui/menu"
 import { TextInput } from "@opencode/ui/text-input"
@@ -31,6 +33,7 @@ import {
 } from "./session-rename-dialog-machine"
 import type { Project } from "@/runtime/server/types"
 import { ProjectIcon } from "@/shell/layout/project-icon"
+import { PinActionsContext } from "./pins-context"
 import { MutedIcon } from "./tab-nav"
 import "./tab-nav.css"
 
@@ -70,6 +73,21 @@ export function ProjectSessionRow(props: {
   const rename = createSessionRenamer()
 
   const titleRegenerator = useSessionTitleRegenerator()
+
+  // MultiCode: as on an open tab's row, a … menu pins or deletes the session. A subagent is not pinned on its own.
+  const pinActions = useContext(PinActionsContext)
+  const pins = () => (props.session.parentID ? undefined : pinActions)
+  const pinRef = () => ({ server: props.server, sessionId: props.session.id })
+
+  const pinItem = () => (
+    <Show when={pins()}>
+      {(value) => (
+        <Menu.Item onSelect={() => (value().pinned(pinRef()) ? value().unpin(pinRef()) : value().pin(pinRef()))}>
+          {language.t(value().pinned(pinRef()) ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
+        </Menu.Item>
+      )}
+    </Show>
+  )
 
   const exportTarget = () => ({ server: props.server, sessionID: props.session.id })
 
@@ -133,7 +151,7 @@ export function ProjectSessionRow(props: {
     )
   }
 
-  return (
+  const row = () => (
     <Menu.Context modal={false}>
       <Menu.Context.Trigger
         as="button"
@@ -184,7 +202,7 @@ export function ProjectSessionRow(props: {
             </span>
           )}
         </Show>
-        <span class="flex size-4 shrink-0 items-center justify-center">
+        <span data-slot="project-session-status" class="flex size-4 shrink-0 items-center justify-center">
           <Show
             when={status.loading()}
             fallback={
@@ -232,6 +250,7 @@ export function ProjectSessionRow(props: {
           >
             {language.t("common.regenerateTitle")}
           </Menu.Item>
+          {pinItem()}
           <SessionReadMenuItem server={props.server} session={props.session} />
           <Menu.Separator />
           <SessionCopyMenu server={props.server} session={props.session} />
@@ -248,6 +267,33 @@ export function ProjectSessionRow(props: {
         </Menu.Context.Content>
       </Menu.Context.Portal>
     </Menu.Context>
+  )
+
+  return (
+    <Show when={pins()} fallback={row()}>
+      <div data-slot="project-session-row" class="group/session-row relative flex w-full shrink-0">
+        {row()}
+        <Menu modal={false} gutter={4} placement="bottom-start">
+          <Menu.Trigger
+            as={IconButton}
+            size="small"
+            variant="ghost-muted"
+            class="hover-reveal absolute inset-y-0 end-1 my-auto group-hover/session-row:opacity-100 focus-visible:opacity-100 data-[expanded]:opacity-100"
+            icon={<Icon name="outline-dots" />}
+            aria-label={language.t("common.moreOptions")}
+          />
+          <Menu.Portal>
+            <Menu.Content class="min-w-[140px]">
+              {pinItem()}
+              <Menu.Separator />
+              <Menu.Item disabled={!ctx()} onSelect={() => dialog.show(() => <DeleteDialog />)}>
+                {language.t("common.delete")}…
+              </Menu.Item>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu>
+      </div>
+    </Show>
   )
 }
 

@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { createEffect, createMemo, For, onCleanup, Show, type JSX } from "solid-js"
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useQueries } from "@tanstack/solid-query"
 import type { SessionInfo } from "@opencode/client/promise"
@@ -16,8 +16,10 @@ import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import type { Project } from "@/runtime/server/types"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { sessionStatus } from "@/shell/layout/project-avatar-state"
+import { withoutPinned } from "@/shell/tabs/pins"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { tabKey, useTabs, type SessionTab, type Tab } from "@/shell/tabs/tabs"
+import { PinnedArea, PinToggleItem, usePins } from "./pinned-area"
 import { ProjectSessionRow } from "./project-session-row"
 import { isSidebarSessionActivity, mergeSidebarSessions } from "./sidebar-sessions"
 import type { TabStripLeading, TabStripSection } from "./tab-strip"
@@ -115,7 +117,10 @@ export type SidebarStripGrouping = {
   leading?: TabStripLeading
 }
 
-/** The "Customize" vertical sidebar: open tabs and recent sessions from every server, grouped, sorted and filtered. */
+/**
+ * The "Customize" vertical sidebar: open tabs and recent sessions from every server, grouped, sorted and filtered.
+ * MultiCode: pinned sessions have a section of their own above them, which the grouping and filters leave alone.
+ */
 export function SidebarCustomized(props: {
   currentTab: Tab | undefined
   onNewSession: () => void
@@ -132,6 +137,10 @@ export function SidebarCustomized(props: {
   const tabs = useTabs()
 
   const actions = createProjectSessionActions()
+
+  const pins = usePins()
+
+  const [hints, setHints] = createSignal(false)
 
   createSidebarActivityListener()
 
@@ -297,7 +306,7 @@ export function SidebarCustomized(props: {
     return [...openRows, ...sessionRows]
   })
 
-  const result = createMemo(() => sidebarView(rows(), state()))
+  const result = createMemo(() => sidebarView(withoutPinned(rows(), pins.shown()), state()))
 
   const groups = createMemo(() => result().groups.flatMap((group) => [group, ...(group.children ?? [])]))
 
@@ -680,17 +689,43 @@ export function SidebarCustomized(props: {
   const isUnread = (row: Row) =>
     !!row.session && !!ctxOf(row.server)?.notification.session.unread(row.session.id, row.session)
 
+  const readableRows = () => [...rows().filter((row) => pins.shown().has(row.key)), ...visibleRows()]
+
   const markAllRead = () =>
-    visibleRows().forEach((row) => {
+    readableRows().forEach((row) => {
       if (row.session && isUnread(row)) ctxOf(row.server)?.notification.session.markViewed(row.session.id)
     })
 
-  const anyUnread = () => visibleRows().some(isUnread)
+  const anyUnread = () => readableRows().some(isUnread)
+
+  // The pinned rows come first in the number keys, though they sit above this section's header, outside the strip.
+  const leading = (): TabStripLeading | undefined =>
+    pins.visibleItems().length === 0
+      ? undefined
+      : {
+          content: undefined,
+          keys: pins.keys(),
+          unread: pins.unread,
+          navigate: pins.openKey,
+          onHints: setHints,
+        }
+
+  const tabMenu = (tab: SessionTab) => <PinToggleItem pin={{ server: tab.server, sessionId: tab.sessionId }} />
 
   const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.project.length
 
   return (
     <div data-slot="sidebar-customized" class="flex min-h-0 flex-1 flex-col [app-region:no-drag]">
+      <Show when={pins.visibleItems().length > 0}>
+        {/* Many pins scroll within their own part, so the sessions below always keep room. */}
+        <div
+          data-slot="sidebar-pinned"
+          data-shortcut-hints={hints() ? "" : undefined}
+          class="no-scrollbar max-h-[40%] shrink-0 overflow-x-hidden overflow-y-auto"
+        >
+          <PinnedArea orientation="vertical" quiet />
+        </div>
+      </Show>
       <div class="flex h-7 shrink-0 items-center gap-1.5 ps-2 pe-1">
         <span class="min-w-0 flex-1 truncate text-[13px] leading-[var(--line-height-compact)] font-medium text-v2-text-text-muted">
           {language.t("sidebar.view.sessions")}
@@ -716,7 +751,7 @@ export function SidebarCustomized(props: {
         />
       </div>
       <div class="flex min-h-0 flex-1 flex-col pt-1">
-        {props.children({ sections: sections(), tabFooter, tabLabel })}
+        {props.children({ sections: sections(), tabFooter, tabLabel, tabMenu, leading: leading() })}
         <Show when={filterCount() > 0 && !visibleRows().some((row) => !row.active)}>
           <div class="px-2 py-2 text-12-regular text-v2-text-text-faint">
             {language.t("sidebar.view.noMatch")}{" "}
