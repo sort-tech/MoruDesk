@@ -29,6 +29,7 @@ import { Token } from "../util/token.js"
 import { SessionCompactionBackground } from "./compaction-background.js"
 import { SessionCompactionSubagents } from "./compaction-subagents.js"
 import type { SessionContext } from "./context.js"
+import { ContextLimit } from "./context-limit.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
 import type { SessionMessage } from "./message.js"
@@ -288,6 +289,7 @@ export const layer = Layer.effect(
     const models = yield* SessionRunnerModel.Service
     const db = (yield* Database.Service).db
     const requests = yield* SessionModelRequest.Service
+    const contextLimits = yield* ContextLimit.Service
     const store = yield* SessionStore.Service
 
     const scope = yield* Scope.Scope
@@ -319,7 +321,10 @@ export const layer = Layer.effect(
               kind: "compaction",
               agent: agent.id,
             })
-            .pipe(Effect.orElseSucceed(() => undefined)))) ??
+            .pipe(
+              Effect.map(contextLimits.apply),
+              Effect.orElseSucceed(() => undefined),
+            ))) ??
         context.model
       const ceiling = calculateCeiling(model.limit, buffer)
       // An unknown window never triggers auto compaction, but the compaction request still needs a size to aim for.
@@ -339,6 +344,10 @@ export const layer = Layer.effect(
       if (trigger.reason === "auto") {
         const ceiling = calculateCeiling(context.model.limit, settings.buffer)
         if (!due(context, ceiling, trigger.estimate)) return { status: "skipped" }
+        // The window is a guess, and compacting for it would replace what the user just wrote by a summary. The server
+        // gets to say first whether it takes the prompt.
+        if (context.model.assumedWindow && losesPrompt(context, retention(settings, ceiling).prompt))
+          return { status: "skipped" }
         wasted = startsPast(context, ceiling) ? (ineffective.get(context.session.id) ?? 0) + 1 : 0
         if (wasted >= MAX_INEFFECTIVE) {
           // The user may change something before the next message, so that one starts over.
@@ -697,7 +706,7 @@ export const layer = Layer.effect(
       send: (request: LLMRequest, size?: Estimate) => Effect.Effect<Result, AIError | Failure>,
       shrink: {
         readonly fit: number
-        /** The largest `history` the window takes with room for a short summary. */
+        /** The largest request the window takes with room for a short summary. */
         readonly whole?: number
         readonly history: LLMRequest
         readonly measured?: Estimate
@@ -723,6 +732,10 @@ export const layer = Layer.effect(
       // takes it with room for a summary, and as text sized by the same count otherwise.
       const history = { measured: Math.ceil(estimateRequest(shrink.history) / counted), estimated: 0 }
       const historyFits = history.measured <= Math.max(target, shrink.whole ?? 0)
+      // So does the conversation with its tail: kept beside the summary, a tool output is cut to its first characters,
+      // and leaving that message out here would lose the rest of a file just read.
+      const allFits =
+        known !== undefined && known.measured + Math.ceil(known.estimated / counted) <= (shrink.whole ?? 0)
       target = Math.min(target, Math.floor(target * counted))
       let rejections = 0
       let rejected: number | undefined
@@ -733,7 +746,7 @@ export const layer = Layer.effect(
         const measured = rejections === 0 ? shrink.measured : undefined
         const unchanged = asText
           ? undefined
-          : (measured ? total(measured) : estimateRequest(prepared.request)) <= fit
+          : (measured && allFits) || (measured ? total(measured) : estimateRequest(prepared.request)) <= fit
             ? prepared.request
             : (measured ? historyFits : estimateRequest(shrink.history) <= target)
               ? shrink.history
@@ -1066,6 +1079,7 @@ export const node = makeLocationNode({
   deps: [
     Agent.node,
     Bus.node,
+    ContextLimit.node,
     Database.node,
     Flag.node,
     Job.node,
@@ -1161,6 +1175,13 @@ const withoutTail = (request: LLMRequest, from: SessionMessage.ID | undefined) =
   const index = from === undefined ? -1 : request.messages.findIndex((message) => message.id === from)
   if (index < 0) return request
   return { ...request, messages: request.messages.slice(0, index) }
+}
+
+/** Whether the newest prompt waits for an answer and is too long to be kept beside a summary. */
+const losesPrompt = (context: SessionContext.Loaded, keep: number) => {
+  const prompt = context.messages.slice(context.messages.findLastIndex((message) => message.type === "user"))
+  if (prompt[0]?.type !== "user" || prompt.some((message) => message.type === "assistant")) return false
+  return prompt.reduce((sum, message) => sum + Token.estimate(SessionRecentText.messageToText(message) ?? ""), 0) > keep
 }
 
 const recentStart = (
@@ -1264,7 +1285,7 @@ export const recentUserMessages = (
   return sendable.slice(oldestToDrop(sendable, estimateMessage, keep))
 }
 
-const total = (estimate: Estimate) => estimate.measured + estimate.estimated
+export const total = (estimate: Estimate) => estimate.measured + estimate.estimated
 
 export const estimateContext = (context: SessionContext.Loaded) => total(estimatePrompt(context))
 
@@ -1382,6 +1403,26 @@ const estimateRequest = (request: Pick<LLMRequest, "system" | "tools" | "message
   request.system.reduce((sum, part) => sum + Token.estimate(part.text), 0) +
   request.tools.reduce((sum, tool) => sum + estimateTool(tool), 0) +
   request.messages.reduce((sum, message) => sum + estimateMessage(message), 0)
+
+/** Estimated tokens of the text in a request, with its reasoning and its media also given apart. */
+export const requestSize = (request: Pick<LLMRequest, "system" | "tools" | "messages">): ContextLimit.Sent => {
+  const parts = request.messages.flatMap((message): ReadonlyArray<ContentPart> => message.content)
+  const media = parts.reduce((sum, part) => sum + estimatePartMedia(part), 0)
+  return {
+    text: estimateRequest(request) - media,
+    reasoning: parts.reduce((sum, part) => sum + (part.type === "reasoning" ? estimatePart(part) : 0), 0),
+    media,
+  }
+}
+
+const estimatePartMedia = (part: ContentPart): number => {
+  if (part.type === "media") return estimatePart(part)
+  if (part.type !== "tool-result" || part.result.type !== "content") return 0
+  return part.result.value.reduce(
+    (sum, content) => sum + (content.type === "text" ? 0 : estimateMedia(content.mime, content.uri.length)),
+    0,
+  )
+}
 
 /** Only what providers receive; `metadata` and `native` stay local. */
 const estimateTool = (tool: ToolEntry): number => {

@@ -143,11 +143,11 @@ const testLLM = Layer.unwrap(
 type ModelLimit = { readonly context: number; readonly input?: number; readonly output: number }
 const defaultModelLimit = { context: 200_000, output: 32_000 }
 const modelLimits = new Map<string, ModelLimit>()
-const testModel = (id: string, limit: ModelLimit = defaultModelLimit): LanguageModel => {
+const testModel = (id: string, limit: ModelLimit = defaultModelLimit, provider = "fake"): LanguageModel => {
   modelLimits.set(id, limit)
   return LanguageModel.make({
     id,
-    provider: "fake",
+    provider,
     api: OpenAIChat.api.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
   })
 }
@@ -162,6 +162,7 @@ const replacementModel = testModel("replacement")
 const compactModel = testModel("compact", { context: 4_000, output: 50 })
 const fullOutputModel = testModel("full-output", { context: 262_144, output: 262_144 })
 const unknownContextModel = testModel("unknown-context", { context: 0, output: 32_000 })
+const gatewayModel = testModel("gateway", { context: 0, output: 32_000 }, "litellm")
 const undersizedContextModel = testModel("undersized-context", { context: 1, output: 1_000 })
 const recoveryModel = testModel("recovery", { context: 200_000, output: 1_000 })
 const fittedOutputModel = testModel("fitted-output", { context: 100_000, output: 64_000 })
@@ -4401,6 +4402,66 @@ describe("SessionRunnerLLM", () => {
       { type: "compaction", summary: "## Objective\n- Recover unknown limit" },
       { type: "assistant", finish: "stop" },
     ])
+  })
+
+  scenario("compacts for the window a gateway's rejection names when nobody else gives one", function* (s) {
+    s.currentModel = gatewayModel
+    yield* s.llm.push(TestLLM.textWithUsage("Earlier answer", "gateway-first", 20_000))
+    yield* s.runPrompt("Earlier question")
+    // 65,536 is assumed, so 20k is no reason to compact yet.
+    expect(s.requests).toHaveLength(1)
+
+    yield* s.llm.push(
+      TestLLM.failAfter(
+        providerRejected({
+          message: "This model's maximum context length is 16384 tokens.",
+          classification: "context-overflow",
+        }),
+      ),
+      TestLLM.text("## Objective\n- Fit the gateway", "gateway-summary"),
+      TestLLM.textWithUsage("Recovered", "gateway-recovered", 15_000),
+    )
+    yield* s.runPrompt("Continue")
+    expect(s.requests).toHaveLength(4)
+    expect(s.requests[2].maxTokens).toBeLessThan(16_384)
+
+    // 15k is past what a 16,384 window compacts at, so the next turn compacts without another rejection.
+    yield* s.llm.push(
+      TestLLM.text("## Objective\n- Ahead of time", "gateway-again"),
+      TestLLM.text("Done", "gateway-done"),
+    )
+    yield* s.runPrompt("Once more")
+    expect(s.requests).toHaveLength(6)
+    expect(yield* s.context).toMatchObject([
+      { type: "compaction", reason: "auto", summary: "## Objective\n- Ahead of time" },
+      { type: "assistant", finish: "stop" },
+    ])
+  })
+
+  scenario("compacts once a gateway that nobody gave a window answers from part of the prompt", function* (s) {
+    s.currentModel = gatewayModel
+    yield* s.llm.push(TestLLM.textWithUsage("Earlier answer", "cut-first", 10_000))
+    yield* s.runPrompt("Earlier question")
+    // 18k tokens more, of which the provider counts 4k: it dropped the start.
+    yield* s.llm.push(TestLLM.textWithUsage("Cut answer", "cut-second", 14_000))
+    yield* s.runPrompt("가".repeat(18_000))
+    expect(s.requests).toHaveLength(2)
+
+    yield* s.llm.push(TestLLM.text("## Objective\n- After the cut", "cut-summary"), TestLLM.text("Done", "cut-done"))
+    yield* s.runPrompt("Continue")
+    expect(s.requests).toHaveLength(4)
+    expect(yield* s.context).toMatchObject([
+      { type: "compaction", reason: "auto", summary: "## Objective\n- After the cut" },
+      { type: "assistant", finish: "stop" },
+    ])
+  })
+
+  scenario("leaves a reply its room when the prompt fills a window that is only assumed", function* (s) {
+    s.currentModel = gatewayModel
+    yield* s.llm.push(TestLLM.textWithUsage("Read", "paste", 82_000))
+    yield* s.runPrompt("가".repeat(80_000))
+    expect(s.requests).toHaveLength(1)
+    expect(s.requests[0].maxTokens).toBe(32_000)
   })
 
   scenario("compacts before requesting an undersized configured context limit", function* (s) {

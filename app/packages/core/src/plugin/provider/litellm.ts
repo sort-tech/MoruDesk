@@ -89,7 +89,14 @@ export const make = createLocalProviderPlugin({
           .pipe(Effect.map((response) => chatModels(response.data.map((item) => ({ model_name: item.id }))))),
       ),
     ),
-  model: (item) => ({ id: item.id, tools: item.tools, vision: item.vision, context: item.context }),
+  // Without a length from the gateway or the config, the session works one out (see `ContextLimit`).
+  model: (item) => ({
+    id: item.id,
+    tools: item.tools,
+    vision: item.vision,
+    context: item.context,
+    unknownContext: true,
+  }),
   replaceConfigured: true,
 })
 

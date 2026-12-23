@@ -63,12 +63,15 @@ export function ModelDetails(props: {
                   <bdi>{props.provider}</bdi>
                 </dd>
               </div>
-              <div class="flex h-6 min-w-0 items-center gap-2 px-2">
-                <dt class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-faint">
-                  {language.t("model.tooltip.context.label")}
-                </dt>
-                <dd class="shrink-0">{props.model.limit.context.toLocaleString(language.intl())}</dd>
-              </div>
+              {/* MoruDesk: 0 is an unknown length, as for gateway models nobody gave one. */}
+              <Show when={props.model.limit.context > 0}>
+                <div class="flex h-6 min-w-0 items-center gap-2 px-2">
+                  <dt class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-faint">
+                    {language.t("model.tooltip.context.label")}
+                  </dt>
+                  <dd class="shrink-0">{props.model.limit.context.toLocaleString(language.intl())}</dd>
+                </div>
+              </Show>
             </dl>
             <Show when={props.usage}>
               {(usage) => (
@@ -152,14 +155,16 @@ export function ModelDetails(props: {
         classList={{ "border-t border-v2-border-border-muted": !props.standalone }}
       >
         <bdi class="block">
-          {language.t("model.details.summary", {
-            provider: props.provider,
-            context: new Intl.NumberFormat(language.intl(), {
-              notation: "compact",
-              maximumFractionDigits: 0,
-              roundingMode: "trunc",
-            }).format(props.model.limit.context),
-          })}
+          {props.model.limit.context > 0
+            ? language.t("model.details.summary", {
+                provider: props.provider,
+                context: new Intl.NumberFormat(language.intl(), {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                  roundingMode: "trunc",
+                }).format(props.model.limit.context),
+              })
+            : props.provider}
         </bdi>
         <Show when={summary()}>{(value) => <div>{value()}</div>}</Show>
       </div>
