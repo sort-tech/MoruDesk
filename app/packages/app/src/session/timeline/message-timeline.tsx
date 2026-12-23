@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, type Accessor, type JSX } from "solid-js"
+import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Predicate } from "effect"
 import { abort } from "@opencode/util/abort"
 import { createAnimatedPresence } from "@/runtime/animated-presence"
@@ -104,6 +105,8 @@ type MessageTimelineProps = {
   setPage?: (fn: (direction: 1 | -1) => void) => void
   reveal?: TimelineRouteReveal
   search?: JSX.Element
+  /** MoruDesk: a question the turn waits on, shown as the last thing in the conversation. */
+  request?: JSX.Element
 }
 
 export function MessageTimeline(props: MessageTimelineProps) {
@@ -220,6 +223,13 @@ function MessageTimelineView(
     return laneGap(projection.rows(), active, messageByID())
   })
 
+  // The tail below the rows has a set height, so it grows by what the request takes.
+  const [requestRef, setRequestRef] = createSignal<HTMLDivElement>()
+  const [requestHeight, setRequestHeight] = createSignal(0)
+  createResizeObserver(requestRef, (_, element) => {
+    if (element instanceof HTMLElement) setRequestHeight(element.offsetHeight)
+  })
+
   const virtualized = createTimelineVirtualizer({
     active: () => props.active !== false,
     sessionKey: () => `${server.key}/${props.data.sessionID()}`,
@@ -237,7 +247,7 @@ function MessageTimelineView(
     onContentResize: props.onContentResize,
     bottomInset: () => props.bottomInset ?? 0,
     // The status line's gap above it (--timeline-gap-* in timeline-next.css) past the old lane's 16px.
-    tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"],
+    tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"] + requestHeight(),
     setVisibleRef: props.setVisibleRef,
     onScheduleScrollState: props.onScheduleScrollState,
     onUserScroll: props.onUserScroll,
@@ -609,7 +619,19 @@ function MessageTimelineView(
 
   return (
     <VirtualizedTimeline
-      bottomSpacer={activity(() => !activityRow())}
+      bottomSpacer={
+        <>
+          {activity(() => !activityRow())}
+          <div
+            ref={setRequestRef}
+            data-slot="session-timeline-request"
+            class={turnPadding()}
+            classList={{ "min-w-0 w-full": true, "md:max-w-session md:mx-auto": props.centered }}
+          >
+            {props.request}
+          </div>
+        </>
+      }
       deferred={(row) => {
         if (!Predicate.isTagged(row, "AssistantPart") || row.group.type !== "part") return false
         const content = Timeline.resolveContent(messageByID().get(row.group.ref.messageID), row.group.ref.partID)

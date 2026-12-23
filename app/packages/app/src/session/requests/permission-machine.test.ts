@@ -51,6 +51,21 @@ describe("transitionPermissionReply", () => {
     expect(again.effects).toEqual([])
   })
 
+  test("a reject carries the user's words to the model", () => {
+    const [step] = replay([{ type: "decide", sessionID: "ses_1", decision: "reject", message: "다른 파일로 해줘" }])
+
+    expect(step.effects).toEqual([
+      {
+        type: "reply",
+        attempt: 1,
+        sessionID: "ses_1",
+        decision: "reject",
+        message: "다른 파일로 해줘",
+        timeoutMs: PERMISSION_REPLY_TIMEOUT_MS,
+      },
+    ])
+  })
+
   test("a second click while the reply is in flight sends nothing", () => {
     const state = responding(1)
     const result = transitionPermissionReply(state, decide("always"))

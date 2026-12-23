@@ -172,10 +172,42 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const placeholder = () => {
     if (mode() === "shell") return language.t("prompt.placeholder.shell", { example: "git status" })
 
+    const answer = adapter.kind === "active-session" ? adapter.answer?.placeholder() : undefined
+
+    if (answer) return answer
+
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
       return language.t("ui.promptInput.placeholder.followUp", { slash: "/", at: "@" })
 
     return language.t("ui.promptInput.placeholder.normal", { slash: "/", at: "@" })
+  }
+
+  // MoruDesk: sends what was typed as the answer to a question in the conversation. Commands, attachments and quotes
+  // say more than an answer can carry, so they go as a prompt.
+  const answered = () => {
+    if (adapter.kind !== "active-session" || !adapter.answer || mode() !== "normal") return false
+
+    if (attachments().length > 0 || prompt.context.items().length > 0) return false
+    const current = prompt.current()
+
+    const text = current
+      .map((part) => ("content" in part ? part.content : ""))
+      .join("")
+      .trim()
+
+    if (!text || text.startsWith("/")) return false
+    const result = adapter.answer.take(text)
+
+    if (result === "send") return false
+
+    if (result === "taken") {
+      controller.addHistory(current, "normal")
+      controller.resetHistory()
+      prompt.reset()
+      controller.dispatch({ type: "popover.close" })
+    }
+
+    return true
   }
 
   const historyComments = () => {
@@ -681,6 +713,8 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
             return
           }
 
+          if (!submitOptions?.alternate && !submitOptions?.first && answered()) return
+
           void submission.submit(new Event("submit"), submitOptions)
         },
         onStop: () => void submission.stop(),
@@ -700,7 +734,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       title: language.t("multicode.composer.image"),
       category: language.t("command.category.session"),
       hidden: true,
-      disabled: !(data.location.command.list({ directory: sdk().directory }) ?? []).some((item) => item.name === "image"),
+      disabled: !(data.location.command.list({ directory: sdk().directory }) ?? []).some(
+        (item) => item.name === "image",
+      ),
       onSelect: () => controller.startCommand("image"),
     },
     {

@@ -435,7 +435,8 @@ test("keeps a choice when a custom answer with its value is turned off, and repl
   expect(replies).toEqual([{ answer: { q0: ["files"] } }])
 })
 
-test("shows a pending permission dock", async ({ page }) => {
+// MoruDesk approves harmless commands such as `git status` itself, so these ask for ones it leaves to the user.
+test("shows a pending permission in the conversation, in plain words", async ({ page }) => {
   const replies: { sessionID: string; permissionID: string; body: unknown }[] = []
   await mockServer(page, {
     onPermissionReply: (reply) => replies.push(reply),
@@ -445,9 +446,9 @@ test("shows a pending permission dock", async ({ page }) => {
           id: "permission-request",
           sessionID,
           permission: "shell",
-          patterns: ["git status", "git diff"],
+          patterns: ["git push", "npm install"],
           metadata: {},
-          always: ["git status *", "git diff *"],
+          always: ["git push *", "npm install *"],
         },
       ],
     },
@@ -458,11 +459,16 @@ test("shows a pending permission dock", async ({ page }) => {
 
   const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
   await expect(permission).toBeVisible()
-  await expect(permission.getByText("Run shell commands", { exact: true })).toBeVisible()
-  await expect(permission.getByText("git status")).toBeVisible()
-  await expect(permission.getByText("git diff")).toBeVisible()
+  await expect(page.locator('[data-slot="session-timeline-request"]').filter({ has: permission })).toBeVisible()
+  await expect(permission.getByText("Wants to install or remove a program", { exact: true })).toBeVisible()
+  await expect(permission.getByText("git push", { exact: true })).toBeVisible()
+  await expect(permission.getByText("npm install", { exact: true })).toBeVisible()
   await expect(permission.locator('[data-slot="permission-footer-actions"] button')).toHaveCount(3)
-  await expect(page.locator('[data-component="composer"]')).toHaveCount(0)
+  await expect(page.locator('[data-component="composer"]')).toBeVisible()
+  // What "Allow always" would save is one click away.
+  await expect(permission.getByText("git push *")).toBeHidden()
+  await permission.getByText("What does “Allow always” do?").click()
+  await expect(permission.getByText("git push *")).toBeVisible()
 
   const reply = page.waitForResponse((response) => response.request().method() === "POST")
   await permission.getByRole("button", { name: "Allow once" }).click()
@@ -473,6 +479,119 @@ test("shows a pending permission dock", async ({ page }) => {
   expect(replies).toEqual([{ sessionID, permissionID: "permission-request", body: { decision: "once" } }])
   await expect(permission).toHaveCount(0)
   await expect(page.locator('[data-component="composer"]')).toBeVisible()
+})
+
+for (const [typed, body] of [
+  ["승인", { decision: "once" }],
+  ["yes, go ahead", { decision: "once" }],
+  // Cancels: without a message the server ends the turn.
+  ["하지마", { decision: "reject" }],
+  // More than a yes never approves; the model gets the words and goes on.
+  ["ok but use another file", { decision: "reject", message: "ok but use another file" }],
+] as const)
+  test(`answers a permission by typing "${typed}"`, async ({ page }) => {
+    const replies: unknown[] = []
+    const prompts: string[] = []
+    await mockServer(page, {
+      onPermissionReply: (reply) => replies.push(reply.body),
+      sessionPermissions: {
+        [sessionID]: [
+          {
+            id: "permission-typed",
+            sessionID,
+            permission: "shell",
+            patterns: ["git push"],
+            metadata: {},
+            always: [],
+          },
+        ],
+      },
+    })
+    page.on("request", (request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/prompt"))
+        prompts.push(request.url())
+    })
+
+    await page.goto(sessionHref(sessionID))
+    await expectSessionTitle(page, title)
+    const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+    const editor = page.locator('[data-component="composer"] [contenteditable="true"]')
+    await expect(permission).toBeVisible()
+    await editor.click()
+    await editor.pressSequentially(typed)
+    // A request that only just appeared is not answered yet, so Enter may need a second press.
+    await expect(async () => {
+      if (replies.length === 0) await editor.press("Enter")
+      expect(replies).toEqual([body])
+    }).toPass()
+
+    await expect(permission).toHaveCount(0)
+    await expect(editor).toHaveText("")
+    expect(prompts).toEqual([])
+  })
+
+test("follows a new permission at the end, and never approves one the reader has not seen", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 })
+  const replies: unknown[] = []
+  const workspace = await mockWorkspace(page, {
+    name: "RequestDocks",
+    directory,
+    sessions: [{ id: sessionID, title }],
+    pageMessages: () => ({
+      items: Array.from({ length: 24 }, (_, index) => ({
+        id: `msg_prompt_${String(index).padStart(2, "0")}`,
+        type: "user" as const,
+        text: `Prompt ${index}`,
+        time: { created: index + 1 },
+      })),
+    }),
+    sessionStatus: { [sessionID]: { type: "running" } },
+    onPermissionReply: (reply) => replies.push(reply.body),
+  })
+  const ask = (id: string) =>
+    workspace.push([
+      {
+        id: `evt_${id}`,
+        created: 100,
+        type: "permission.asked",
+        location: { directory },
+        data: { id, sessionID, action: "shell", resources: ["git push"], save: [], metadata: {} },
+      },
+    ])
+  const editor = page.locator('[data-component="composer"] [contenteditable="true"]')
+  const composer = page.locator('[data-component="composer"]')
+  const card = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
+  // Clear of the composer, which lies over the end of the conversation.
+  const clear = async () => {
+    const [request, input] = [await card.boundingBox(), await composer.boundingBox()]
+
+    return !!request && !!input && request.y > 0 && request.y + request.height <= input.y
+  }
+
+  await page.goto(sessionHref(sessionID))
+  await expectSessionTitle(page, title)
+  await expect(page.getByText("Prompt 23", { exact: true })).toBeInViewport()
+  await ask("permission-follow")
+  await expect.poll(clear).toBe(true)
+  await card.getByRole("button", { name: "Allow once" }).click()
+  await expect(card).toHaveCount(0)
+  expect(replies).toHaveLength(1)
+
+  await page.mouse.move(600, 300)
+  await page.mouse.wheel(0, -900)
+  await expect(page.getByText("Prompt 23", { exact: true })).not.toBeInViewport()
+  await ask("permission-unseen")
+  await editor.click()
+  await editor.pressSequentially("yes")
+  await page.waitForTimeout(600)
+  await editor.press("Enter")
+  await expect.poll(clear).toBe(true)
+  expect(replies).toHaveLength(1)
+  await expect(editor).toHaveText("yes")
+
+  await page.waitForTimeout(600)
+  await editor.press("Enter")
+  await expect.poll(() => replies).toEqual([{ decision: "once" }, { decision: "once" }])
 })
 
 test("scrolls a long permission resource list within the dock", async ({ page }) => {
@@ -509,9 +628,9 @@ test("sends one permission reply and closes the dock when it lands, before permi
           id: "permission-request",
           sessionID,
           permission: "shell",
-          patterns: ["git status"],
+          patterns: ["git push"],
           metadata: {},
-          always: ["git status *"],
+          always: ["git push *"],
         },
       ],
     },
@@ -695,7 +814,7 @@ test("names the MCP tool, the hook's message and the full input in the permissio
   await expectSessionTitle(page, title)
 
   const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
-  const input = permission.locator('[data-slot="permission-input"]')
+  const input = permission.locator('[data-slot="permission-patterns"]').filter({ hasText: "issueId" })
   await expect(permission.getByText("linear_save_comment")).toBeVisible()
   await expect(permission.getByText("Posts a comment on a Linear issue")).toBeVisible()
   await expect(input.getByText("issueId: ENG-1")).toBeVisible()
@@ -703,8 +822,9 @@ test("names the MCP tool, the hook's message and the full input in the permissio
   // The user approves these arguments, so a long one stays whole and scrolls inside the dock instead of being cut
   await expect(input.getByText(`body: ${body}`, { exact: true })).toBeVisible()
   await expect.poll(() => input.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
-  // "Allow always" saves the wildcard, so its scope stays visible next to this call's input
-  await expect(permission.locator('[data-slot="permission-patterns"]').getByText("*", { exact: true })).toBeVisible()
+  // "Allow always" saves the wildcard, so the details say what that covers
+  await permission.getByText("What does “Allow always” do?").click()
+  await expect(permission.getByText("Every use of this", { exact: true })).toBeVisible()
 })
 
 test("loads a running subagent's question without polling idle subagents on every update", async ({ page }) => {
@@ -785,7 +905,7 @@ test("recovers a running child session's permission on load and across reconnect
     save: [],
   })
 
-  const childPermissions = [childPermission("perm_child_initial", "git status")]
+  const childPermissions = [childPermission("perm_child_initial", "git push origin first")]
 
   const sessionPermissions = {
     [sessionID]: [],
@@ -827,8 +947,8 @@ test("recovers a running child session's permission on load and across reconnect
   const permission = page.locator('[data-component="dock-prompt"][data-kind="permission"]')
   const composer = page.locator('[data-component="composer"]')
   await expect(permission).toBeVisible()
-  await expect(permission.getByText("git status")).toBeVisible()
-  await expect(composer).toHaveCount(0)
+  await expect(permission.getByText("git push origin first")).toBeVisible()
+  await expect(composer).toBeVisible()
 
   // Resolved while offline and the child finished: reconnect must clear the cached request.
   childPermissions.length = 0
@@ -840,11 +960,11 @@ test("recovers a running child session's permission on load and across reconnect
 
   // Asked while offline with no `permission.asked` event: reconnect must recover it for the child.
   child.idle = false
-  childPermissions.push(childPermission("perm_child_reconnect", "git diff"))
+  childPermissions.push(childPermission("perm_child_reconnect", "git push origin second"))
   await transport.disconnect()
   await transport.waitForConnection({ after: second.id })
   await expect(permission).toBeVisible()
-  await expect(permission.getByText("git diff")).toBeVisible()
+  await expect(permission.getByText("git push origin second")).toBeVisible()
 
   const reply = page.waitForResponse(
     (response) =>

@@ -153,9 +153,9 @@ export const dict = {
   "ui.common.submit": "제출",
   "ui.common.showMore": "더 보기",
 
-  "ui.permission.deny": "거부",
-  "ui.permission.allowAlways": "항상 허용",
-  "ui.permission.allowOnce": "한 번만 허용",
+  "ui.permission.deny": "하지 않기",
+  "ui.permission.allowAlways": "항상 승인",
+  "ui.permission.allowOnce": "승인",
 
   "ui.message.expand": "메시지 펼치기",
   "ui.message.collapse": "메시지 접기",
