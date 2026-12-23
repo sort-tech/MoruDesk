@@ -142,8 +142,11 @@ export type ActiveComposerAdapter = ComposerAdapterBase & {
   answer?: {
     /** Asks for the answer in the empty composer. */
     placeholder: Accessor<string | undefined>
-    /** Whether the message was `taken` as the answer, must `wait`, or is a prompt to send as usual. */
-    take: (text: string) => "taken" | "wait" | "send"
+    /**
+     * Whether the message was `taken` as the answer, must `wait`, or is a prompt to send as usual. A promise declined
+     * the question for what the message asks instead, and says when to send it: false keeps it in the composer.
+     */
+    take: (text: string) => "taken" | "wait" | "send" | Promise<boolean>
   }
 }
 

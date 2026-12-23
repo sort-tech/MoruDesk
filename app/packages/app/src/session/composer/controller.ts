@@ -29,6 +29,8 @@ export function createSessionComposerController(input: {
 
   const answer = createPermissionReply({
     requests: input.dock.state,
+    sessionID: input.sessionID,
+    working: () => adapter.working(),
     show: input.dock.showRequest,
     blank: () => adapter.state.current().every((part) => "content" in part && part.content.trim() === ""),
   })

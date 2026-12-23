@@ -22,7 +22,21 @@ import {
   Error as ToolError,
   isIdempotent,
 } from "@opencode/schema/tool"
-import { Clock, Context, Deferred, Duration, Effect, Exit, Fiber, Option, Ref, Schema, Scope, Semaphore } from "effect"
+import {
+  Cause,
+  Clock,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  Fiber,
+  Option,
+  Ref,
+  Schema,
+  Scope,
+  Semaphore,
+} from "effect"
 import { App } from "../app.js"
 import type { SessionSchema } from "../session/schema.js"
 import { toSessionError } from "../session/to-session-error.js"
@@ -716,8 +730,20 @@ export const create = (options: {
           ? Ref.update(files, (items) => [...items, { index, files: outputFileParts }])
           : Effect.void
       }
+      // MoruDesk: a decline is the user stopping the turn. Inside a program it would become an error the script can catch
+      // and the model can read and work around, so it ends the program here and leaves with the decline itself.
+      const declined = yield* Deferred.make<never>()
+      const watchDecline = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.tapCause((cause) => {
+            const defect = cause.reasons.find(
+              (reason) => Cause.isDieReason(reason) && reason.defect instanceof Permission.DeclinedError,
+            )
+            return defect && Cause.isDieReason(defect) ? Deferred.die(declined, defect.defect) : Effect.void
+          }),
+        )
       const settled = Effect.gen(function* () {
-        const executed = yield* run.run().pipe(
+        const executed = yield* Effect.raceFirst(run.run(), Deferred.await(declined)).pipe(
           // Only a resume fails: the saved state can't be continued in this runtime, so its inner work is stopped.
           Effect.catch((error) =>
             error instanceof CodeMode.SnapshotError
@@ -740,27 +766,29 @@ export const create = (options: {
                 yield* options.permission.nested(id, context.id).pipe(Scope.provide(scope))
                 const call = nestedCall(
                   context.id,
-                  options.executeTool(name, tool, input, {
-                    ...context,
-                    id,
-                    codemode: true,
-                    // Progress replaces the execute call's own, so an inner tool's updates would hide the call rows.
-                    progress: () => Effect.void,
-                    // A stop is the execute call's to handle: a nested call never fails it with its own error.
-                    cancel: undefined,
-                    before: {
-                      ...(recorded === undefined ? {} : { recorded: { tool: recorded.tool, input: recorded.input } }),
-                      record: (tool, input) => {
-                        // Only an idempotent call runs again after a suspend, so only its outcome is worth keeping.
-                        if (callContext.idempotent !== true) return
-                        const value = jsonValue(input)
-                        // A re-run can't restore a value JSON cannot hold, or one the round trip changes such as a
-                        // Date, so it fires the hook again instead.
-                        if (value === undefined || !isDeepStrictEqual(value, input)) return
-                        beforeCalls.set(key, { callID: id, tool, input: value })
+                  watchDecline(
+                    options.executeTool(name, tool, input, {
+                      ...context,
+                      id,
+                      codemode: true,
+                      // Progress replaces the execute call's own, so an inner tool's updates would hide the call rows.
+                      progress: () => Effect.void,
+                      // A stop is the execute call's to handle: a nested call never fails it with its own error.
+                      cancel: undefined,
+                      before: {
+                        ...(recorded === undefined ? {} : { recorded: { tool: recorded.tool, input: recorded.input } }),
+                        record: (tool, input) => {
+                          // Only an idempotent call runs again after a suspend, so only its outcome is worth keeping.
+                          if (callContext.idempotent !== true) return
+                          const value = jsonValue(input)
+                          // A re-run can't restore a value JSON cannot hold, or one the round trip changes such as a
+                          // Date, so it fires the hook again instead.
+                          if (value === undefined || !isDeepStrictEqual(value, input)) return
+                          beforeCalls.set(key, { callID: id, tool, input: value })
+                        },
                       },
-                    },
-                  }),
+                    }),
+                  ),
                 )
                 // The name the program called, so a namespaced tool that happens to be named edit or write records nothing.
                 const executed = yield* CodeModeDiffs.around(diffs, name, input, call).pipe(
@@ -784,7 +812,7 @@ export const create = (options: {
                         const index = yield* nextIndex
                         const call = { index, input: jsonClone(input), name }
                         durableCalls.set(key, call)
-                        return yield* phases.start(name, tool, input).pipe(
+                        return yield* watchDecline(phases.start(name, tool, input)).pipe(
                           Effect.tap((data) => Effect.sync(() => durableCalls.set(key, { ...call, data }))),
                           Effect.tapError(() => Effect.sync(() => durableCalls.delete(key))),
                         )
@@ -793,7 +821,7 @@ export const create = (options: {
                       Effect.gen(function* () {
                         const started = durableCalls.get(key)
                         const index = started?.index ?? (yield* nextIndex)
-                        const waited = yield* phases.wait(name, tool, data)
+                        const waited = yield* watchDecline(phases.wait(name, tool, data))
                         settledCalls.set(key, { name, input: started?.input, index, result: waited })
                         return resultValue(waited)
                       }),
@@ -820,7 +848,8 @@ export const create = (options: {
           Effect.provide(
             yield* executionServices(
               context,
-              options.permission,
+              // The program's own reads, writes and fetches ask through this one.
+              { ...options.permission, assert: (input) => watchDecline(options.permission.assert(input)) },
               options.mode,
               options.services,
               options.api,

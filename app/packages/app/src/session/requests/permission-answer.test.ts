@@ -104,7 +104,7 @@ describe("readPermissionAnswer", () => {
       "...",
       "승인".repeat(40),
     ]
-    expect(decisions(messages)).toEqual(messages.map((message) => [message, { decision: "reject", feedback: message }]))
+    expect(decisions(messages)).toEqual(messages.map((message) => [message, { decision: "reject", instead: true }]))
   })
 
   test("says nothing for an empty message", () => {

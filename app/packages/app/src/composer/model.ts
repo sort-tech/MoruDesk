@@ -200,6 +200,11 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
     if (result === "send") return false
 
+    if (result instanceof Promise)
+      void result.then((send) => {
+        if (send && !blank()) void submission.submit(new Event("submit"))
+      })
+
     if (result === "taken") {
       controller.addHistory(current, "normal")
       controller.resetHistory()

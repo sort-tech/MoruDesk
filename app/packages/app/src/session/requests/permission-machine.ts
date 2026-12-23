@@ -18,13 +18,7 @@ export type PermissionReplyState =
   | { readonly status: "replied" }
 
 export type PermissionReplyEvent =
-  // `message` goes with a reject: the model reads it and goes on, where a bare reject ends the turn.
-  | {
-      readonly type: "decide"
-      readonly sessionID: string
-      readonly decision: PermissionDecision
-      readonly message?: string
-    }
+  | { readonly type: "decide"; readonly sessionID: string; readonly decision: PermissionDecision }
   | { readonly type: "reply.succeeded"; readonly attempt: number }
   | { readonly type: "reply.failed"; readonly attempt: number; readonly error: string }
   | { readonly type: "reply.timed-out"; readonly attempt: number }
@@ -38,7 +32,6 @@ export type PermissionReplyEffect =
       readonly attempt: number
       readonly sessionID: string
       readonly decision: PermissionDecision
-      readonly message?: string
       readonly timeoutMs: number
     }
   | { readonly type: "abort" }
@@ -72,7 +65,6 @@ export function transitionPermissionReply(
           attempt,
           sessionID: event.sessionID,
           decision: event.decision,
-          ...(event.message === undefined ? {} : { message: event.message }),
           timeoutMs: PERMISSION_REPLY_TIMEOUT_MS,
         },
       ],

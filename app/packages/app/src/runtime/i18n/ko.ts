@@ -1360,7 +1360,7 @@ export const dict = {
   "session.todo.label.other": "할 일 {{count}}개 중 {{done}}개 완료",
   "session.timeline.status.waitingApproval": "승인 대기 중",
   "session.timeline.status.waitingAnswer": "답변 대기 중",
-  "session.timeline.status.waitingShell": "Shell 대기 중",
+  "session.timeline.status.waitingShell": "명령 대기 중",
   "session.timeline.status.working": "작업 중",
   "session.running.stop.subagent": "서브에이전트 중단",
   "session.running.stop.shell": "Shell 명령어 종료",

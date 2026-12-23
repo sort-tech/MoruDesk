@@ -1,10 +1,12 @@
 // MoruDesk: a permission request is a question in the conversation, so the user can answer it by typing. Only a message
-// that says nothing but yes approves; anything unclear goes to the model as the user's words and runs nothing.
+// that says nothing but yes approves; anything unclear declines the request and is sent as the user's next message.
 import type { PermissionDecision } from "./permission-machine"
 
-export type PermissionAnswer =
-  | { readonly decision: PermissionDecision }
-  | { readonly decision: "reject"; readonly feedback: string }
+export type PermissionAnswer = {
+  readonly decision: PermissionDecision
+  /** The message says more than no: what to do instead. */
+  readonly instead?: true
+}
 
 const POLITE = "(?:요|용|욤|주세요|줘요|줘|주십시오|드려요|드립니다)?"
 
@@ -55,5 +57,5 @@ export function readPermissionAnswer(message: string): PermissionAnswer | undefi
     if (YES_ONLY.test(words)) return { decision: "once" }
   }
 
-  return { decision: "reject", feedback: text }
+  return { decision: "reject", instead: true }
 }

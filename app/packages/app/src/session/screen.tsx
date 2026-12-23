@@ -310,7 +310,11 @@ function SessionScreenContent(props: {
             session={source}
             view={own()}
             screen={props.screen}
-            background={composer.requests.background}
+            // MoruDesk: a command that waits for approval has not started, so there is nothing to move yet.
+            background={{
+              ...composer.requests.background,
+              blocking: () => (composer.requests.permissionRequest() ? [] : composer.requests.background.blocking()),
+            }}
             actions={actions}
             scroll={timeline.scroll}
             onResumeScroll={timeline.actions.resume}

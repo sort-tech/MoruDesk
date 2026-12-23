@@ -486,13 +486,13 @@ for (const [typed, body] of [
   ["yes, go ahead", { decision: "once" }],
   // Cancels: without a message the server ends the turn.
   ["하지마", { decision: "reject" }],
-  // More than a yes never approves; the model gets the words and goes on.
-  ["ok but use another file", { decision: "reject", message: "ok but use another file" }],
+  // More than a yes never approves: it declines, and the words go to the model as the next message.
+  ["ok but use another file", { decision: "reject" }],
 ] as const)
   test(`answers a permission by typing "${typed}"`, async ({ page }) => {
     const replies: unknown[] = []
     const prompts: string[] = []
-    await mockServer(page, {
+    const workspace = await mockServer(page, {
       onPermissionReply: (reply) => replies.push(reply.body),
       sessionPermissions: {
         [sessionID]: [
@@ -526,8 +526,27 @@ for (const [typed, body] of [
     }).toPass()
 
     await expect(permission).toHaveCount(0)
+    const instead = typed.startsWith("ok but")
+
+    if (instead) {
+      // The server would leave a message that comes before the declined turn stops waiting, so it stays here until then.
+      await page.waitForTimeout(500)
+      expect(prompts).toEqual([])
+      await expect(editor).toHaveText(typed)
+      await workspace.push([
+        {
+          id: "evt_declined",
+          created: 100,
+          type: "session.execution.interrupted",
+          durable: { aggregateID: sessionID, seq: 2, version: 1 },
+          data: { sessionID, reason: "user" },
+        },
+      ])
+      await expect(page.getByText(typed, { exact: true })).toBeVisible()
+    }
+
     await expect(editor).toHaveText("")
-    expect(prompts).toEqual([])
+    await expect.poll(() => prompts.length).toBe(instead ? 1 : 0)
   })
 
 test("follows a new permission at the end, and never approves one the reader has not seen", async ({ page }) => {
