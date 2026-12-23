@@ -17,11 +17,14 @@ import { SubagentUser } from "../../session/subagent-user.js"
 
 export const name = "subagent"
 
-const backgroundResult = (sessionID: SessionSchema.ID) => ({
+const backgroundResult = (sessionID: SessionSchema.ID, queued: boolean) => ({
   sessionID,
   status: "running" as const,
   output: [
     `The subagent is working in the background (sessionID: ${sessionID}). You will receive a <background-result kind="subagent"> message when it goes idle, and again after each later round of work.`,
+    ...(queued
+      ? ["Enough subagents work already, so it starts by itself when one of them finishes. Do not start it again."]
+      : []),
     "DO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.",
     "Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.",
     "To send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.",
@@ -55,6 +58,8 @@ export const description = [
   "Keep working on non-overlapping tasks, or briefly tell the user what you launched and end your response. Do not sleep, poll, or proactively check on the child's progress.",
   "New child sessions start with fresh context, so include all relevant context and instructions when you don't pass a sessionID.",
   "Pass the returned sessionID to continue that specific child conversation. A follow-up to a running child joins its current run.",
+  // MoruDesk: without this a model takes the copies for text someone slipped into the user's message.
+  "The user can also talk to a subagent directly. You then get a copy, \"[I told the subagent …]\", and the <background-result> of what it did, both just before the user's next message. Both are real: count that work as the subagent's, and do not do it again.",
 ].join("\n")
 
 export const Plugin = {
@@ -67,6 +72,16 @@ export const Plugin = {
     const permission = yield* Permission.Service
     const models = yield* Model.Service
     const subagents = yield* SubagentJob.Service
+
+    // MoruDesk: a blanket allow lets an agent the user talks to start subagents, but not a subagent: one that may only
+    // read could start one that may write. There a rule has to name the action.
+    const allowed = (selected: Agent.Info, nested: boolean, id: Agent.ID) =>
+      Permission.evaluate(name, id, selected.permissions).effect !== "deny" &&
+      (!nested ||
+        Permission.evaluate(name, id, [
+          { action: name, resource: "*", effect: "deny" },
+          ...selected.permissions.filter((rule) => rule.action === name),
+        ]).effect !== "deny")
 
     const resolveModel = (input: string) => resolveModelRef(models, input)
 
@@ -100,6 +115,13 @@ export const Plugin = {
               if (agent === undefined) return yield* new ToolFailure({ message: `Unknown agent: ${input.agent}` })
               if (agent.mode === "primary")
                 return yield* new ToolFailure({ message: `Agent ${input.agent} cannot run as a subagent` })
+              const caller = yield* agents.resolve(context.agent)
+              if (parent.parentID && caller && !allowed(caller, true, agent.id))
+                return yield* new ToolFailure({ message: `Agent ${caller.id} may not start subagents of its own` })
+              if (input.sessionID === undefined && (yield* subagents.count(parent.id)) >= SubagentJob.MAX)
+                return yield* new ToolFailure({
+                  message: `${SubagentJob.MAX} subagents of this conversation already work or wait. Start more once some of them finish.`,
+                })
               yield* permission
                 .assert({
                   action: name,
@@ -158,8 +180,10 @@ export const Plugin = {
 
               // A child that is not draining yet must be admitted without waking: the job's resume
               // owns the start, so the period cannot run before its boundary is registered.
+              // One that waits for its turn keeps waiting, and reads this when it starts.
               const running =
                 existing !== undefined &&
+                !(yield* subagents.queued(existing.id)) &&
                 ((yield* sessions.active).has(existing.id) || (yield* jobs.get(existing.id))?.status === "running")
               yield* context.progress({ sessionID: child.id, status: "running" })
 
@@ -190,8 +214,8 @@ export const Plugin = {
                 agent: agent.name,
                 description: input.description,
               }
-              yield* subagents.start(recovery)
-              return backgroundResult(child.id)
+              yield* subagents.start(recovery, { queue: existing === undefined })
+              return backgroundResult(child.id, yield* subagents.queued(child.id))
             }).pipe(
               Effect.map((output) => ({
                 output,
@@ -220,17 +244,31 @@ export const Plugin = {
         if (!tool) return
         const selected = yield* agents.resolve(event.agent)
         if (!selected) return
+        const session = yield* sessions.get(event.sessionID).pipe(Effect.orElseSucceed(() => undefined))
+        const nested = session?.parentID !== undefined
+        // MoruDesk: at the depth limit a subagent does its work itself, so it is not offered the tool.
+        const depth =
+          session && nested
+            ? yield* SubagentDepth.reached(session, sessions, config).pipe(Effect.orElseSucceed(() => undefined))
+            : undefined
+        if (depth !== undefined) {
+          delete event.tools[name]
+          return
+        }
         const available = (yield* agents.list())
-          .filter(
-            (agent) =>
-              agent.mode !== "primary" &&
-              !agent.hidden &&
-              Permission.evaluate(name, agent.id, selected.permissions).effect !== "deny",
-          )
+          .filter((agent) => agent.mode !== "primary" && !agent.hidden && allowed(selected, nested, agent.id))
           .toSorted((a, b) => a.id.localeCompare(b.id))
-        if (available.length === 0) return
+        if (available.length === 0) {
+          if (nested) delete event.tools[name]
+          return
+        }
         tool.description = [
           tool.description,
+          ...(nested
+            ? [
+                "You are a subagent yourself. Do the work yourself when you can, and start subagents only for parts that do not depend on each other.",
+              ]
+            : []),
           "",
           "Available subagents:",
           ...available.map(

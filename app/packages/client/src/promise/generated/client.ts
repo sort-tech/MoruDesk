@@ -2276,7 +2276,12 @@ export function make(options: ClientOptions) {
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+              body: {
+                shell: input?.["shell"],
+                agents: input?.["agents"],
+                providerBaseURL: input?.["providerBaseURL"],
+                mcpEnvironment: input?.["mcpEnvironment"],
+              },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,

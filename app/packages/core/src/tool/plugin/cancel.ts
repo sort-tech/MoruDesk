@@ -62,7 +62,10 @@ export const Plugin = {
         get: (id: Session.ID) => sessions.get(id).pipe(Effect.option, Effect.map(Option.getOrUndefined)),
       }
       const busy =
-        active.has(child.id) || (yield* SessionBackground.outstanding(jobs, lookup, child.id, active)).length > 0
+        active.has(child.id) ||
+        // MoruDesk: one that waits for its turn, or for its own subagents, has no execution.
+        (yield* jobs.currentGeneration(child.id))?.running === true ||
+        (yield* SessionBackground.outstanding(jobs, lookup, child.id, active)).length > 0
       // A report already admitted waits in the caller's inbox while this call runs, and is delivered after it.
       const reported = sessions.inbox(callerID).pipe(
         Effect.orElseSucceed(() => []),

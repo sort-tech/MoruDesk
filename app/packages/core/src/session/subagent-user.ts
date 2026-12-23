@@ -1,6 +1,6 @@
 export * as SubagentUser from "./subagent-user.js"
 
-// MoruDesk: what the user tells a subagent directly also reaches the session that started it, as the user's own message.
+// MoruDesk: what the user tells a subagent directly also reaches every session above it, as the user's own message.
 // Inside a report the parent may take it for something the subagent claims, and undo it.
 import { Automation } from "@opencode/schema/automation"
 import { Effect } from "effect"
@@ -8,6 +8,7 @@ import { CodeModeAgents } from "../codemode/agents.js"
 import type { SessionInbox } from "./inbox.js"
 import { SessionMessage } from "./message.js"
 import type { SessionSchema } from "./schema.js"
+import type { SessionStore } from "./store.js"
 
 /** `metadata.source` of the parent's copy of what the user told a subagent. */
 export const SOURCE = "subagent-user"
@@ -26,9 +27,23 @@ export const reports = (session: SessionSchema.Info) =>
   !Automation.isRunSession(session.id) &&
   CodeModeAgents.sessionMarker(session.id, session.metadata) === undefined
 
-/** The parent's copy. It is not to wake the parent: the subagent's report does that when it should. */
+/** The sessions above a subagent, nearest first, with the subagent's name as each knows it: "Survey › Busan". */
+const above = Effect.fnUntraced(function* (store: Pick<SessionStore.Interface, "get">, child: SessionSchema.Info) {
+  const sessions: { readonly id: SessionSchema.ID; readonly title: string }[] = []
+  let current: SessionSchema.Info | undefined = child
+  while (current?.parentID && reports(current) && !sessions.some((item) => item.id === current?.parentID)) {
+    const title: string = current.title ?? "Subagent"
+    const below = sessions.at(-1)?.title
+    sessions.push({ id: current.parentID, title: below ? `${title} › ${below}` : title })
+    current = yield* store.get(current.parentID)
+  }
+  return sessions
+})
+
+/** The copies. They are not to wake anyone: the subagent's report does that when it should. */
 export const relay = Effect.fn("SubagentUser.relay")(function* (
   inbox: Pick<SessionInbox.Interface, "admit">,
+  store: Pick<SessionStore.Interface, "get">,
   child: SessionSchema.Info,
   input: {
     readonly text: string
@@ -37,47 +52,53 @@ export const relay = Effect.fn("SubagentUser.relay")(function* (
     readonly declined?: string
   },
 ) {
-  if (!child.parentID) return
-  const title = child.title ?? "Subagent"
-  yield* inbox
-    .admit({
-      id: SessionMessage.ID.create(),
-      sessionID: child.parentID,
-      item: {
-        type: "user",
-        delivery: "steer",
-        payload: {
-          text: [
-            input.declined
-              ? `[I declined a request of the subagent "${title}" (${input.declined}) and told it this]`
-              : `[I told the subagent "${title}" this directly]`,
-            input.text,
-            ...(input.files?.length ? [`(Attached: ${input.files.join(", ")})`] : []),
-            "[The subagent already has this message. Do not pass it on again.]",
-          ].join("\n"),
-          metadata: {
-            source: SOURCE,
-            childID: child.id,
-            title,
-            text: input.text,
-            ...(input.promptID ? { promptID: input.promptID } : {}),
+  yield* Effect.forEach(
+    yield* above(store, child),
+    ({ id, title }) =>
+      inbox
+        .admit({
+          id: SessionMessage.ID.create(),
+          sessionID: id,
+          item: {
+            type: "user",
+            delivery: "steer",
+            payload: {
+              text: [
+                input.declined
+                  ? `[I declined a request of the subagent "${title}" (${input.declined}) and told it this]`
+                  : `[I told the subagent "${title}" this directly]`,
+                input.text,
+                ...(input.files?.length ? [`(Attached: ${input.files.join(", ")})`] : []),
+                "[That was for the subagent, not for you. It has the message and does the work, and its result comes here as a <background-result>. Do not do it yourself or pass it on.]",
+              ].join("\n"),
+              metadata: {
+                source: SOURCE,
+                childID: child.id,
+                title,
+                text: input.text,
+                ...(input.promptID ? { promptID: input.promptID } : {}),
+              },
+            },
           },
-        },
-      },
-    })
-    // The subagent has the message either way.
-    .pipe(Effect.ignoreCause({ log: "Warn", message: "Failed to tell the parent what the user told a subagent" }))
+        })
+        // The subagent has the message either way.
+        .pipe(Effect.ignoreCause({ log: "Warn", message: "Failed to tell the parent what the user told a subagent" })),
+    { discard: true },
+  )
 })
 
-/** Takes the parent's copy back while the parent has not read it, for a prompt the user cancelled. */
+/** Takes back the copies that are still unread, for a prompt the user cancelled. */
 export const withdraw = Effect.fn("SubagentUser.withdraw")(function* (
   inbox: Pick<SessionInbox.Interface, "list" | "cancel">,
-  parentID: SessionSchema.ID,
+  store: Pick<SessionStore.Interface, "get">,
+  child: SessionSchema.Info,
   promptID: SessionMessage.ID,
 ) {
-  const copy = (yield* inbox.list(parentID)).find(
-    (item) =>
-      item.type === "user" && item.payload.metadata?.source === SOURCE && item.payload.metadata.promptID === promptID,
-  )
-  if (copy) yield* inbox.cancel({ sessionID: parentID, id: copy.id }).pipe(Effect.ignore)
+  for (const { id: sessionID } of yield* above(store, child)) {
+    const copy = (yield* inbox.list(sessionID)).find(
+      (item) =>
+        item.type === "user" && item.payload.metadata?.source === SOURCE && item.payload.metadata.promptID === promptID,
+    )
+    if (copy) yield* inbox.cancel({ sessionID, id: copy.id }).pipe(Effect.ignore)
+  }
 })

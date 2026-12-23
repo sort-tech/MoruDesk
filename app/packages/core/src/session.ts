@@ -27,7 +27,9 @@ import { App } from "./app.js"
 import { Slug } from "./util/slug.js"
 import path from "path"
 import { SessionRunner } from "./session/runner/index.js"
+import { SessionStopTree } from "./session/stop-tree.js"
 import { SessionStore } from "./session/store.js"
+import { SubagentUser } from "./session/subagent-user.js"
 import { SessionExecution } from "./session/execution.js"
 import {
   AttachmentError,
@@ -582,7 +584,12 @@ const layer = Layer.effect(
       }),
       resume: sessions.operations.resume,
       synthetic: (input) => sessions.operations.synthetic(input.sessionID, input),
-      interrupt: sessions.operations.interrupt,
+      interrupt: Effect.fn("Session.interrupt")(function* (sessionID, options) {
+        const stop = sessions.operations.interrupt(sessionID, options)
+        const session = options?.byUser ? yield* store.get(sessionID) : undefined
+        if (!session || !SubagentUser.reports(session)) return yield* stop
+        return yield* SessionStopTree.make(result, jobs).stopBelow(sessionID, stop)
+      }),
       relayDecline: sessions.operations.relayDecline,
       revert: {
         stage: (input) =>

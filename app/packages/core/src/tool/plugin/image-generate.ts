@@ -227,7 +227,13 @@ export const Plugin = {
                   ? (info.error ?? `Image request failed for ${input.file}.`)
                   : `Image request for ${input.file} was cancelled.`,
           }),
-          metadata: { source: name, jobID: input.id, state: info.status, path: input.file },
+          metadata: {
+            source: name,
+            jobID: input.id,
+            state: info.status,
+            path: input.file,
+            ...(info.byUser ? { direct: true } : {}),
+          },
         })
         yield* jobs.completeBackground(input.notificationID)
       },

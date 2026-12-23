@@ -160,8 +160,7 @@ export const make = Effect.fn("Session.make")(function* () {
   ) {
     yield* mutatePending(sessionID, inboxID, admission.cancel)
     const session = yield* store.get(sessionID)
-    if (session?.parentID && SubagentUser.reports(session))
-      yield* SubagentUser.withdraw(admission, session.parentID, inboxID)
+    if (session) yield* SubagentUser.withdraw(admission, store, session, inboxID)
   }, Effect.uninterruptible)
   const steerInbox = Effect.fn("Session.steerInbox")(function* (
     sessionID: SessionSchema.ID,
@@ -209,7 +208,7 @@ export const make = Effect.fn("Session.make")(function* () {
               })
               // Before the wake, so the parent hears it ahead of what the subagent answers.
               if (direct)
-                yield* SubagentUser.relay(admission, session, {
+                yield* SubagentUser.relay(admission, store, session, {
                   text: item.payload.text,
                   files: item.payload.files?.flatMap((file) => (file.name ? [file.name] : [])),
                   promptID: messageID,
@@ -340,7 +339,7 @@ export const make = Effect.fn("Session.make")(function* () {
   ) {
     const session = yield* store.get(sessionID)
     if (!session || !SubagentUser.reports(session)) return
-    yield* SubagentUser.relay(admission, session, { text: input.reason, declined: input.request })
+    yield* SubagentUser.relay(admission, store, session, { text: input.reason, declined: input.request })
   }, Effect.uninterruptible)
   const interrupt = Effect.fn("Session.interrupt")(
     (sessionID: SessionSchema.ID, options?: Parameters<SessionExecution.Interface["interrupt"]>[1]) =>

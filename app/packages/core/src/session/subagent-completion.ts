@@ -96,6 +96,7 @@ export const deliver = Effect.fnUntraced(function* <E>(
       agent: recovery.agent,
       state: input.status,
       ...(recovery.quiet ? { quiet: true } : {}),
+      ...(recovery.byUser ? { direct: true } : {}),
     },
     ...(recovery.quiet ? { resume: false } : {}),
   })

@@ -15,6 +15,7 @@ export type Live = {
   readonly isBackgrounded: boolean
   readonly consumed?: boolean
   readonly settling?: boolean
+  readonly queued?: boolean
   readonly recovery?: Recovery
 }
 
@@ -25,6 +26,7 @@ function toItem(input: {
   readonly started: number
   readonly completed?: number
   readonly recovery: Recovery
+  readonly queued?: boolean
 }): Job.Info {
   const title = input.title ?? undefined
   const time: Job.Time = {
@@ -64,6 +66,7 @@ function toItem(input: {
       childSessionID: recovery.childSessionID,
       agent: recovery.agent,
       description: recovery.description,
+      ...(input.queued && input.status === "running" ? { queued: true } : {}),
     }
   }
   if (recovery.kind === "video")
@@ -89,7 +92,7 @@ function toItem(input: {
 }
 
 /** The listed shape of one live job. */
-export function item(info: Info, recovery: Recovery): Job.Info {
+export function item(info: Info, recovery: Recovery, queued = false): Job.Info {
   return toItem({
     id: info.id,
     status: info.status,
@@ -97,6 +100,7 @@ export function item(info: Info, recovery: Recovery): Job.Info {
     started: info.started_at,
     completed: info.completed_at,
     recovery,
+    queued,
   })
 }
 
@@ -137,6 +141,7 @@ export function read<Entry extends Live>(
           started: row.time_created,
           completed,
           recovery: recovery.value,
+          queued: sameGeneration && live.queued,
         }),
       )
     }
@@ -152,6 +157,7 @@ export function read<Entry extends Live>(
           started: live.info.started_at,
           completed: live.info.completed_at,
           recovery: live.recovery,
+          queued: live.queued,
         }),
       )
     }

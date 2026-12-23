@@ -1,6 +1,6 @@
 export * as SessionStore from "./store.js"
 
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Model } from "@opencode/schema/model"
 import { Project } from "@opencode/schema/project"
@@ -8,6 +8,7 @@ import { Workspace } from "@opencode/schema/workspace"
 import { AbsolutePath, PositiveInt, RelativePath } from "@opencode/schema/schema"
 import { Database } from "../database/database.js"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { DrivenByUser } from "./driven-by-user.js"
 import { SessionHistory } from "./history.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
@@ -250,27 +251,7 @@ const layer = Layer.effect(
           cursorSeq = rows[rows.length - 1]!.seq
         }
       }),
-      drivenByUser: Effect.fn("SessionStore.drivenByUser")(function* (sessionID) {
-        const rows = yield* db
-          .select({
-            type: SessionMessageTable.type,
-            direct: sql<number | null>`json_extract(${SessionMessageTable.data}, '$.metadata.direct')`,
-          })
-          .from(SessionMessageTable)
-          .where(
-            and(
-              eq(SessionMessageTable.session_id, sessionID),
-              inArray(SessionMessageTable.type, ["user", "synthetic"]),
-              gt(
-                SessionMessageTable.seq,
-                sql`coalesce((select max(seq) from session_message where session_id = ${sessionID} and type = 'idle'), -1)`,
-              ),
-            ),
-          )
-          .all()
-          .pipe(Effect.orDie)
-        return rows.length > 0 && rows.every((row) => row.type === "user" && row.direct === 1)
-      }),
+      drivenByUser: (sessionID) => DrivenByUser.read(db, sessionID),
       message: Effect.fn("SessionStore.message")(function* (messageID) {
         const row = yield* messageRow(messageID)
         if (!row) return undefined

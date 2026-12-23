@@ -58,6 +58,30 @@ export const make = (deps: Deps) => {
     periods.delete(sessionID)
   }
 
+  /**
+   * MoruDesk: a subagent whose own subagents still work answers for them once they finish, so what it says until then
+   * is no report. Each of them wakes it when it reports.
+   */
+  const waiting = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+    const session = yield* deps.store.get(sessionID)
+    if (!session || session.revert || !SubagentUser.reports(session)) return false
+    if ((yield* deps.jobs.subagentsOf(sessionID)).length > 0) return true
+    // One that just reported has left the jobs, and its report is still to be read.
+    return (yield* deps.inbox.list(sessionID)).some(
+      (item) =>
+        item.type === "synthetic" &&
+        item.payload.metadata?.source === "subagent" &&
+        item.payload.metadata.quiet !== true,
+    )
+  })
+
+  /** Ends a period without a report. The next one binds to the same Job. */
+  const hold = (sessionID: SessionSchema.ID) => {
+    const period = periods.get(sessionID)
+    periods.delete(sessionID)
+    return () => deps.store.release(sessionID, period?.startedSeq)
+  }
+
   /** The calls the user declined in the subagent's last step, which is what stopped it. */
   const declinedCalls = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
     const recent = yield* deps.store
@@ -194,6 +218,15 @@ export const make = (deps: Deps) => {
       return
     }
     const parent = yield* deps.store.get(parentID)
+    // MoruDesk: a subagent hears its own subagents together, when the last one finishes. One that failed or was stopped
+    // is heard at once.
+    if (
+      parent &&
+      report.status === "completed" &&
+      SubagentUser.reports(parent) &&
+      (yield* deps.jobs.subagentsOf(parentID)).length > 0
+    )
+      return
     if (parent && !parent.revert && !(yield* hasInactiveWorkerAncestor(parentID))) yield* deps.wake(parentID)
   })
 
@@ -260,7 +293,12 @@ export const make = (deps: Deps) => {
               }
         const report: Job.SubagentOutboxReport = {
           notificationID: jobState.mode === "background" ? jobState.notificationID : SessionMessage.ID.create(),
-          recovery: { ...recovery, outstanding: running, ...(quiet ? { quiet } : {}) },
+          // A person's stop also stops what the subagent started.
+          recovery: {
+            ...recovery,
+            outstanding: byUser && outcome.type === "interrupted" ? [] : running,
+            ...(quiet ? { quiet } : {}),
+          },
           status: resolved.status,
           ...(resolved.status === "completed" ? { output: resolved.body } : { error: resolved.body }),
           ...(jobState.mode === "background" ? { startedAt: jobState.startedAt } : {}),
@@ -281,5 +319,5 @@ export const make = (deps: Deps) => {
     return { commit, deliver }
   })
 
-  return { started, clear, prepare }
+  return { started, clear, waiting, hold, prepare }
 }

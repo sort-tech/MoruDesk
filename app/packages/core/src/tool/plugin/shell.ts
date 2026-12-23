@@ -216,6 +216,7 @@ const notify = Effect.fnUntraced(function* (
         state: info.status,
         text,
         output,
+        byUser: info.byUser,
       }),
     })
     .pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void))

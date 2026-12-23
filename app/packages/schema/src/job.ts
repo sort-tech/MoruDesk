@@ -46,6 +46,9 @@ export const Subagent = Schema.Struct({
   childSessionID: SessionID,
   agent: Schema.String,
   description: Schema.String,
+  queued: optional(Schema.Boolean).annotate({
+    description: "Waits to start until fewer subagents of the conversation work",
+  }),
 }).annotate({ identifier: "Job.Subagent" })
 
 export interface Image extends Schema.Schema.Type<typeof Image> {}

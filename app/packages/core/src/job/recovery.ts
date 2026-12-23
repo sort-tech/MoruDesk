@@ -6,19 +6,27 @@ import { Environment } from "../environment/index.js"
 import { SessionMessage } from "../session/message.js"
 import { SessionSchema } from "../session/schema.js"
 
+const driver = {
+  /** MoruDesk: the user asked the subagent that owns this work for it, so its result asks nothing of the parent. */
+  byUser: Schema.optionalKey(Schema.Boolean),
+}
+
 const Shell = Schema.Struct({
+  ...driver,
   kind: Schema.Literal("shell"),
   sessionID: SessionSchema.ID,
   shellID: Schema.String,
   command: Schema.String,
 })
 const Image = Schema.Struct({
+  ...driver,
   kind: Schema.Literal("image"),
   sessionID: SessionSchema.ID,
   path: Schema.String,
   model: Schema.String,
 })
 const Video = Schema.Struct({
+  ...driver,
   kind: Schema.Literal("video"),
   sessionID: SessionSchema.ID,
   path: Schema.String,
@@ -30,7 +38,12 @@ const subagent = {
   description: Schema.String,
 }
 
-const CodeMode = Schema.Struct({ kind: Schema.Literal("codemode"), sessionID: SessionSchema.ID, jobID: Schema.String })
+const CodeMode = Schema.Struct({
+  ...driver,
+  kind: Schema.Literal("codemode"),
+  sessionID: SessionSchema.ID,
+  jobID: Schema.String,
+})
 export const OutstandingItem = Schema.Union([
   Shell,
   Image,
@@ -59,6 +72,7 @@ export const RecoverySchema = Schema.Union([
     ),
   }),
   Schema.Struct({
+    ...driver,
     ...subagent,
     parentSessionID: SessionSchema.ID,
     outstanding: Schema.optionalKey(Schema.Array(OutstandingItem)),

@@ -1,6 +1,6 @@
 export * as SessionExecution from "./execution.js"
 
-import { Cause, Context, Effect, Exit, Layer } from "effect"
+import { Cause, Context, Deferred, Effect, Exit, Layer } from "effect"
 import { Bus } from "../bus.js"
 import { CodeModeJob } from "../codemode/job.js"
 import { Database } from "../database/database.js"
@@ -28,7 +28,14 @@ export interface Interface {
    */
   readonly resume: (
     sessionID: SessionSchema.ID,
-    options?: { readonly continued?: boolean },
+    options?: {
+      readonly continued?: boolean
+      /**
+       * MoruDesk: resolves when a subagent has reported, which it does once its own subagents have. `held` is one that
+       * already waits for them, as a restart finds it: it is not started.
+       */
+      readonly report?: "next" | "held"
+    },
   ) => Effect.Effect<void, SessionRunner.RunError>
   /** Registers newly recorded work. Repeated wakeups may coalesce. */
   readonly wake: (sessionID: SessionSchema.ID) => Effect.Effect<void>
@@ -152,6 +159,42 @@ export const layer = Layer.effect(
         Reloaded: (result) => drain(sessionID, result.at, promotable),
       })
     })
+    // MoruDesk: subagents that ended a turn while their own subagents still work, until they report.
+    const held = new Map<SessionSchema.ID, Deferred.Deferred<void, SessionRunner.RunError>>()
+    const settled = (
+      sessionID: SessionSchema.ID,
+      exit: Exit.Exit<void, SessionRunner.RunError>,
+      reason?: InterruptReason,
+    ) =>
+      reportLifecycle(
+        sessionID,
+        Effect.gen(function* () {
+          const outcome = terminal(exit, reason)
+          const byUser = stoppedByUser.delete(sessionID)
+          if (outcome.type === "interrupted" && outcome.reason === "shutdown") {
+            subagentReport.clear(sessionID)
+            // Shutdown keeps the claim and the running Job row for restart continuity.
+            yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason: "shutdown" })
+            return
+          }
+          if (outcome.type === "succeeded" && (yield* subagentReport.waiting(sessionID))) {
+            if (!held.has(sessionID)) held.set(sessionID, Deferred.makeUnsafe())
+            return yield* publishTerminal(bus, sessionID, outcome, subagentReport.hold(sessionID))
+          }
+          // Claim the Job generation before cancelling it so the settlement commit owns its outbox row.
+          const settlement = yield* subagentReport.prepare(sessionID, outcome, byUser)
+          if (outcome.type === "interrupted") yield* jobs.cancel(sessionID)
+          yield* publishTerminal(bus, sessionID, outcome, settlement.commit)
+          // Post-commit delivery is best effort: a retained outbox marker is recovered on the
+          // next restart, and a delivery defect must not fail the settled hook.
+          yield* settlement.deliver.pipe(
+            Effect.ignoreCause({ log: "Error", message: "Subagent report delivery failed" }),
+          )
+          const waiter = held.get(sessionID)
+          held.delete(sessionID)
+          if (waiter) yield* Deferred.done(waiter, exit)
+        }),
+      )
     const coordinator = yield* SessionRunCoordinator.make<SessionSchema.ID, SessionRunner.RunError, InterruptReason>({
       started: (sessionID) =>
         reportLifecycle(
@@ -171,29 +214,7 @@ export const layer = Layer.effect(
       drain: (sessionID, force, promotable, continued) =>
         drain(sessionID, continued ? { _tag: "Continue", step: 1 } : { _tag: "Fresh", forced: force }, promotable),
       // One terminal observation per busy period, covering every coalesced drain.
-      settled: (sessionID, exit, reason) =>
-        reportLifecycle(
-          sessionID,
-          Effect.gen(function* () {
-            const outcome = terminal(exit, reason)
-            const byUser = stoppedByUser.delete(sessionID)
-            if (outcome.type === "interrupted" && outcome.reason === "shutdown") {
-              subagentReport.clear(sessionID)
-              // Shutdown keeps the claim and the running Job row for restart continuity.
-              yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID, reason: "shutdown" })
-              return
-            }
-            // Claim the Job generation before cancelling it so the settlement commit owns its outbox row.
-            const settlement = yield* subagentReport.prepare(sessionID, outcome, byUser)
-            if (outcome.type === "interrupted") yield* jobs.cancel(sessionID)
-            yield* publishTerminal(bus, sessionID, outcome, settlement.commit)
-            // Post-commit delivery is best effort: a retained outbox marker is recovered on the
-            // next restart, and a delivery defect must not fail the settled hook.
-            yield* settlement.deliver.pipe(
-              Effect.ignoreCause({ log: "Error", message: "Subagent report delivery failed" }),
-            )
-          }),
-        ),
+      settled,
     })
     holder.coordinator = coordinator
 
@@ -208,7 +229,13 @@ export const layer = Layer.effect(
           // Marked first: the execution may settle before the stop returns.
           const marked = options?.byUser === true && !stoppedByUser.has(sessionID)
           if (marked) stoppedByUser.add(sessionID)
-          const interrupted = yield* stop(sessionID, "user")
+          const stopped = yield* stop(sessionID, "user")
+          // MoruDesk: a subagent that waits for its turn, or for its own subagents, has no execution to stop, but its
+          // parent waits for its report.
+          const job = stopped || (yield* coordinator.isActive(sessionID)) ? undefined : yield* jobs.get(sessionID)
+          const waited = job?.type === "subagent" && (yield* jobs.currentGeneration(sessionID))?.running === true
+          if (waited) yield* settled(sessionID, Exit.interrupt(), "user")
+          const interrupted = stopped || waited
           if (marked && !interrupted) stoppedByUser.delete(sessionID)
           if (!options?.resume) return interrupted
           // Resume steering input and between-turn control work from the interrupted
@@ -223,7 +250,13 @@ export const layer = Layer.effect(
           if (next._tag === "Control" || next._tag === "Promote") yield* coordinator.wake(sessionID, "steer")
           return interrupted
         }),
-      resume: coordinator.run,
+      resume: (sessionID, options) =>
+        Effect.gen(function* () {
+          if (options?.report === "held" && !held.has(sessionID)) held.set(sessionID, Deferred.makeUnsafe())
+          if (options?.report !== "held") yield* coordinator.run(sessionID, options)
+          const waiter = options?.report ? held.get(sessionID) : undefined
+          if (waiter) yield* Deferred.await(waiter)
+        }),
       wake: coordinator.wake,
       awaitIdle: coordinator.awaitIdle,
     })

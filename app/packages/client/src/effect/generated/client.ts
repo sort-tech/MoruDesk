@@ -2388,7 +2388,12 @@ const adaptGroupConfig = (raw: RawClient["server.config"]) => ({
 const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (input?: ExperimentalConfigUpdateInput) =>
   preserveEffect<ExperimentalConfigUpdateOutput>()(
     raw["config.update"]({
-      payload: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+      payload: {
+        shell: input?.["shell"],
+        agents: input?.["agents"],
+        providerBaseURL: input?.["providerBaseURL"],
+        mcpEnvironment: input?.["mcpEnvironment"],
+      },
     }).pipe(Effect.mapError(mapClientError)),
   )
 

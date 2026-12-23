@@ -216,7 +216,13 @@ export const track = Effect.fnUntraced(function* (input: {
               ? (info.error ?? `Video request failed for ${input.path}.`)
               : `Video request for ${input.path} was cancelled.`,
       }),
-      metadata: { source: name, jobID: input.videoID, state: info.status, path: input.path },
+      metadata: {
+        source: name,
+        jobID: input.videoID,
+        state: info.status,
+        path: input.path,
+        ...(info.byUser ? { direct: true } : {}),
+      },
     })
     yield* input.jobs.completeBackground(input.notificationID)
   }).pipe(Effect.forkIn(input.scope, { startImmediately: true }))
