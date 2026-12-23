@@ -38,6 +38,9 @@ export type { FileSelection, SelectedLineRange, FileState }
 
 export { selectionFromLines }
 
+// As many rows as the server's file search returns.
+const FOLDER_LIST_LIMIT = 50
+
 export const { use: useFile, provider: FileProvider, context: FileContext } = createSimpleContext({
   name: "File",
   gate: false,
@@ -506,6 +509,15 @@ export const { use: useFile, provider: FileProvider, context: FileContext } = cr
         search(query, "false", options),
       searchFilesAndDirectories: (query: string, options?: { limit?: number; signal?: AbortSignal }) =>
         search(query, "true", options),
+      /** The folder's own files, then its subfolders, without the hidden ones. */
+      listFolder: (options?: { signal?: AbortSignal }) =>
+        serverSDK.api.file.list({ location: { directory: sdk().directory } }, { signal: options?.signal }).then((x) =>
+          x.data
+            .filter((entry) => !entry.path.startsWith("."))
+            .toSorted((a, b) => Number(a.type === "directory") - Number(b.type === "directory"))
+            .slice(0, FOLDER_LIST_LIMIT)
+            .map((entry) => path.normalize(entry.path)),
+        ),
     }
   },
 })

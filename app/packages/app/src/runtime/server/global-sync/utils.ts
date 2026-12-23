@@ -2,6 +2,7 @@ import type { AgentListOutput, ModelListOutput, ProviderListOutput } from "@open
 import type { Agent, Project, Provider, ProviderListResponse } from "@/runtime/server/types"
 import type { Project as CurrentProject } from "@opencode/client/promise"
 import { unwrap } from "solid-js/store"
+import { gatewayModelNames, isGatewayProvider } from "@/providers/gateway-models"
 
 export { pathKey as directoryKey, type PathKey as DirectoryKey } from "@/workspaces/path-key"
 
@@ -121,6 +122,13 @@ export function normalizeProviderList(
       release_date: model.time.released === 0 ? "" : new Date(model.time.released).toISOString().slice(0, 10),
       variants: Object.fromEntries(model.variants.map((variant) => [variant.id, variant.settings ?? {}])),
     }
+  }
+
+  for (const provider of all.values()) {
+    if (!isGatewayProvider(provider.id)) continue
+    const names = gatewayModelNames(Object.values(provider.models))
+
+    for (const model of Object.values(provider.models)) model.name = names.get(model.id) ?? model.name
   }
 
   const result = {

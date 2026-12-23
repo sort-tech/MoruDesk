@@ -22,7 +22,6 @@ import { FileIcon } from "@opencode/ui/file-icon"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
-import { ProviderModelIcon } from "@/providers/models/provider-group"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useI18n } from "@opencode/ui/context/i18n"
 import { Button } from "@opencode/ui/button"
@@ -173,7 +172,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const scroller = historyHeight() !== undefined ? content : viewport
 
     if (!scroller) return
-    setFadeBottom(Math.min(16, Math.max(0, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)))
+    setFadeBottom(Math.min(12, Math.max(0, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop)))
   }
 
   onMount(() => {
@@ -214,6 +213,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
 
     return id.slice("attachment:".length)
   })
+
+  // MoruDesk: the app shows these pickers under the box, so their row inside it is usually absent.
+  const inlineControls = () =>
+    (props.modelControlsVisible ?? true) || ((props.agentControlVisible ?? true) && !!view.agent)
 
   const buttons = createMemo(() => ({
     opacity: mode() === "normal" ? 1 : 0,
@@ -287,11 +290,11 @@ export function ComposerEditor(props: ComposerEditorProps) {
         ref={composer}
         data-component="composer"
         data-dock-border-underlay={props.borderUnderlay ? "true" : undefined}
-        class="group/composer relative w-full overflow-clip rounded-xl bg-v2-background-bg-base"
+        class="group/composer relative grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end overflow-clip rounded-xl bg-v2-background-bg-base"
         style={{ height: historyHeight() === undefined ? undefined : `${historyHeight()}px` }}
         classList={{
           "shadow-[var(--v2-elevation-raised)]": !props.borderUnderlay,
-          "flex flex-col": historyHeight() !== undefined,
+          "grid-rows-[auto_minmax(0,1fr)]": historyHeight() !== undefined,
         }}
         onSubmit={(event) => {
           event.preventDefault()
@@ -302,12 +305,17 @@ export function ComposerEditor(props: ComposerEditorProps) {
         onDragOver={props.controller.onDragOver}
         onDrop={props.controller.onDrop}
       >
+        {/* MoruDesk: one line, with the add button, the text and send side by side. Attachments take the row above and
+            the buttons stay on the last line as the text grows. The content is only a box of its own while a history
+            preview scrolls text and attachments together. */}
         <div
           ref={content}
           data-slot="composer-content"
           data-history-preview={historyHeight() !== undefined ? "" : undefined}
-          class="min-h-0"
-          classList={{ "flex-1 overflow-y-auto no-scrollbar": historyHeight() !== undefined }}
+          classList={{
+            contents: historyHeight() === undefined,
+            "col-start-2 row-start-2 h-full min-h-0 overflow-y-auto no-scrollbar": historyHeight() !== undefined,
+          }}
           style={{ "--composer-fade-bottom": `${fadeBottom()}px` }}
           onScroll={updateScroll}
         >
@@ -339,7 +347,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           <div
             data-component="composer-scroll"
             data-scrollable
-            class="relative overflow-y-auto"
+            class="relative col-start-2 row-start-2 overflow-y-auto"
             classList={{ "max-h-[180px]": historyHeight() === undefined }}
             onScroll={updateScroll}
             ref={viewport}
@@ -372,8 +380,13 @@ export function ComposerEditor(props: ComposerEditorProps) {
               spellcheck={mode() === "normal"}
               // @ts-expect-error
               autocomplete="off"
-              class="relative z-10 block w-full whitespace-pre-wrap bg-transparent ps-4 pe-[var(--composer-scroll-end)] pt-4 pb-2 text-[13px] font-[440] leading-5 text-v2-text-text-base focus:outline-none [&_[data-mention=file]]:text-syntax-property [&_[data-mention=attachment]]:text-syntax-property [&_[data-mention=agent]]:text-syntax-type [&_[data-mention=reference]]:text-v2-text-text-muted"
-              classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell", "opacity-50": props.disabled }}
+              class="relative z-10 block w-full whitespace-pre-wrap bg-transparent pe-[var(--composer-scroll-end)] py-3 text-[13px] font-[440] leading-5 text-v2-text-text-base focus:outline-none [&_[data-mention=file]]:text-syntax-property [&_[data-mention=attachment]]:text-syntax-property [&_[data-mention=agent]]:text-syntax-type [&_[data-mention=reference]]:text-v2-text-text-muted"
+              classList={{
+                "font-mono! tracking-[-0.04px]": mode() === "shell",
+                "opacity-50": props.disabled,
+                "ps-4": touch(),
+                "ps-2": !touch(),
+              }}
               style={{
                 "unicode-bidi": mode() === "normal" ? "plaintext" : undefined,
                 "text-align": "start",
@@ -467,10 +480,10 @@ export function ComposerEditor(props: ComposerEditorProps) {
                   if (!caret.height) return
                   const bounds = viewport.getBoundingClientRect()
 
-                  // Matches the viewport's 16px scroll-padding, which keeps the caret clear of the fades.
-                  if (caret.bottom > bounds.bottom - 16) viewport.scrollTop += caret.bottom - bounds.bottom + 16
+                  // Matches the viewport's 12px scroll-padding, which keeps the caret clear of the fades.
+                  if (caret.bottom > bounds.bottom - 12) viewport.scrollTop += caret.bottom - bounds.bottom + 12
 
-                  if (caret.top < bounds.top + 16) viewport.scrollTop += caret.top - bounds.top - 16
+                  if (caret.top < bounds.top + 12) viewport.scrollTop += caret.top - bounds.top - 12
                 })
               }}
               onPointerDown={() => {
@@ -489,8 +502,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
             <Show when={!props.controller.value()}>
               <div
                 dir={mode() === "normal" ? "auto" : "ltr"}
-                class="pointer-events-none absolute inset-x-0 top-0 ps-4 pe-[var(--composer-scroll-end)] pt-4 text-[13px] font-[440] leading-5 text-v2-text-text-faint"
-                classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell" }}
+                class="pointer-events-none absolute inset-x-0 top-0 truncate pe-[var(--composer-scroll-end)] pt-3 text-[13px] font-[440] leading-5 text-v2-text-text-faint"
+                classList={{ "font-mono! tracking-[-0.04px]": mode() === "shell", "ps-4": touch(), "ps-2": !touch() }}
                 style={{ "unicode-bidi": mode() === "normal" ? "plaintext" : undefined, "text-align": "start" }}
               >
                 {view.placeholder?.() ??
@@ -502,115 +515,113 @@ export function ComposerEditor(props: ComposerEditorProps) {
           </div>
         </div>
 
-        <div class="flex h-11 shrink-0 items-center px-2" classList={{ hidden: touch() && mode() === "shell" }}>
-          <Show when={!touch()}>
-            <div
-              class="flex shrink-0 items-center"
-              aria-hidden={mode() === "shell"}
-              inert={mode() === "shell" ? true : undefined}
-              style={buttons()}
-            >
-              <ComposerEditorAddMenu
-                disabled={view.draftOnly || mode() === "shell"}
-                title={i18n.t("ui.promptInput.add")}
-                keybind={props.attachKeybind ?? ["Mod", "U"]}
-                attachLabel={i18n.t("ui.promptInput.attachments")}
-                attachShortcut={props.attachShortcut ?? "Mod+U"}
-                commandsLabel={i18n.t("ui.promptInput.commands")}
-                contextLabel={i18n.t("ui.promptInput.context")}
-                shellLabel={i18n.t("ui.promptInput.shell")}
-                onAttach={props.controller.attach}
-                onCommands={props.controller.openCommands}
-                onContext={props.controller.openContext}
-                onShell={props.controller.openShell}
-              />
-            </div>
-          </Show>
+        <Show when={!touch()}>
           <div
-            ref={controlsViewport}
-            data-slot="composer-controls"
-            data-overflow-start={overflow.start}
-            data-overflow-end={overflow.end}
-            class="h-full min-w-0 flex-1 overflow-x-auto overscroll-x-contain no-scrollbar"
-            classList={{ "ms-1 me-3": !touch() }}
-            onScroll={updateOverflow}
-            // Chromium leaves a partly visible control where it is when it takes focus, cut off by the edge.
-            onFocusIn={() => document.activeElement?.scrollIntoView({ block: "nearest", inline: "nearest" })}
+            class="col-start-1 row-start-2 flex h-11 items-center ps-2"
             aria-hidden={mode() === "shell"}
             inert={mode() === "shell" ? true : undefined}
             style={buttons()}
           >
-            <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
-              <Show when={(props.agentControlVisible ?? true) && view.agent} keyed>
+            <ComposerEditorAddMenu
+              disabled={view.draftOnly || mode() === "shell"}
+              title={i18n.t("ui.promptInput.add")}
+              keybind={props.attachKeybind ?? ["Mod", "U"]}
+              attachLabel={i18n.t("ui.promptInput.attachments")}
+              attachShortcut={props.attachShortcut ?? "Mod+U"}
+              commandsLabel={i18n.t("ui.promptInput.commands")}
+              contextLabel={i18n.t("ui.promptInput.context")}
+              shellLabel={i18n.t("ui.promptInput.shell")}
+              onAttach={props.controller.attach}
+              onCommands={props.controller.openCommands}
+              onContext={props.controller.openContext}
+              onShell={props.controller.openShell}
+            />
+          </div>
+        </Show>
+        <div
+          ref={controlsViewport}
+          data-slot="composer-controls"
+          data-overflow-start={overflow.start}
+          data-overflow-end={overflow.end}
+          class="col-span-full row-start-3 h-11 min-w-0 overflow-x-auto overscroll-x-contain px-2 no-scrollbar"
+          classList={{ hidden: !inlineControls() || (touch() && mode() === "shell") }}
+          onScroll={updateOverflow}
+          // Chromium leaves a partly visible control where it is when it takes focus, cut off by the edge.
+          onFocusIn={() => document.activeElement?.scrollIntoView({ block: "nearest", inline: "nearest" })}
+          aria-hidden={mode() === "shell"}
+          inert={mode() === "shell" ? true : undefined}
+          style={buttons()}
+        >
+          <div ref={controlsContent} class="flex h-full w-max min-w-full items-center gap-0.5">
+            <Show when={(props.agentControlVisible ?? true) && view.agent} keyed>
+              {(control) => (
+                <ComposerEditorConfiguredSelect
+                  fitMenuToOptions
+                  title={i18n.t("ui.promptInput.chooseAgent")}
+                  keybind={["Mod", "."]}
+                  control={control}
+                />
+              )}
+            </Show>
+            <Show when={props.modelControlsVisible ?? true}>
+              {props.modelControl}
+              <Show when={view.variant} keyed>
                 {(control) => (
-                  <ComposerEditorConfiguredSelect
-                    fitMenuToOptions
-                    title={i18n.t("ui.promptInput.chooseAgent")}
-                    keybind={["Mod", "."]}
-                    control={control}
-                  />
+                  <Show when={control.options().length > 1}>
+                    <ComposerEditorConfiguredSelect
+                      mobileDrawer
+                      title={i18n.t("ui.promptInput.chooseVariant")}
+                      keybind={["Shift", "Mod", "D"]}
+                      control={control}
+                      class={control.current() === "default" ? "composer-variant-default" : undefined}
+                    />
+                  </Show>
                 )}
               </Show>
-              <Show when={props.modelControlsVisible ?? true}>
-                {props.modelControl}
-                <Show when={view.variant} keyed>
-                  {(control) => (
-                    <Show when={control.options().length > 1}>
-                      <ComposerEditorConfiguredSelect
-                        mobileDrawer
-                        title={i18n.t("ui.promptInput.chooseVariant")}
-                        keybind={["Shift", "Mod", "D"]}
-                        control={control}
-                        class={control.current() === "default" ? "composer-variant-default" : undefined}
-                      />
-                    </Show>
-                  )}
-                </Show>
-              </Show>
-            </div>
+            </Show>
           </div>
-          <Show when={!touch()}>
-            <div data-slot="composer-actions" class="flex shrink-0 items-center">
-              <Show when={mode() === "normal"}>
-                <ComposerEditorAlternateDelivery
-                  controller={props.controller}
-                  keybind={props.alternateKeybind ?? ["Mod", "Enter"]}
-                  firstKeybind={props.queueFirstKeybind ?? ["Alt", "Enter"]}
-                  firstLabel={props.queueFirstLabel}
-                />
-              </Show>
-              <Show when={mode() === "shell"}>
-                <Button
-                  data-action="composer-exit-shell"
-                  type="button"
-                  variant="ghost-faint"
-                  size="small"
-                  class="me-3 gap-1.5 px-1.5"
-                  onClick={() => {
-                    // Before the mode change unmounts this button, so focus keeps its ring state.
-                    props.controller.restoreFocus()
-                    props.controller.dispatch({ type: "mode.normal" })
-                  }}
-                >
-                  {i18n.t("ui.promptInput.exitShell")}
-                  <span class="hidden sm:block">
-                    <Keybind keys={props.exitShellKeybind ?? ["ESC"]} variant="neutral" />
-                  </span>
-                </Button>
-              </Show>
-              <ComposerEditorSubmitButton
-                mode={mode()}
-                stopping={view.submit.stopping()}
-                busy={view.submit.busy?.() ?? false}
-                disabled={!props.controller.canSubmit()}
-                sendLabel={i18n.t("ui.promptInput.send")}
-                stopLabel={i18n.t("ui.promptInput.stop")}
-                onSubmit={() => props.controller.submit()}
-                onStop={props.controller.stop}
-              />
-            </div>
-          </Show>
         </div>
+        <Show when={!touch()}>
+          <div data-slot="composer-actions" class="col-start-3 row-start-2 flex h-11 items-center pe-2">
+            <Show when={mode() === "normal"}>
+              <ComposerEditorAlternateDelivery
+                controller={props.controller}
+                keybind={props.alternateKeybind ?? ["Mod", "Enter"]}
+                firstKeybind={props.queueFirstKeybind ?? ["Alt", "Enter"]}
+                firstLabel={props.queueFirstLabel}
+              />
+            </Show>
+            <Show when={mode() === "shell"}>
+              <Button
+                data-action="composer-exit-shell"
+                type="button"
+                variant="ghost-faint"
+                size="small"
+                class="me-3 gap-1.5 px-1.5"
+                onClick={() => {
+                  // Before the mode change unmounts this button, so focus keeps its ring state.
+                  props.controller.restoreFocus()
+                  props.controller.dispatch({ type: "mode.normal" })
+                }}
+              >
+                {i18n.t("ui.promptInput.exitShell")}
+                <span class="hidden sm:block">
+                  <Keybind keys={props.exitShellKeybind ?? ["ESC"]} variant="neutral" />
+                </span>
+              </Button>
+            </Show>
+            <ComposerEditorSubmitButton
+              mode={mode()}
+              stopping={view.submit.stopping()}
+              busy={view.submit.busy?.() ?? false}
+              disabled={!props.controller.canSubmit()}
+              sendLabel={i18n.t("ui.promptInput.send")}
+              stopLabel={i18n.t("ui.promptInput.stop")}
+              onSubmit={() => props.controller.submit()}
+              onStop={props.controller.stop}
+            />
+          </div>
+        </Show>
       </form>
       <Show when={touch()}>
         <Show when={dock()} fallback={<ComposerEditorTouchBar controller={props.controller} />}>
@@ -864,7 +875,12 @@ function ComposerAttachments(props: {
         (props.files?.length ?? 0) > 0
       }
     >
-      <div data-component="composer-attachments" data-slot="composer-attachments" data-focus-scope class="relative">
+      <div
+        data-component="composer-attachments"
+        data-slot="composer-attachments"
+        data-focus-scope
+        class="relative col-span-full row-start-1 min-w-0"
+      >
         <div
           data-slot="composer-attachments-scroll"
           class="flex flex-nowrap gap-2 overflow-x-auto no-scrollbar px-2 pt-2 pb-1"
@@ -1198,13 +1214,11 @@ export function ComposerEditorConfiguredSelect(props: {
   title: string
   keybind?: string[]
   control: ComposerSelectControl
-  model?: boolean
   class?: string
   /** MultiCode: a heading above the options. */
   heading?: string
 }) {
   const current = () => props.control.current()
-  const providerID = () => props.control.options().find((option) => option.id === current())?.providerID
 
   return (
     <ComposerEditorSelect
@@ -1216,11 +1230,6 @@ export function ComposerEditorConfiguredSelect(props: {
       keybind={props.control.keybind?.() ?? props.keybind}
       options={props.control.options()}
       current={current()}
-      currentIcon={
-        <Show when={props.model && providerID()}>
-          {(id) => <ProviderModelIcon provider={{ id: id(), name: id() }} class="shrink-0 opacity-60" />}
-        </Show>
-      }
       onSelect={props.control.onSelect}
     />
   )
@@ -1234,7 +1243,6 @@ function ComposerEditorSelect(props: {
   keybind?: string[]
   options: ComposerOption[]
   current: string
-  currentIcon?: JSX.Element
   class?: string
   heading?: string
   onOpenChange?: (open: boolean) => void
@@ -1256,12 +1264,12 @@ function ComposerEditorSelect(props: {
     if (!mobile() && store.open) setOpen(false)
   })
 
+  const current = createMemo(() => props.options.find((option) => option.id === props.current))
+
   const content = () => (
     <>
-      {props.currentIcon}
-      <span class="truncate capitalize leading-5">
-        {props.options.find((option) => option.id === props.current)?.label ?? props.current}
-      </span>
+      {current()?.icon?.()}
+      <span class="truncate capitalize leading-5">{current()?.label ?? props.current}</span>
       <span class="-ms-0.5 -me-1 flex shrink-0">
         <Icon name="chevron-down" />
       </span>
@@ -1309,10 +1317,24 @@ function ComposerEditorSelect(props: {
                         class={`${props.fitMenuToOptions ? "capitalize !gap-6" : "capitalize"} ${option.description ? "!h-auto !items-start py-2" : ""}`}
                         closeOnSelect
                       >
-                        <Show when={option.description} fallback={option.label}>
+                        <Show
+                          when={option.description}
+                          fallback={
+                            <Show when={option.icon} fallback={option.label}>
+                              {(icon) => (
+                                <span class="flex min-w-0 items-center gap-2">
+                                  {icon()()}
+                                  <span class="truncate">{option.label}</span>
+                                </span>
+                              )}
+                            </Show>
+                          }
+                        >
                           <span class="flex w-[300px] flex-col gap-0.5 normal-case [word-break:keep-all]">
                             <span>{option.label}</span>
-                            <span class="text-12-regular whitespace-normal text-v2-text-text-faint">{option.description}</span>
+                            <span class="text-12-regular whitespace-normal text-v2-text-text-faint">
+                              {option.description}
+                            </span>
                           </span>
                         </Show>
                       </Menu.RadioItem>
@@ -1588,11 +1610,11 @@ function ComposerEditorPopover(props: {
                   >
                     <div class="flex min-w-0 flex-1 items-center gap-2">
                       <ComposerSuggestionIcon item={item()} preview={props.preview} />
-                      <bdi dir="auto" class="shrink-0 text-v2-text-text-base">
-                        {item().label}
+                      <bdi dir="auto" class="max-w-full shrink-0 truncate text-v2-text-text-base">
+                        {suggestionText(item()).label}
                       </bdi>
-                      <Show when={item().description}>
-                        <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
+                      <Show when={suggestionText(item()).description}>
+                        {(description) => <span class="min-w-0 truncate text-v2-text-text-muted">{description()}</span>}
                       </Show>
                     </div>
                     <Show when={item().keybind?.length}>
@@ -1614,6 +1636,14 @@ function ComposerEditorPopover(props: {
       </Show>
     </div>
   )
+}
+
+// MoruDesk: a file row leads with the file's name and shows its folder after it, so long paths do not hide the name.
+function suggestionText(item: ComposerSuggestion) {
+  if (item.kind !== "file" || !item.path) return item
+  const start = item.path.replace(/[/\\]+$/, "").search(/[^/\\]*$/)
+
+  return { label: item.path.slice(start), description: item.path.slice(0, start) }
 }
 
 function composerSuggestionMaxHeight(boundaryHeight: number, search: boolean, history = false) {
@@ -1949,9 +1979,11 @@ function ComposerSuggestionIcon(props: {
 
   if (props.item.kind === "command") return null
 
+  const folder = props.item.kind === "reference" || /[/\\]$/.test(props.item.path ?? "")
+
   return (
     <FileIcon
-      node={{ path: props.item.path ?? props.item.label, type: props.item.kind === "reference" ? "directory" : "file" }}
+      node={{ path: props.item.path ?? props.item.label, type: folder ? "directory" : "file" }}
       class="size-4 shrink-0"
     />
   )

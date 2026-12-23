@@ -2,7 +2,7 @@ import type { Accessor } from "solid-js"
 import { useServer } from "@/runtime/server/current"
 import { useProviders } from "../../../../app/src/providers/catalog/providers"
 
-export { popularProviders } from "../../../../app/src/providers/catalog/providers"
+export { hiddenProviders, popularProviders } from "../../../../app/src/providers/catalog/providers"
 
 export { useLabProviders as useProviders }
 

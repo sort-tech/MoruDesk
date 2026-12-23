@@ -55,7 +55,7 @@ import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
 import { composerModelLabelKey, composerModelLabels, composerProviderName } from "@/composer/model-label"
 import { useProviders } from "@/providers/catalog/providers"
-import { providerIconID } from "@/providers/provider-icon"
+import { modelIconID } from "@/providers/provider-icon"
 import { SubagentBar } from "./subagent-bar"
 import { createSessionRequestModel } from "../requests/model"
 import type { Region } from "@/runtime/plugin/panels"
@@ -491,7 +491,7 @@ export function ActiveSessionComposerRegion(props: {
     const label = modelLabels().get(composerModelLabelKey(ref.providerID, ref.id))
 
     return {
-      providerIcon: providerIconID({ id: ref.providerID, canonical: provider?.canonical }, ref.id),
+      providerIcon: modelIconID({ id: ref.providerID, canonical: provider?.canonical }, { id: ref.id }),
       name: label?.model ?? catalogModel?.name ?? ref.id,
       variant: ref.variant,
     }

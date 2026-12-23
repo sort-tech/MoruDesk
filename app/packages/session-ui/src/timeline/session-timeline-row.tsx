@@ -1,3 +1,4 @@
+import { modelMakerIconID } from "@opencode/ui/icons/model-maker"
 import type {
   SessionMessageAssistant,
   SessionMessageInfo,
@@ -861,7 +862,7 @@ export function createSessionTimelineRowRenderer(input: {
       const variant = value.model.variant ?? "default"
 
       return {
-        providerID: value.model.providerID,
+        providerID: modelMakerIconID(value.model.id) ?? value.model.providerID,
         variant: variantOnly ? undefined : value.model.variant,
         label: variantOnly
           ? variant === "default"
