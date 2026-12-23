@@ -174,10 +174,26 @@ function info(file: string, options?: Options, bin?: string): Item {
 // UTF-8, so `Get-ChildItem` showed Korean file names as `����.csv`. This also covers text piped to and from programs.
 const PS_UTF8 = "try { [Console]::OutputEncoding = $OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}; "
 
+// MoruDesk: mc-python is a .cmd file, and cmd drops everything after the first line break, so `mc-python -c` with several
+// lines of code ran none of it and still exited 0. The alias starts the same python.exe without cmd; the path and the
+// environment come from the .cmd file, and anything unexpected leaves that file in use.
+const PS_MC_PYTHON =
+  "& { try { " +
+  "$t = Get-Content -Raw -Encoding UTF8 -LiteralPath (Get-Command mc-python.cmd -ErrorAction Stop).Source; " +
+  String.raw`if ($t -match '(?m)^"([^"]+\\python\.exe)" %\*') { ` +
+  "$p = [Environment]::ExpandEnvironmentVariables($Matches[1]); " +
+  "if (Test-Path -LiteralPath $p) { " +
+  String.raw`foreach ($m in [regex]::Matches($t, '(?m)^set "(\w+)=([^"]*)"')) { Set-Item ('env:' + $m.Groups[1].Value) $m.Groups[2].Value }; ` +
+  "Set-Alias mc-python $p -Scope Global } } } catch {} }; "
+
+function powershellPrelude(command: string) {
+  return /\bmc-python\b/i.test(command) ? PS_UTF8 + PS_MC_PYTHON : PS_UTF8
+}
+
 export function args(file: string, command: string) {
   const n = name(file)
   if (n === "cmd") return ["/c", command]
-  if (ps(file)) return ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", PS_UTF8 + command]
+  if (ps(file)) return ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", powershellPrelude(command) + command]
   // zsh aborts the whole line on an unmatched glob; pass it through literally as bash does.
   if (n === "zsh") return ["+o", "nomatch", "-c", command]
   return ["-c", command]
