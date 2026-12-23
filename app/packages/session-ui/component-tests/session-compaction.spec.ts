@@ -216,6 +216,15 @@ test("shows only the failed divider and error for a failed automatic compaction"
   )
 })
 
+test("says in the user's language that compacting made no room", async ({ mount }) => {
+  const timeline = await mount(`${rows}--compaction-ineffective`, { globals: { locale: "ko" } })
+  const message = timeline.locator('[data-component="session-compaction-message"]')
+
+  await expect(message.locator('[data-component="card"]')).toHaveText(
+    "대화를 압축해도 바로 다시 가득 찹니다. 큰 파일은 나누어 읽거나 새 대화를 시작하세요.",
+  )
+})
+
 test("keeps the divider's box while an automatic compaction runs and finishes", async ({ mount, page }) => {
   const timeline = await mount(`${rows}--conversation`, { args: { scenario: "compaction" } })
   const message = timeline.locator('[data-component="session-compaction-message"]')

@@ -841,6 +841,8 @@ export function createSessionTimelineRowRenderer(input: {
 
       if (value?.status !== "failed") return ""
 
+      if (value.error.type === "compaction.ineffective") return i18n.t("ui.messagePart.compaction.ineffective")
+
       return unwrapErrorMessage(value.error.message)
     })
 

@@ -136,6 +136,8 @@ const source = {
   "ui.messagePart.compaction.running": "Compacting",
   "ui.messagePart.compaction.done": "Compacted",
   "ui.messagePart.compaction.failed": "Session compaction failed",
+  "ui.messagePart.compaction.ineffective":
+    "The conversation fills up again right after compacting. Read large files in parts, or start a new conversation.",
   "ui.messagePart.compaction.cancelled": "Session compaction cancelled",
   "ui.messagePart.compaction.interrupted": "Session compaction interrupted",
   "ui.messagePart.providerCompaction": "Session compacted by provider",

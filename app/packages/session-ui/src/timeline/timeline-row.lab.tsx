@@ -21,6 +21,7 @@ import {
   compactionCancelledDocument,
   compactionDocument,
   compactionFailedDocument,
+  compactionIneffectiveDocument,
   compactionManualDocument,
   compactionRunningDocument,
   instructionsUpdatedMultipleDocument,
@@ -556,6 +557,17 @@ export const CompactionFailed = {
       title="Compaction failed"
       description="A failed compaction keeps the production divider and shows the provider error."
       document={compactionFailedDocument}
+      width="600px"
+    />
+  ),
+}
+
+export const CompactionIneffective = {
+  render: () => (
+    <CurrentSessionTimelineLab
+      title="Compaction made no room"
+      description="Compacting twice left the conversation full, so the turn stops and says what to do."
+      document={compactionIneffectiveDocument}
       width="600px"
     />
   ),

@@ -1155,6 +1155,18 @@ export const compactionFailedDocument = document([
   },
 ] satisfies SessionMessageInfo[])
 
+export const compactionIneffectiveDocument = document([
+  ...compactionPrelude,
+  {
+    id: "msg_compaction_ineffective",
+    type: "compaction",
+    status: "failed",
+    reason: "auto",
+    error: { type: "compaction.ineffective", message: "Server wording, which the app replaces with its own." },
+    time: { created: LAB_TIME + 63_000 },
+  },
+] satisfies SessionMessageInfo[])
+
 export const compactionCancelledDocument = document([
   ...compactionPrelude,
   {
