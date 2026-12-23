@@ -1,4 +1,4 @@
-"""config/ 의 파이썬 도구(mc_data.py, media-mcp.py)와 설치 스크립트의 라이브러리 목록 확인. CI 와 PC 에서: python -m unittest discover -s tests"""
+"""config/ 의 파이썬 도구(mc_data.py, mc_doc.py, media-mcp.py)와 설치 스크립트의 라이브러리 목록 확인. CI 와 PC 에서: python -m unittest discover -s tests"""
 import contextlib
 import importlib.util
 import io
@@ -339,6 +339,144 @@ class Convert(unittest.TestCase):
                 self.mc.target(Path("generated/결과.docx").resolve(), "generated/결과.docx")
             with self.assertRaisesRegex(self.mc.Refused, "없습니다"):
                 self.mc.route(Path("a.hwp"), Path("a.txt"))
+
+
+class Doc(unittest.TestCase):
+    """mc_doc: 내용만 주면 기본 모양이 갖춰진 워드·파워포인트가 나오고, 고칠 곳을 알려 준다"""
+    @classmethod
+    def setUpClass(cls):
+        load("mc_data", ROOT / "config/skills/data-analysis/mc_data.py")
+        cls.mc = load("mc_doc", ROOT / "config/skills/data-analysis/mc_doc.py")
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.enterContext(contextlib.chdir(folder.name))
+
+    def ppt(self, *slides):
+        from pptx import Presentation
+        path, said = quiet(self.mc.ppt, "발표", "분기 실적", "운영팀", list(slides))
+        return Presentation(str(path)), said
+
+    def word(self, body, **kw):
+        from docx import Document
+        path, said = quiet(self.mc.word, "보고서.docx", "업무 보고", body, **kw)
+        return Document(str(path)), said
+
+    def test_word_is_a4_with_korean_fonts_everywhere(self):
+        from docx.oxml.ns import qn
+        doc, said = self.word("# 1. 개요\n본문")
+        s = doc.sections[0]
+        self.assertEqual((round(s.page_width.mm), round(s.page_height.mm)), (210, 297))
+        fonts = list(doc.styles.element.iter(qn("w:rFonts")))
+        self.assertTrue(fonts)
+        for f in fonts:
+            self.assertEqual((f.get(qn("w:eastAsia")), f.get(qn("w:ascii")), f.get(qn("w:eastAsiaTheme"))), ("맑은 고딕", "맑은 고딕", None))
+        self.assertIn("PAGE", s.footer._element.xml)
+        self.assertNotIn("[알림]", said)
+        wide, _ = self.word("본문", landscape=True)
+        self.assertGreater(wide.sections[0].page_width, wide.sections[0].page_height)
+
+    def test_word_markdown_and_tables(self):
+        import pandas as pd
+        doc, said = self.word(["# 제목 1\n글에 **굵은 말**\n- 하나\n  - 하위\n1. 첫째\n\n---\n| 할 일 | 담당 |\n|---|---|\n| 조사 | 김영업 |",
+                               pd.DataFrame({"지점": ["서울", "합계"], "매출": [1234567, 1234567], "연도": [2026, 2026], "비율": [1.031, 1.0]})])
+        self.assertEqual([(p.style.name, p.text) for p in doc.paragraphs if p.text],
+                         [("Title", "업무 보고"), ("Heading 1", "제목 1"), ("Normal", "글에 굵은 말"), ("List Bullet", "하나"),
+                          ("List Bullet 2", "하위"), ("Normal", "1.\t첫째")])
+        self.assertEqual([r.text for r in doc.paragraphs[2].runs if r.bold], ["굵은 말"])
+        cells = [[[c.text for c in r.cells] for r in t.rows] for t in doc.tables]
+        self.assertEqual(cells[0], [["할 일", "담당"], ["조사", "김영업"]])
+        self.assertEqual(cells[1][1], ["서울", "1,234,567", "2026", "1.031"])
+        self.assertIn("w:tblHeader", doc.tables[1].rows[0]._tr.xml)
+        self.assertNotIn("[알림]", said)
+
+    def test_word_reports_what_to_fix_but_not_what_the_user_fills_in(self):
+        _, said = self.word(["항목 1", [["할 일", "담당", "비고", "서명"], ["조사", "", "", ""], ["정리", "김영업", "급함", ""]], "# 결론"])
+        self.assertIn("견본 글이 남아 있습니다: '항목 1'", said)
+        self.assertIn("'담당' 열에 빈 칸이 1개", said)
+        self.assertIn("'결론' 아래에 내용이 없습니다", said)
+        self.assertNotIn("'비고'", said)
+        self.assertNotIn("'서명'", said)
+        self.assertIn("문서에 내용이 없습니다", self.word("")[1])
+        _, said = self.word("담당: [확인 필요]\x0c")
+        self.assertIn("[확인 필요] 가 1곳", said)
+        self.assertNotIn("[알림]", said)
+
+    def test_ppt_is_16_9_and_every_layout_fits(self):
+        prs, said = self.ppt({"제목": "결론", "내용": ["첫째", "둘째", ["하위"]], "노트": "할 말"}, {"구역": "다음"}, ("짧게", ["셋째"]))
+        self.assertAlmostEqual(prs.slide_width / prs.slide_height, 16 / 9, places=3)
+        for layout in prs.slide_layouts:
+            for s in layout.placeholders:
+                self.assertLessEqual(s.left + s.width, prs.slide_width, layout.name)
+        body = prs.slides[1].placeholders[1].text_frame
+        self.assertEqual([(p.level, p.text) for p in body.paragraphs], [(0, "첫째"), (0, "둘째"), (1, "하위")])
+        self.assertEqual(len({r.font.size for p in body.paragraphs for r in p.runs}), 1)      # 첫 줄만 크기가 다르던 문제
+        self.assertEqual(prs.slides[1].notes_slide.notes_text_frame.text, "할 말")
+        theme = next(r.target_part.blob.decode() for r in prs.slide_master.part.rels.values() if r.reltype.endswith("/theme"))
+        self.assertEqual(theme.count('<a:ea typeface="맑은 고딕"/>'), 2)
+        self.assertNotIn("[알림]", said)
+        self.assertEqual(prs.core_properties.author, "")
+
+    def test_long_text_and_tables_go_on_to_more_slides(self):
+        text = "지점마다 거래처 목록과 최근 여섯 달의 주문 내역을 정리하고 담당자가 매주 바뀐 점을 확인해 본사에 알린다."
+        prs, said = self.ppt({"제목": "긴 글", "내용": [f"{i} {text} {text}" for i in range(9)]},
+                             {"제목": "긴 표", "표": [["번호", "거래처"]] + [[i, f"거래처 {i}"] for i in range(40)]})
+        titles = [s.shapes.title.text for s in prs.slides]
+        self.assertIn("긴 글 (2/", " ".join(titles))
+        self.assertIn("긴 표 (2/", " ".join(titles))
+        body = " ".join(s.placeholders[1].text for s in prs.slides if s.shapes.title.text.startswith("긴 글"))
+        self.assertTrue(all(f"{i} 지점마다" in body for i in range(9)))
+        tables = [s.table for slide in prs.slides for s in slide.shapes if s.has_table]
+        self.assertTrue(all(t.cell(0, 0).text == "번호" for t in tables))
+        self.assertEqual([t.cell(r, 0).text for t in tables for r in range(1, len(t.rows))], [str(i) for i in range(40)])
+        self.assertNotIn("[알림]", said)
+
+    def test_charts_are_native_and_leave_out_totals_and_tiny_series(self):
+        import pandas as pd
+        df = pd.DataFrame({"지점": ["서울", "부산", "합계"], "매출": [1200, 800, 2000], "달성률": [1.03, 0.9, 0.97]})
+        prs, said = self.ppt({"제목": "매출", "차트": df}, {"제목": "구성", "차트": {"종류": "원", "이름": ["가", "나"], "값": [70, 30]}})
+        bar, pie = [s.chart for slide in prs.slides for s in slide.shapes if s.has_chart]
+        self.assertEqual(list(bar.plots[0].categories), ["서울", "부산"])
+        self.assertEqual([(s.name, tuple(s.values)) for s in bar.series], [("매출", (1200.0, 800.0))])
+        self.assertIn("차트에서 뺌: 달성률", said)
+        self.assertNotIn("[알림]", said)
+        colors = [pie.series[0].points[i].format.fill.fore_color.rgb for i in range(2)]
+        self.assertNotEqual(*colors)
+
+    def test_wrong_input_says_how_to_fix_it(self):
+        good = {"이름": ["가", "나"], "값": {"매출": [1, 2]}}
+        for slide, words in (({"내용": ["글"]}, '"제목" 이 없습니다'), ({"제목": "가", "본문글": "나"}, "쓸 수 있는 이름"),
+                             ({"제목": "가", "차트": {**good, "값": {"매출": ["1,200", 2]}}}, "숫자가 아닌"),
+                             ({"제목": "가", "차트": {**good, "값": {"매출": [1]}}}, "개수를 맞춘다"),
+                             ({"제목": "가", "차트": good, "표": [["가"], ["나"]]}, "슬라이드를 나눈다"),
+                             ({"제목": "가", "그림": "없음.png"}, "그림 파일이 없습니다")):
+            with self.assertRaisesRegex(ValueError, words):
+                self.ppt(slide)
+        with self.assertRaisesRegex(ValueError, "표는 줄의 목록"):      # 표를 목록에 담지 않고 그대로 준 때
+            self.word([["지점", "매출"], ["서울", "12"]])
+
+    def test_check_finds_problems_in_decks_made_by_hand(self):
+        from pptx import Presentation
+        from pptx.util import Inches
+        prs = Presentation()
+        s = prs.slides.add_slide(prs.slide_layouts[1])
+        s.shapes.title.text = "아주 긴 제목 " * 12
+        s = prs.slides.add_slide(prs.slide_layouts[1])
+        s.shapes.title.text = "슬라이드 제목"
+        s.shapes.add_textbox(Inches(9), Inches(1), Inches(4), Inches(1)).text_frame.text = "밖으로"
+        prs.save("손.pptx")
+        found, _ = quiet(self.mc.check, "손.pptx")
+        for words in ("1번 슬라이드: '아주 긴 제목", "2번 슬라이드: 빈 칸이", "슬라이드 밖으로", "견본 글이 남아"):
+            self.assertTrue(any(words in line for line in found), (words, found))
+
+    def test_skill_examples_run_without_notices(self):
+        for skill in ("office-docx", "office-pptx"):
+            text = (ROOT / f"config/skills/{skill}/SKILL.md").read_text(encoding="utf-8")
+            code = next(c for c in re.findall(r"```python\n(.*?)```", text, re.S) if "import mc_doc" in c)
+            _, said = quiet(exec, code, {})
+            self.assertIn("저장: ", said)
+            self.assertNotIn("[알림]", said)
 
 
 class Media(unittest.TestCase):

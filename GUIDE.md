@@ -244,8 +244,8 @@ v2 는 `%USERPROFILE%\.config\opencode\skills\<이름>\SKILL.md` 를 스킬로 �
 
 | 스킬 | 사용 라이브러리 |
 |---|---|
-| `office-pptx` | python-pptx |
-| `office-docx` | python-docx |
+| `office-pptx` | mc_doc (python-pptx) |
+| `office-docx` | mc_doc (python-docx) |
 | `office-xlsx` | openpyxl, pandas |
 | `office-hwp` | python-hwpx (한글 없이 .hwpx 만들기·고치기, .hwp 읽기·변환). 한글이 설치된 윈도우 PC 에서는 pywin32 로 한글을 직접 조종 (PDF 저장 등) |
 | `pdf` | pypdf |

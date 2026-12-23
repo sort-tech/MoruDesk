@@ -14,6 +14,7 @@
 - 스크립트를 고칠 때는 새 이름으로 만들지 말고 같은 파일을 고쳐 다시 실행한다.
 - 워드·엑셀·파워포인트·PDF 작업은 해당 스킬(office-docx, office-xlsx, office-pptx, pdf)을, 한글(.hwp, .hwpx) 작업은 office-hwp 스킬을, CSV·큰 데이터 분석은 data-analysis 스킬(간단한 집계와 차트는 아래 틀)대로 한다.
 - 문서 형식을 바꿀 때(한글→워드, 워드→한글, PDF 로 저장, 예전 .doc/.ppt/.xls → 새 형식)는 코드를 짜지 말고 `mc-python -m mc_convert "원본" .docx` 처럼 결과 확장자(.docx .hwpx .pdf .xlsx .pptx)를 주어 실행한다. 결과는 `generated/` 에 생긴다. `[안 됨]` 이 나오면(이 PC 에 오피스·한글이 없음, 배포용·암호 문서 등) 다른 방법을 찾지 말고 그 안내를 사용자에게 그대로 전한다.
+- 워드·파워포인트를 새로 만들 때는 python-docx·python-pptx 코드를 길게 짜지 말고, 스크립트에서 `import mc_doc` 한 뒤 내용만 넣어 `mc_doc.word(...)`, `mc_doc.ppt(...)` 를 부른다(쓰는 법은 office-docx, office-pptx 스킬).
 - 두 문서(한글·워드·PDF·엑셀)의 바뀐 점을 찾을 때는 직접 읽어 비교하지 말고 `mc-python -m mc_compare "예전 문서" "새 문서"` 를 실행해 나온 신·구 대조표로 답한다. 파일로는 끝에 `--save generated/신구대조표.docx`.
 - 파이썬은 `python` 대신 항상 `mc-python` 으로 실행한다. (MoruDesk 가 설치한 휴대용 파이썬. 필요한 라이브러리가 모두 들어 있다)
 - `mc-python` 명령을 찾을 수 없다고 나오면 다시 설치하라고 하지 말고, 같은 파이썬을 전체 경로로 실행한다: `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe" "<스크립트 폴더>\분석.py"` (`-m mc_compare` 등도 같다). 시스템의 `python` 으로 바꾸지 않는다(라이브러리가 없다).
