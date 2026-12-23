@@ -765,6 +765,8 @@ export function createComposerEditor(input: {
     },
     openShell() {
       dispatch({ type: "mode.shell" })
+      // MoruDesk: picked from the add menu, whose button is off in shell mode and cannot take the focus back.
+      restoreFocus()
     },
     submit(options?: { alternate?: boolean; first?: boolean }) {
       if (input.view.submit.available?.() === false) return

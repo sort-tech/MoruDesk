@@ -232,6 +232,10 @@ export const dict = {
   "multicode.media.saved": "이미지·영상·음성 설정을 저장했습니다",
   "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MoruDesk 설치 스크립트를 실행하면 추가됩니다.",
   "multicode.composer.image": "이미지 만들기",
+  "multicode.composer.add.attach": "컴퓨터에 있는 파일이나 사진을 골라 붙입니다",
+  "multicode.composer.add.context": "이 폴더의 파일이나 지난 대화를 AI에게 보여 줍니다",
+  "multicode.composer.add.commands": "자주 하는 작업과 앱 기능을 목록에서 고릅니다",
+  "multicode.composer.add.shell": "AI를 거치지 않고 이 컴퓨터에서 바로 실행합니다",
   "multicode.permission.deleting": "직접 시키신 삭제가 아니라서 확인을 받습니다.",
   "multicode.permission.browse":
     "로그인된 내 크롬이나 Edge에서 하는 웹 작업입니다. ‘항상 승인’을 누르면 이 프로젝트에서는 모든 사이트에서 이 작업을 묻지 않습니다.",

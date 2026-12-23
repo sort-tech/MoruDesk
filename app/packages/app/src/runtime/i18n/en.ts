@@ -478,6 +478,10 @@ export const dict = {
   "multicode.media.saved": "Image, video and speech settings saved",
   "multicode.media.missing": "The media tools are not installed. Run the MoruDesk install script to add them.",
   "multicode.composer.image": "Create image",
+  "multicode.composer.add.attach": "Pick files or pictures from this computer",
+  "multicode.composer.add.context": "Show the AI a file here or a past session",
+  "multicode.composer.add.commands": "Choose a saved task or an app feature",
+  "multicode.composer.add.shell": "Run it here yourself, without the AI",
   "multicode.permission.deleting": "You did not ask for this, so please confirm.",
   "multicode.permission.browse":
     "This works on a web page in your own Chrome or Edge, with your logins. “Allow always” stops asking for this action on every site in this project.",
