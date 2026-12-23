@@ -55,6 +55,8 @@ export type PlaceFact = {
   background: boolean
   /** The changes a finished foreground script made to files, each placed like a direct edit's file. */
   changes: number
+  /** MoruDesk: something the assistant tried to remember on its own that changed nothing, so nobody needs to see it. */
+  quiet?: boolean
 }
 
 export type CallFact = PlaceFact & {
@@ -227,6 +229,9 @@ function placeFact(tool: Tool, id: string, read: Reads, scriptDiffs = true): Pla
       !(Predicate.isNumber(repeat) && repeat > 1),
     background: name === "subagent" || (name === "shell" && read.input().background === true),
     changes: name === "execute" && scriptDiffs ? scriptChanges(tool, read).length : 0,
+    ...(name === "memory" && read.metadata().auto === true && read.metadata().status !== "saved"
+      ? { quiet: true }
+      : {}),
   }
 }
 

@@ -33,7 +33,7 @@ it.live("shows and changes instructions and memories, and turns memory off", () 
     )
 
     const first = yield* get
-    expect(first).toMatchObject({ enabled: true, base: { content: "base" }, instructions: { content: "" } })
+    expect(first).toMatchObject({ enabled: true, auto: true, base: { content: "base" }, instructions: { content: "" } })
     expect(first.groups.map((group) => group.entries)).toEqual([[]])
 
     expect((yield* send("POST", "memory", { directory: project, to: "양식은 3단", detail: "요약" })).status).toBe(204)
@@ -51,6 +51,8 @@ it.live("shows and changes instructions and memories, and turns memory off", () 
     expect((yield* write("표로 쓴다\n", " ")).status).toBe(204)
     expect(yield* Effect.promise(() => fs.readdir(global))).not.toContain("AGENTS.md")
 
+    expect((yield* send("PATCH", "config", { memory_auto: false })).status).toBe(204)
+    expect(yield* get).toMatchObject({ enabled: true, auto: false })
     expect((yield* send("PATCH", "config", { memory: false })).status).toBe(204)
     const off = yield* get
     expect(off.enabled).toBe(false)

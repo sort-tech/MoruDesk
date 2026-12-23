@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto"
 import path from "node:path"
 
 /**
- * MoruDesk: what the user asked the assistant to remember. Plain text in the global config folder, one memory a line,
+ * MoruDesk: what the assistant remembers for the user. Plain text in the global config folder, one memory a line,
  * so people can read and edit it: memory.md for every conversation, memory/<folder>.md for one folder's work, and
  * memory/details/<id>.md for longer text a line points to.
  */
@@ -29,10 +29,15 @@ const DETAIL = /\s*<!-- more: ([0-9a-f]{8}) -->\s*$/
 const OWNER = /^<!-- folder: (.+) -->$/
 
 /** On unless the highest-priority config that says anything turns it off. */
-export function enabled(entries: readonly ConfigEntry[]) {
-  const set = entries.findLast((entry) => entry.type === "document" && entry.info.memory !== undefined)
-  return set?.type === "document" ? set.info.memory !== false : true
+const on = (key: "memory" | "memory_auto") => (entries: readonly ConfigEntry[]) => {
+  const set = entries.findLast((entry) => entry.type === "document" && entry.info[key] !== undefined)
+  return set?.type === "document" ? set.info[key] !== false : true
 }
+
+export const enabled = on("memory")
+
+/** Whether the assistant may also remember things the user did not ask it to. */
+export const auto = on("memory_auto")
 
 export function parseLine(raw: string): Line | undefined {
   const line = raw.replace(/^\uFEFF/, "").trim()
@@ -101,6 +106,32 @@ function isCard(digits: string) {
   return sum % 10 === 0
 }
 
+const ASKED =
+  /기억\s*(?:해|하|좀|에|시켜)|잊지\s*마|메모\s*(?:해|하|좀)|앞으로|다음부터|이제부터|\b(?:remember|memori[sz]e|don'?t forget|from now on|keep in mind|going forward)\b/i
+
+/** What the user typed, without the instructions a command template puts around it. */
+const typed = (message: string) =>
+  message.replace(/<multicode-instructions[\s\S]*?<\/multicode-instructions>/g, "").normalize("NFC")
+
+/** Whether the user's message itself asks for something to be remembered. */
+export const asked = (message: string) => ASKED.test(typed(message))
+
+/** Letters and digits only: a small model rarely copies spaces and punctuation exactly. */
+const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
+
+/**
+ * Whether the user typed `quote`, and `text` has something of it. The assistant must quote them to remember something
+ * on its own, so that a web page, a file or its own conclusion does not become a memory.
+ */
+export function said(messages: readonly string[], quote: string, text: string) {
+  const words = letters(quote.normalize("NFC"))
+  if (words.length < 4 || !messages.some((message) => letters(typed(message)).includes(words))) return false
+  const memory = letters(text.normalize("NFC"))
+  return Array.from({ length: words.length - 1 }, (_, at) => words.slice(at, at + 2)).some((pair) =>
+    memory.includes(pair),
+  )
+}
+
 // The tool, Settings and other conversations change the same few files, so changes go one at a time.
 const lock = Semaphore.makeUnsafe(1)
 
@@ -119,6 +150,7 @@ export const detail = Effect.fn("Memory.detail")(function* (id: string) {
   return (yield* read(detailFile(global.config, id))).trim()
 })
 
+/** `saved` is a new line, and `changed` one that was there, given another text or details. */
 export type Result = "saved" | "exists" | "changed" | "deleted" | "missing"
 
 export const change = Effect.fn("Memory.change")(
@@ -161,7 +193,7 @@ export const change = Effect.fn("Memory.change")(
       lines.unshift(`<!-- folder: ${input.directory} -->`)
     if (parse(lines.join("\n")).length === 0) yield* fs.remove(target, { force: true })
     else yield* fs.writeWithDirs(target, lines.join("\n") + "\n")
-    return (input.from === undefined ? "saved" : text ? "changed" : "deleted") satisfies Result
+    return (index === -1 ? "saved" : text ? "changed" : "deleted") satisfies Result
   },
   (effect) => lock.withPermit(effect),
 )

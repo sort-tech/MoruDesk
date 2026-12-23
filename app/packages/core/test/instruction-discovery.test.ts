@@ -529,7 +529,7 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           // Nothing saved yet is said, and ~/.claude/CLAUDE.md stays out while the base is there.
           expect(yield* paths).toEqual([base, memory, rules])
           const initialized = yield* readInitial(yield* discovery.load())
-          expect(initialized.text).toContain("has not asked you to remember anything yet")
+          expect(initialized.text).toContain("remember nothing from earlier conversations yet")
 
           yield* Effect.promise(() => fs.writeFile(user, "mine"))
           yield* emitAndWait({ type: "create", path: user })

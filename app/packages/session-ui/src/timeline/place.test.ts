@@ -71,6 +71,29 @@ describe("place", () => {
     }
   })
 
+  test("a memory the assistant noted on its own shows only when it was saved", () => {
+    const placed = (metadata: Record<string, string | boolean>, timeline: "current" | "next") =>
+      placeContent(
+        {
+          type: "tool",
+          id: "call-memory",
+          name: "memory",
+          state: { status: "completed", input: { action: "save" }, content: [{ type: "text", text: "" }], metadata },
+          time: { created: 0 },
+        },
+        preset("everything"),
+        timeline,
+      ).placement
+
+    for (const timeline of ["current", "next"] as const) {
+      expect(placed({ status: "saved", auto: true }, timeline)).toBe("separate")
+      expect(placed({ status: "skipped", auto: true }, timeline)).toBe("hidden")
+      expect(placed({ status: "exists", auto: true }, timeline)).toBe("hidden")
+      expect(placed({ status: "exists", auto: false }, timeline)).toBe("separate")
+      expect(placed({ status: "refused", auto: false }, timeline)).toBe("separate")
+    }
+  })
+
   test("a failure shows where its setting hides it, and opens in the current timeline", () => {
     const detail = custom({ tools: { placement: "hidden" } })
     const failed = call({ status: "error", failed: true })

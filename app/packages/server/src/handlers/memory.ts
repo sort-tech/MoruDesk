@@ -23,9 +23,11 @@ export const MemoryHandler = HttpApiBuilder.group(Api, "server.memory", (handler
         "memory.get",
         Effect.fnUntraced(function* () {
           const config = yield* Config.Service
+          const entries = yield* config.entries()
           const own = yield* fs.readFileStringSafe(base).pipe(Effect.orDie)
           return {
-            enabled: Memory.enabled(yield* config.entries()),
+            enabled: Memory.enabled(entries),
+            auto: Memory.auto(entries),
             base: own === undefined ? null : { path: base, content: own },
             instructions: {
               path: instructions,

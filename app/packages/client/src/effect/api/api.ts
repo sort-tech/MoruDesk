@@ -3018,6 +3018,7 @@ export interface ShellApi<E = never> {
 
 export type ExperimentalMemoryGetOutput = {
   readonly enabled: boolean
+  readonly auto: boolean
   readonly base: { readonly path: string; readonly content: string } | null
   readonly instructions: { readonly path: string; readonly content: string }
   readonly groups: ReadonlyArray<{
@@ -3269,6 +3270,7 @@ export type ExperimentalConfigUpdateInput = {
     | undefined
   readonly compaction?: { readonly buffer: string | number | null } | undefined
   readonly memory?: boolean | undefined
+  readonly memory_auto?: boolean | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (

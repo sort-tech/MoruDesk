@@ -2679,6 +2679,7 @@ export type PushDevice = {
 
 export type MemoryInfo = {
   enabled: boolean
+  auto: boolean
   base: MemoryFile | null
   instructions: MemoryFile
   groups: Array<MemoryGroup>
@@ -2945,6 +2946,7 @@ export type ConfigEntry =
         }
         instructions?: Array<string>
         memory?: boolean
+        memory_auto?: boolean
         references?: {
           [x: string]:
             | string
@@ -5644,6 +5646,7 @@ export type ExperimentalConfigUpdateInput = {
     | undefined
   readonly compaction?: { readonly buffer: string | number | null } | undefined
   readonly memory?: boolean | undefined
+  readonly memory_auto?: boolean | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

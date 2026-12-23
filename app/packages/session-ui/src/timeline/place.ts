@@ -159,6 +159,8 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
 
   if (!category) return { category, placement: "hidden", group: "part" }
 
+  if (fact.quiet) return { category, placement: "hidden", group: "part" }
+
   const setting = detail[category].placement
   const settled = fact.status !== "streaming" && fact.status !== "running"
 

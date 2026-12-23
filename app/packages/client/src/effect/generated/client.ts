@@ -2424,6 +2424,7 @@ const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (i
         mcpEnvironment: input?.["mcpEnvironment"],
         compaction: input?.["compaction"],
         memory: input?.["memory"],
+        memory_auto: input?.["memory_auto"],
       },
     }).pipe(Effect.mapError(mapClientError)),
   )

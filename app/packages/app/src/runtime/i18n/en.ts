@@ -474,6 +474,8 @@ export const dict = {
   "multicode.memory.memories": "Memory",
   "multicode.memory.enabled.title": "Remember between conversations",
   "multicode.memory.enabled.description": "Say \"remember this\" in a conversation and it is kept here, or say \"in this folder\" to use it only there. While off, nothing is used or saved, and what is here stays.",
+  "multicode.memory.auto.title": "Remember without being asked",
+  "multicode.memory.auto.description": "When you mention something useful later, such as your job or how you like things done, it is remembered. The conversation shows \"Remembered on its own\" each time, and you can undo it there.",
   "multicode.memory.all": "Every conversation",
   "multicode.memory.all.description": "Used wherever you work",
   "multicode.memory.detail": "Details",

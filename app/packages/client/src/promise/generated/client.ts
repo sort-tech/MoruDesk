@@ -2325,6 +2325,7 @@ export function make(options: ClientOptions) {
                 mcpEnvironment: input?.["mcpEnvironment"],
                 compaction: input?.["compaction"],
                 memory: input?.["memory"],
+                memory_auto: input?.["memory_auto"],
               },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],

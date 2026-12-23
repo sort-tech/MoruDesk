@@ -97,7 +97,7 @@ MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대�
 | 스킬 | office-pptx, office-docx, office-xlsx, office-hwp, pdf | 문서 파일 만들기·읽기 방법 (한글 .hwp/.hwpx 포함) |
 | 스킬 | data-analysis | 큰 CSV·엑셀 집계·통계·예측·그래프·대시보드 (pandas / duckdb, 공용 함수 `mc_data.py`) |
 | MCP | media | 게이트웨이 이미지·영상·음성 생성 도구 (`generate_image`, `generate_video`, `video_status`, `generate_speech`)와 그림 읽기(`read_image`: 스캔 PDF·복잡한 표를 게이트웨이의 그림 보는 모델로 읽음) |
-| 지침 | MORUDESK.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장하고 모든 대화에 넣음. 내 지침과 기억은 설정 > 지침과 기억에서 고침 |
+| 지침 | MORUDESK.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용과 알아서 기억한 내용(대화에서 바로 취소 가능)은 memory.md 에 저장하고 모든 대화에 넣음. 내 지침과 기억은 설정 > 지침과 기억에서 고침 |
 
 ## 기능 추가하는 법
 | 넣을 것 | 위치 |

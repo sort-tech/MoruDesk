@@ -40,7 +40,7 @@ export function memory(path: string, content: string | undefined, scope: keyof t
   return new InstructionDiscovery.File({
     path,
     content: [
-      `What the user asked you to remember in earlier conversations, for ${scope === "all" ? "every conversation" : "work in this folder"}. Follow it. Change it only with the memory tool, never by editing the file.`,
+      `What you remember from earlier conversations with the user, for ${scope === "all" ? "every conversation" : "work in this folder"}. Follow it. Change it only with the memory tool, never by editing the file.`,
       ...(lines.some((line) => line.endsWith(" (more)"))
         ? ["A line ending in (more) has details: read them with the memory tool when they matter."]
         : []),
@@ -55,7 +55,7 @@ export function memory(path: string, content: string | undefined, scope: keyof t
 
 /** Said in place of memories, so the model neither looks for the file nor claims to remember. */
 export const none = (path: string) =>
-  new InstructionDiscovery.File({ path, content: "The user has not asked you to remember anything yet." })
+  new InstructionDiscovery.File({ path, content: "You remember nothing from earlier conversations yet." })
 
 export const off = (path: string) =>
   new InstructionDiscovery.File({

@@ -26,7 +26,7 @@ import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { Effect, Option, Schema } from "effect"
 import { createTwoFilesPatch, diffLines } from "diff"
 import { Dynamic } from "solid-js/web"
-import { type SessionSummary, useData } from "../context"
+import { type MemoryTarget, type SessionSummary, useData } from "../context"
 import { useFileComponent } from "@opencode/ui/context/file"
 import { type UiI18n, useI18n } from "@opencode/ui/context/i18n"
 import { BasicTool, GenericTool } from "../components/basic-tool"
@@ -46,6 +46,7 @@ import { Badge } from "@opencode/ui/badge"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { Dialog, DialogBody, DialogHeader, DialogTitle } from "@opencode/ui/dialog"
+import { Button } from "@opencode/ui/button"
 import { IconButton } from "@opencode/ui/icon-button"
 import { TextShimmer } from "@opencode/ui/text-shimmer"
 import { AnimatedNumber } from "@opencode/ui/animated-number"
@@ -175,6 +176,8 @@ export const toolMetadata = Schema.decodeUnknownSync(
     command: optional(Schema.String),
     shellID: optional(Schema.String),
     status: optional(Schema.String),
+    directory: optional(Schema.NullOr(Schema.String)),
+    auto: optional(Schema.Boolean),
     interrupted: optional(Schema.Boolean),
     notice: optional(Schema.String),
     count: optional(Schema.Finite),
@@ -3007,19 +3010,32 @@ ToolRegistry.register({
   },
 })
 
-// MoruDesk: what was remembered or forgotten, in the user's words.
+// MoruDesk: what was remembered or forgotten, in the user's words, with a button to cancel what this call saved.
 ToolRegistry.register({
   name: "memory",
   render(props) {
     const i18n = useI18n()
+    const memory = useData().memory
     const pending = createMemo(() => props.status === "streaming" || props.status === "running")
     const metadata = createMemo(() => toolMetadata(props.metadata))
 
+    // Only a line this call added has a directory, null for every conversation.
+    const target = createMemo<MemoryTarget | undefined>(() => {
+      const { status, directory, text } = metadata()
+      return !pending() && status === "saved" && text && directory !== undefined ? { directory, text } : undefined
+    })
+    createEffect(on(target, (value) => void (value && memory?.refresh())))
+    const state = createMemo(() => {
+      const value = target()
+      return value && memory?.state(value)
+    })
+
     const title = createMemo(() => {
       if (pending()) return i18n.t("ui.tool.memory")
+      if (state() === "undone") return i18n.t("ui.tool.memory.undone")
       switch (metadata().status) {
         case "saved":
-          return i18n.t("ui.tool.memory.saved")
+          return i18n.t(metadata().auto ? "ui.tool.memory.auto" : "ui.tool.memory.saved")
         case "exists":
           return i18n.t("ui.tool.memory.exists")
         case "deleted":
@@ -3033,6 +3049,24 @@ ToolRegistry.register({
       }
     })
 
+    const action = createMemo(() => {
+      const value = target()
+      if (value && state() === "gone") return <span data-slot="memory-gone">{i18n.t("ui.tool.memory.gone")}</span>
+      if (!value || (state() !== "kept" && state() !== "removing")) return
+      return (
+        <Button
+          size="small"
+          variant="ghost-muted"
+          data-slot="memory-undo"
+          aria-label={i18n.t("ui.tool.memory.undo.label", { text: value.text })}
+          disabled={state() === "removing"}
+          onClick={() => void memory?.undo(value)}
+        >
+          {i18n.t("ui.tool.memory.undo")}
+        </Button>
+      )
+    })
+
     return (
       <BasicTool
         {...props}
@@ -3041,7 +3075,9 @@ ToolRegistry.register({
         trigger={{
           title: title(),
           subtitle: metadata().status === "refused" ? i18n.t("ui.tool.memory.secret") : metadata().text,
+          subtitleClass: "tool-memory-text",
         }}
+        action={action()}
       />
     )
   },

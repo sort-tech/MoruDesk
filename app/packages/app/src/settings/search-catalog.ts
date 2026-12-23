@@ -364,6 +364,13 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
     description: "multicode.memory.enabled.description",
     keywords: "memory remember off",
   },
+  {
+    tab: "memory",
+    label: "multicode.memory.auto.title",
+    target: "settings-memory",
+    description: "multicode.memory.auto.description",
+    keywords: "memory remember automatic auto",
+  },
   { tab: "extensions", label: "settings.tab.extensions" },
   {
     tab: "extensions",

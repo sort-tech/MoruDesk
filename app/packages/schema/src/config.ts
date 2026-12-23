@@ -105,6 +105,10 @@ export class Info extends Schema.Class<Info>("Config.Info")({
     description:
       "MoruDesk: remember what the user asks to be remembered and give it to every conversation. Defaults to true; set false to neither load nor save memories.",
   }),
+  memory_auto: Schema.Boolean.pipe(optional).annotate({
+    description:
+      "MoruDesk: also remember lasting things the user says about themselves or how they want work done, without being asked. Defaults to true; has no effect while memory is off.",
+  }),
   references: ConfigReference.Info.pipe(optional).annotate({
     description: "Named local directories or Git repositories available as external context",
   }),
@@ -147,6 +151,8 @@ export const Patch = Schema.Struct({
   }).pipe(optional),
   /** MoruDesk: turn memory on or off, from Settings. */
   memory: Schema.Boolean.pipe(optional),
+  /** MoruDesk: let the assistant remember things without being asked, or not, from Settings. */
+  memory_auto: Schema.Boolean.pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

@@ -620,8 +620,10 @@ function applyPatch(text: string, patch: Patch) {
   const withCompaction = patch.compaction ? applyCompactionBufferPatch(withMcp, patch.compaction.buffer) : withMcp
   const withMemory =
     patch.memory === undefined ? withCompaction : editConfigJson(withCompaction, ["memory"], patch.memory)
-  if (patch.agents?.title?.model === undefined) return withMemory
-  return applyTitleModelPatch(withMemory, patch.agents.title.model)
+  const withAuto =
+    patch.memory_auto === undefined ? withMemory : editConfigJson(withMemory, ["memory_auto"], patch.memory_auto)
+  if (patch.agents?.title?.model === undefined) return withAuto
+  return applyTitleModelPatch(withAuto, patch.agents.title.model)
 }
 
 // MultiCode: sets `compaction.buffer`. The V1 key `compaction.reserved` means the same, so it goes either way: left

@@ -228,6 +228,8 @@ export const dict = {
   "multicode.memory.memories": "기억",
   "multicode.memory.enabled.title": "대화가 바뀌어도 기억하기",
   "multicode.memory.enabled.description": "대화에서 \"기억해\"라고 하면 여기에 쌓이고, \"이 폴더에서는\"이라고 하면 그 폴더에서만 씁니다. 끄면 사용하지도 저장하지도 않으며, 이미 있는 내용은 그대로 남습니다.",
+  "multicode.memory.auto.title": "말하지 않아도 알아서 기억하기",
+  "multicode.memory.auto.description": "하는 일이나 좋아하는 방식처럼 다음에도 쓸 만한 말을 하면 스스로 기억합니다. 그때마다 대화에 \"알아서 기억함\"이라고 표시되고, 바로 취소할 수 있습니다.",
   "multicode.memory.all": "모든 대화",
   "multicode.memory.all.description": "어느 폴더에서 일하든 사용",
   "multicode.memory.detail": "자세한 내용",

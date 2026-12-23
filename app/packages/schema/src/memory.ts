@@ -28,6 +28,8 @@ export interface File extends Schema.Schema.Type<typeof File> {}
 
 export const Info = Schema.Struct({
   enabled: Schema.Boolean,
+  /** Whether the assistant also remembers things without being asked. Says nothing while memory is off. */
+  auto: Schema.Boolean,
   /** The app's own instructions, or null where the app does not manage them. */
   base: Schema.NullOr(File),
   /** The user's instructions for every conversation; empty content when there are none. */

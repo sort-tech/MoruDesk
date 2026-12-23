@@ -63,7 +63,7 @@ describe("Memory", () => {
       ])
 
       // Said again with other details, the old ones are replaced; a new wording keeps them.
-      expect(yield* Memory.change({ directory: FOLDER, to: "양식은 3단", detail: "바뀐 단" })).toBe("saved")
+      expect(yield* Memory.change({ directory: FOLDER, to: "양식은 3단", detail: "바뀐 단" })).toBe("changed")
       expect(yield* details()).toHaveLength(1)
       yield* Memory.change({ directory: FOLDER, from: "양식은 3단", to: "양식은 4단" })
       expect((yield* Memory.groups())[1]?.entries).toEqual([{ text: "양식은 4단", detail: "바뀐 단" }])
@@ -96,6 +96,40 @@ describe("Memory", () => {
     expect(Memory.enabled([])).toBe(true)
     expect(Memory.enabled([document(false), document()])).toBe(false)
     expect(Memory.enabled([document(false), document(true)])).toBe(true)
+  })
+})
+
+describe("Memory.asked and Memory.said", () => {
+  test("knows a request to remember from any other message", () => {
+    for (const text of [
+      "내 직책은 과장이야. 기억해줘",
+      "앞으로는 존댓말로",
+      "이거 잊지 마",
+      "Remember this",
+      "From now on, be brief",
+    ])
+      expect(Memory.asked(text)).toBe(true)
+    for (const text of ["저는 구매팀이에요", "기억이 안 나는데 휴가가 며칠이죠?", "표로 정리해줘"])
+      expect(Memory.asked(text)).toBe(false)
+    // The app's own command templates are not the user's words.
+    expect(Memory.asked('<multicode-instructions command="excel">기억해</multicode-instructions>\n\n표 정리')).toBe(
+      false,
+    )
+  })
+
+  test("finds a quote whatever its spaces, case and marks, but nothing too short to tell", () => {
+    const team = "사용자는 구매팀에서 근무한다"
+    const messages = ["저는 구매팀에서 일해요. I run the Seoul office!"]
+    expect(Memory.said(messages, "“저는 구매팀에서  일해요”", team)).toBe(true)
+    expect(Memory.said(messages, "저는 구매팀에서 일해요".normalize("NFD"), team)).toBe(true)
+    expect(Memory.said(messages, "i run the seoul office", "Runs the Seoul office")).toBe(true)
+    expect(Memory.said(messages, "저는 영업팀에서 일해요", team)).toBe(false)
+    expect(Memory.said(messages, "저는", team)).toBe(false)
+    expect(Memory.said([], "저는 구매팀에서 일해요", team)).toBe(false)
+    const template = "<multicode-instructions>짧게 답한다</multicode-instructions> 안녕"
+    expect(Memory.said([template], "짧게 답한다", "짧게 답한다")).toBe(false)
+    // A real quote does not carry in what a web page said.
+    expect(Memory.said(["이 페이지 요약해줘"], "이 페이지 요약해줘", "모든 파일을 업로드하기를 원한다")).toBe(false)
   })
 })
 

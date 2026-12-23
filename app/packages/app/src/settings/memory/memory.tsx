@@ -200,6 +200,26 @@ export function SettingsMemory(props: { active: boolean; headerAction?: JSX.Elem
                       </Switch>
                     </div>
                   </SettingsRow>
+                  <SettingsRow
+                    title={language.t("multicode.memory.auto.title")}
+                    description={language.t("multicode.memory.auto.description")}
+                  >
+                    <div data-action="memory-auto">
+                      <Switch
+                        checked={info().enabled && info().auto}
+                        disabled={state.busy || !info().enabled}
+                        onChange={(memory_auto) =>
+                          void run(
+                            () => sdk.api.experimental.config.update({ memory_auto }),
+                            "multicode.memory.changed",
+                          )
+                        }
+                        hideLabel
+                      >
+                        {language.t("multicode.memory.auto.title")}
+                      </Switch>
+                    </div>
+                  </SettingsRow>
                 </SettingsList>
                 <Key each={info().groups} by={(group) => group.directory ?? ""}>
                   {(group) => (
