@@ -1,3 +1,4 @@
+import { modelMakerIconID } from "@opencode/ui/icons/model-maker"
 import type {
   SessionMessageAssistant,
   SessionMessageAssistantTool,
@@ -914,7 +915,7 @@ export function createNextTimelineRowRenderer(input: {
         return {
           lead,
           label: info?.name ?? model.model.id,
-          providerID: model.model.providerID,
+          providerID: modelMakerIconID(model.model.id) ?? model.model.providerID,
           variant: model.model.variant,
         }
       const start = props.from ? input.projection.messageByID().get(props.from) : model
@@ -924,7 +925,7 @@ export function createNextTimelineRowRenderer(input: {
 
       return {
         lead: undefined,
-        providerID: model.model.providerID,
+        providerID: modelMakerIconID(model.model.id) ?? model.model.providerID,
         variant: variantOnly ? undefined : model.model.variant,
         label: variantOnly
           ? variant === "default"

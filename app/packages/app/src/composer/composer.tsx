@@ -17,6 +17,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useSettings } from "@/settings/model"
 import { useSettingsDialog } from "@/settings/command"
 import { useUsageFormat } from "@/usage/format"
+import { ModelMakerIcon } from "@/providers/models/provider-group"
 import type { ModelBadge } from "@/usage/limits"
 import type { ComposerModel } from "./model"
 import type { ComposerModelLabel } from "./model-label"
@@ -130,12 +131,7 @@ export function Composer(props: {
 
 // MultiCode: like Claude Code, the model and effort pickers sit under the box in that order, as menus, and the agent
 // (Build / Plan) sits at the far right. Without a paid model the old chip stays, and opens the connection settings.
-function ComposerFooter(props: {
-  model: ComposerModel
-  readOnly?: boolean
-  loading: boolean
-  fallback: JSX.Element
-}) {
+function ComposerFooter(props: { model: ComposerModel; readOnly?: boolean; loading: boolean; fallback: JSX.Element }) {
   const language = useLanguage()
   const command = useCommand()
   const view = props.model.view
@@ -152,7 +148,11 @@ function ComposerFooter(props: {
 
       return (shown.length > 0 ? shown : all)
         .toSorted((a, b) => a.name.localeCompare(b.name))
-        .map((item) => ({ id: key(item), label: item.name, providerID: item.provider.id }))
+        .map((item) => ({
+          id: key(item),
+          label: item.name,
+          icon: () => <ModelMakerIcon model={item} class="shrink-0" />,
+        }))
     },
     // A Session keeps its model even after the gateway stops serving it; say "Choose model" then, not nothing.
     current: () => {
@@ -185,12 +185,15 @@ function ComposerFooter(props: {
   const effort = (control: ComposerSelectControl): ComposerSelectControl => ({
     ...control,
     options: () =>
-      control.options().filter((option) => option.id !== "default" || !hasMedium(control)).map((option) => {
-        const key = `multicode.effort.${option.id}`
-        const label = language.t(key as never)
+      control
+        .options()
+        .filter((option) => option.id !== "default" || !hasMedium(control))
+        .map((option) => {
+          const key = `multicode.effort.${option.id}`
+          const label = language.t(key as never)
 
-        return { ...option, label: label && label !== key ? label : option.label }
-      }),
+          return { ...option, label: label && label !== key ? label : option.label }
+        }),
   })
 
   // Like Claude Code, one menu sets how much the agent may do on its own: ask for everything, accept file edits, run
@@ -213,7 +216,13 @@ function ComposerFooter(props: {
           }))
         : []
       const plan = agents.some((option) => option.id === PLAN)
-        ? [{ id: "plan", label: language.t("multicode.mode.plan"), description: language.t("multicode.mode.plan.description") }]
+        ? [
+            {
+              id: "plan",
+              label: language.t("multicode.mode.plan"),
+              description: language.t("multicode.mode.plan.description"),
+            },
+          ]
         : []
 
       return [...base, ...plan, ...others]
@@ -245,7 +254,6 @@ function ComposerFooter(props: {
         <Show when={!props.loading}>
           <Show when={props.model.model.paid && models.options().length > 0} fallback={props.fallback}>
             <ComposerEditorConfiguredSelect
-              model
               fitMenuToOptions
               title={language.t("command.model.choose")}
               control={models}

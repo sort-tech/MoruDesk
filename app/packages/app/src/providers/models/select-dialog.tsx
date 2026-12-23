@@ -63,7 +63,7 @@ import { createEventListener } from "@solid-primitives/event-listener"
 import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { matchesModelSearch } from "./search"
 import { SettingsList } from "@/settings/list"
-import { ProviderModelIcon, ProviderModelSections } from "@/providers/models/provider-group"
+import { ModelMakerIcon, ProviderModelIcon, ProviderModelSections } from "@/providers/models/provider-group"
 import { useIntegrations } from "@/providers/catalog/integrations"
 import { CONSOLE_INTEGRATION } from "@/providers/connect/dialog-machine"
 import { providerAccounts } from "@/settings/providers/accounts"
@@ -200,6 +200,7 @@ const ModelList: Component<{
             >
               <div data-slot="settings-row-copy">
                 <div data-slot="settings-row-title" class="flex items-center gap-2">
+                  <ModelMakerIcon model={item} class="shrink-0" />
                   <Tooltip
                     inactive={props.mobile}
                     placement="right-start"

@@ -1,11 +1,12 @@
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Menu } from "@opencode/ui/menu"
+import { MORUDESK_BAR_COLOR, MORUDESK_MARK_PATH } from "@opencode/ui/multicode-glyphs"
 import { ProviderIcon } from "@opencode/ui/provider-icon"
 import type { JSX } from "solid-js"
 import { createMemo, For, Match, Show, Switch } from "solid-js"
 import { OpenCodeLogo } from "@/providers/opencode-logo"
-import { providerIconID } from "@/providers/provider-icon"
+import { modelIconID, providerIconID } from "@/providers/provider-icon"
 import { useLanguage } from "@/runtime/i18n/language"
 import { splitFreeModels } from "@/providers/models/picker-sections"
 import customManagedProvider from "@/providers/custom-managed-provider.svg"
@@ -36,6 +37,35 @@ export function ProviderModelIcon(props: { provider: ModelProvider; class?: stri
         <CustomManagedProviderIcon class={`size-4 ${props.class ?? ""}`} />
       </Match>
     </Switch>
+  )
+}
+
+// MoruDesk: the app icon at 16px, for models whose maker has no logo.
+function AppIcon(props: { class?: string }) {
+  return (
+    <svg data-component="app-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true" class={props.class}>
+      <rect width="64" height="64" rx="15" fill="#1D2733" />
+      <g transform="translate(9 15.8) scale(0.46)">
+        <path d={MORUDESK_MARK_PATH} fill="#F6F7F9" />
+        <rect x="35" y="0.5" width="30" height="7" rx="2.2" fill={MORUDESK_BAR_COLOR} />
+      </g>
+    </svg>
+  )
+}
+
+/** The logo of the company that made the model, or the app icon when it has none. */
+export function ModelMakerIcon(props: {
+  model: { id: string; name?: string; provider: { id: string; canonical?: string } }
+  class?: string
+}) {
+  return (
+    <Show
+      when={modelIconID(props.model.provider, props.model)}
+      keyed
+      fallback={<AppIcon class={`size-4 ${props.class ?? ""}`} />}
+    >
+      {(id) => <ProviderIcon id={id} width={16} height={16} class={props.class} aria-hidden="true" />}
+    </Show>
   )
 }
 

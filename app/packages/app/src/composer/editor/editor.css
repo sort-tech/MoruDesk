@@ -8,24 +8,23 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* Matches the 16px session title fade. The top fade only covers the editor's 16px top padding until text scrolls
-   under it. */
+/* The top fade only covers the editor's 12px top padding until text scrolls under it. */
 [data-component="composer-scroll"],
 [data-slot="composer-content"][data-history-preview] {
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    black 16px,
+    black 12px,
     black calc(100% - var(--composer-fade-bottom, 0px)),
     transparent
   );
 }
 
 /* Chromium reveals the caret flush with the viewport edge after Enter or typing, ignoring the editor padding, so the
-   last line would land under the fade. Keep revealed carets clear of both 16px fades. */
+   last line would land under the fade. Keep revealed carets clear of both 12px fades. */
 [data-component="composer-scroll"],
 [data-slot="composer-content"][data-history-preview] {
-  scroll-padding-block: 16px;
+  scroll-padding-block: 12px;
 }
 
 /* Reserving the scrollbar keeps a long prompt from rewrapping when it starts to scroll; the editor's end padding gives

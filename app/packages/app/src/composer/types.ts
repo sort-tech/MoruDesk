@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js"
 import type {
   AgentPart,
   AttachmentMentionPart,
@@ -45,7 +46,8 @@ export type ComposerHistory = {
 export type ComposerOption = {
   id: string
   label: string
-  providerID?: string
+  /** MoruDesk: drawn before the label, in the menu and on the trigger. */
+  icon?: () => JSX.Element
   /** MultiCode: a second line under the label in the menu. */
   description?: string
 }
