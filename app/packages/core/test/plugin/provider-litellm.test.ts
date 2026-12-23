@@ -165,7 +165,11 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
                   npm: "@ai-sdk/openai-compatible",
                   name: "",
                   options: { baseURL: `${server.url.origin}/v1`, apiKey: "key" },
-                  models: { "sy-gpt-oss": { name: "sy-gpt-oss", tool_call: true }, "sy-gemma": { name: "sy-gemma" } },
+                  models: {
+                    "sy-gpt-oss": { name: "sy-gpt-oss", tool_call: true },
+                    "sy-gemma": { name: "sy-gemma" },
+                    "gb-qwen3-vl": { name: "gb-qwen3-vl", limit: { context: 65536, output: 16000 } },
+                  },
                 },
               },
               model: "litellm/sy-gpt-oss",
@@ -187,6 +191,10 @@ describe("LiteLLMPlugin with the MultiCode opencode.json", () => {
             // Effort levels, as the configured sy-* models had, so the composer's effort menu stays.
             const discovered = yield* modelState.get(providerID, Model.ID.make("gb-qwen3.8"))
             expect(discovered?.variants.map((variant) => String(variant.id))).toEqual(["low", "medium", "high"])
+            // Neither the gateway nor the config gives this one a length: 0, not a made-up 200k. The config's own stays.
+            expect(discovered?.limit).toEqual({ context: 0, output: 32_000 })
+            const configured = yield* modelState.get(providerID, Model.ID.make("gb-qwen3-vl"))
+            expect(configured?.limit).toEqual({ context: 65_536, output: 16_000 })
           }),
         (server) => Effect.promise(() => server.stop(true)),
       ),

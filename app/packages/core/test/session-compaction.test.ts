@@ -1062,6 +1062,49 @@ it.effect("a conversation the window still takes is summarized whole, not as sho
   }),
 )
 
+it.effect("a file read right after a compaction reaches the next summary in full", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_file_after"))
+    // The last compaction kept text beside its summary. Then one 7k-token file was read: past the 16,768 a 32,768
+    // window compacts at, and well inside that window. Beside a summary only its first 1,250 characters would stay.
+    const previous = { ...completedSummary("## Objective\n- Read files"), metadata: { recent: "[User]: Earlier" } }
+    const step = measured("Reading", 11_000)
+    const read = SessionMessage.AssistantTool.make({
+      type: "tool",
+      id: "call_read_after",
+      name: "read",
+      state: { status: "completed", input: {}, content: [{ type: "text", text: `${"가".repeat(7_000)}THE-END` }] },
+      time: { created: DateTime.makeUnsafe(0), ran: DateTime.makeUnsafe(0) },
+    })
+    const context = loadedOn(32_768, session, [previous, { ...step, content: [...step.content, read] }])
+    expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+    expect(requests).toHaveLength(1)
+    expect(JSON.stringify(requests[0].messages)).toContain("THE-END")
+  }),
+)
+
+it.effect("a long prompt goes to a server whose window is only assumed instead of being summarized unread", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_assumed"))
+    const compact = (messages: readonly SessionMessage.Info[], assumedWindow: boolean) => {
+      const context = loadedOn(65_536, session, messages)
+      return compaction.compact({ reason: "auto", context: { ...context, model: { ...context.model, assumedWindow } } })
+    }
+    const paste = textUser("가".repeat(60_000))
+    expect(yield* compact([paste], true)).toEqual({ status: "skipped" })
+    expect(yield* compact([paste], false)).toEqual({ status: "completed" })
+    // Answered, or short enough to be kept beside the summary, it compacts as on any other window.
+    expect(yield* compact([paste, measured("Answer", 60_000)], true)).toEqual({ status: "completed" })
+    expect(yield* compact([textUser("Q"), measured("A", 60_000), textUser("Next")], true)).toEqual({
+      status: "completed",
+    })
+  }),
+)
+
 it.effect("automatic compaction stops once compacting twice left the context past the threshold", () =>
   Effect.gen(function* () {
     requests = []

@@ -70,6 +70,8 @@ const ESTIMATE_ERROR = 0.15
 const WINDOW_HEADROOM = 0.01
 // Never ask for less; only reachable with automatic compaction off, since it keeps the window from filling this far.
 const OUTPUT_TOKEN_MIN = 1_024
+/** MoruDesk: a reply gets at least this much where the window is only assumed. */
+const OUTPUT_ROOM = 8_000
 
 /** Tool errors, plus the user declining a permission or dismissing a question. */
 export type ExecuteError = Tool.Error | Permission.DeclinedError | QuestionTool.CancelledError
@@ -109,6 +111,11 @@ export const outputLimit = (limit: Model.Info["limit"], inputTokens?: Input["inp
     Math.ceil(inputTokens.estimated * (1 + ESTIMATE_ERROR))
   return Math.min(requested, Math.max(OUTPUT_TOKEN_MIN, room))
 }
+
+/** A prompt sent past a window that is only assumed: the room left in that window must not cut the reply short. */
+const fillsWindow = (limit: Model.Info["limit"], inputTokens: Input["inputTokens"]) =>
+  inputTokens !== undefined &&
+  inputTokens.measured + inputTokens.estimated * (1 + ESTIMATE_ERROR) + OUTPUT_ROOM > limit.context
 
 export const baseTranscript = (input: {
   readonly agent: Agent.Info
@@ -473,7 +480,15 @@ export const layer = Layer.effect(
           messages: converted ? input.messages.map(SessionHookMessage.toHook) : input.messages,
           options:
             kind === "primary"
-              ? { maxTokens: outputLimit(model.limit, input.inputTokens, WINDOW_HEADROOM) }
+              ? {
+                  maxTokens: outputLimit(
+                    model.assumedWindow && fillsWindow(model.limit, input.inputTokens)
+                      ? { ...model.limit, context: 0 }
+                      : model.limit,
+                    input.inputTokens,
+                    WINDOW_HEADROOM,
+                  ),
+                }
               : kind === "compaction"
                 ? { maxTokens: outputLimit(model.limit, input.inputTokens) }
                 : {},

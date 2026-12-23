@@ -69,6 +69,10 @@ interface Input {
   readonly endsTurnTool?: string
   /** The runner owns compaction policy; the attempt invokes it only before durable output. */
   readonly recoverOverflow: Effect.Effect<boolean>
+  /** Receives a rejection of the prompt as too long, before `recoverOverflow` runs. */
+  readonly rejected?: (failure: AIError) => Effect.Effect<void>
+  /** Receives the size the provider counted for the prompt it answered. */
+  readonly answered?: (counted: number) => Effect.Effect<void>
   /** Tightens learned media bounds after a media-limit or payload-too-large rejection before durable output. */
   readonly recoverMedia?: (failure: AIError, request: LLMRequest) => Effect.Effect<boolean>
   /** Records that the route rejects empty thinking signatures, so the retry drops unsigned thinking. */
@@ -261,7 +265,7 @@ export const make = Effect.gen(function* () {
           !recorded.outputStarted &&
           streamFailure instanceof AIError &&
           (streamFailure.details.kind === "context-overflow" || streamFailure.details.kind === "payload-too-large") &&
-          (yield* restore(input.recoverOverflow))
+          (yield* restore(Effect.andThen(input.rejected?.(streamFailure) ?? Effect.void, input.recoverOverflow)))
         ) {
           yield* Effect.logWarning("provider rejected the request as too long; compacting", {
             sessionID: input.sessionID,
@@ -392,6 +396,8 @@ export const make = Effect.gen(function* () {
               : undefined
           const usage = record.finish ? SessionUsage.record(record.finish.usage, input.model.cost) : undefined
           if (usage) yield* Effect.annotateCurrentSpan("opencode.usage.cost_usd", usage.cost)
+          if (usage && !record.failure && input.answered)
+            yield* input.answered(usage.tokens.input + usage.tokens.cache.read + usage.tokens.cache.write)
           if (record.failure) yield* publisher.publishStepFailure({ ...usage, snapshot, files })
           if (record.finish && usage && !record.failure)
             yield* bus.publish(SessionEvent.Step.Ended, {

@@ -31,6 +31,7 @@ import { SkillInstructions } from "../skill/instructions.js"
 import { Tool } from "../tool.js"
 import { modelTools } from "../tool/model-policy.js"
 import { WebSearch } from "../websearch.js"
+import { ContextLimit } from "./context-limit.js"
 import { SessionCwd } from "./cwd.js"
 import { SessionCwdInstructions } from "./cwd-instructions.js"
 import { AgentNotFoundError } from "./error.js"
@@ -118,11 +119,15 @@ const layer = Layer.effect(
     const agentRunner = yield* CodeModeAgents.Service
     const websearch = yield* WebSearch.Service
     const signatures = yield* ThinkingSignature.Service
+    const contextLimits = yield* ContextLimit.Service
 
     const resolveModel = (
       session: SessionSchema.Info,
       request: { readonly kind: SessionRequestKind; readonly agent: Agent.ID },
-    ) => models.resolve(session, model.available, request).pipe(Effect.map(signatures.apply))
+    ) =>
+      models
+        .resolve(session, model.available, request)
+        .pipe(Effect.map((resolved) => contextLimits.apply(signatures.apply(resolved))))
 
     const selectTitle = Effect.fn("SessionContext.selectTitle")(function* (session: SessionSchema.Info) {
       const agent = yield* agents.get(Agent.ID.make("title"))
@@ -298,6 +303,7 @@ export const node = makeLocationNode({
     CodeModeAgents.node,
     CodeModeApi.node,
     Model.node,
+    ContextLimit.node,
     Database.node,
     Environment.node,
     FileAccess.node,
