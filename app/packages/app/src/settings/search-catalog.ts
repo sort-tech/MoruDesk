@@ -356,6 +356,14 @@ export const serverSettings: Entry<SettingsServerTab | "servers">[] = [
     description: "settings.models.titleModel.description",
     keywords: "title name thread regenerate ai model automatic small",
   },
+  { tab: "memory", label: "multicode.memory.title", keywords: "memory remember forget instructions agents.md rules" },
+  {
+    tab: "memory",
+    label: "multicode.memory.enabled.title",
+    target: "settings-memory",
+    description: "multicode.memory.enabled.description",
+    keywords: "memory remember off",
+  },
   { tab: "extensions", label: "settings.tab.extensions" },
   {
     tab: "extensions",

@@ -101,6 +101,10 @@ export class Info extends Schema.Class<Info>("Config.Info")({
   instructions: Schema.String.pipe(Schema.Array, optional).annotate({
     description: "Additional paths or URLs supplying ambient instructions",
   }),
+  memory: Schema.Boolean.pipe(optional).annotate({
+    description:
+      "MoruDesk: remember what the user asks to be remembered and give it to every conversation. Defaults to true; set false to neither load nor save memories.",
+  }),
   references: ConfigReference.Info.pipe(optional).annotate({
     description: "Named local directories or Git repositories available as external context",
   }),
@@ -141,6 +145,8 @@ export const Patch = Schema.Struct({
   compaction: Schema.Struct({
     buffer: Schema.NullOr(Schema.Union([ConfigCompaction.Percent, NonNegativeInt])),
   }).pipe(optional),
+  /** MoruDesk: turn memory on or off, from Settings. */
+  memory: Schema.Boolean.pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
 

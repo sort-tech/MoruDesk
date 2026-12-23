@@ -156,6 +156,7 @@ export const toolInput = Schema.decodeUnknownSync(
     description: optional(Schema.String),
     command: optional(Schema.String),
     code: optional(Schema.String),
+    text: optional(Schema.String),
     oldString: optional(Schema.String),
     newString: optional(Schema.String),
     content: optional(Schema.String),
@@ -168,6 +169,7 @@ export const toolInput = Schema.decodeUnknownSync(
 export const toolMetadata = Schema.decodeUnknownSync(
   Schema.Struct({
     name: optional(Schema.String),
+    text: optional(Schema.String),
     provider: optional(Schema.String),
     sessionID: optional(Schema.String),
     command: optional(Schema.String),
@@ -3001,6 +3003,46 @@ ToolRegistry.register({
           </div>
         </Show>
       </BasicTool>
+    )
+  },
+})
+
+// MoruDesk: what was remembered or forgotten, in the user's words.
+ToolRegistry.register({
+  name: "memory",
+  render(props) {
+    const i18n = useI18n()
+    const pending = createMemo(() => props.status === "streaming" || props.status === "running")
+    const metadata = createMemo(() => toolMetadata(props.metadata))
+
+    const title = createMemo(() => {
+      if (pending()) return i18n.t("ui.tool.memory")
+      switch (metadata().status) {
+        case "saved":
+          return i18n.t("ui.tool.memory.saved")
+        case "exists":
+          return i18n.t("ui.tool.memory.exists")
+        case "deleted":
+          return i18n.t("ui.tool.memory.deleted")
+        case "refused":
+          return i18n.t("ui.tool.memory.refused")
+        case "read":
+          return i18n.t("ui.tool.memory.read")
+        default:
+          return i18n.t("ui.tool.memory")
+      }
+    })
+
+    return (
+      <BasicTool
+        {...props}
+        hideDetails
+        icon="brain"
+        trigger={{
+          title: title(),
+          subtitle: metadata().status === "refused" ? i18n.t("ui.tool.memory.secret") : metadata().text,
+        }}
+      />
     )
   },
 })

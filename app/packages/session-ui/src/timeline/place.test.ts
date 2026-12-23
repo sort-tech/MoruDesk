@@ -57,6 +57,20 @@ describe("place", () => {
     expect(place([{ kind: "thought" }], detail, { timeline: "next" })[0]!.opens).toBe(false)
   })
 
+  test("what was remembered stands alone whatever the setting, once the call finishes", () => {
+    for (const placement of ["grouped", "hidden"] as const) {
+      const detail = custom({ tools: { placement } })
+
+      for (const timeline of ["current", "next"] as const) {
+        const placed = (status: PlaceFact["status"]) =>
+          place([call({ name: "memory", tool: "memory", status })], detail, { timeline })[0]!
+
+        expect(placed("completed")).toMatchObject({ placement: "separate", group: "part" })
+        expect(placed("running").placement).toBe("hidden")
+      }
+    }
+  })
+
   test("a failure shows where its setting hides it, and opens in the current timeline", () => {
     const detail = custom({ tools: { placement: "hidden" } })
     const failed = call({ status: "error", failed: true })

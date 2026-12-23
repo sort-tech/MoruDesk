@@ -149,10 +149,12 @@ export const iconUsageByFile = {
   "packages/app/src/settings/appearance/theme-picker.tsx": ["check", "chevron-down", "close", "magnifying-glass"],
   "packages/app/src/settings/general/interface-mode.tsx": ["check"],
   "packages/app/src/settings/keybinds/keybinds.tsx": ["plus"],
+  "packages/app/src/settings/memory/memory.tsx": ["edit", "trash"],
   "packages/app/src/settings/models/models.tsx": ["chevron-down"],
   "packages/app/src/settings/navigation.tsx": ["arrow-left", "chevron-down"],
   "packages/app/src/settings/pages.ts": [
     "appearance",
+    "brain",
     "extensions",
     "flask",
     "folder",
@@ -192,6 +194,7 @@ export const iconUsageByFile = {
   "packages/app/src/shell/titlebar/auto-tab-sections.tsx": ["fill-triangle-down", "server"],
   "packages/app/src/shell/titlebar/inbox.tsx": ["branch", "fill-triangle-down", "outline-worktree", "pin", "server"],
   "packages/app/src/shell/titlebar/pinned-area.tsx": ["fill-triangle-down", "outline-dots", "plus"],
+  "packages/app/src/shell/titlebar/project-session-row.tsx": ["outline-dots"],
   "packages/app/src/shell/titlebar/recent-sessions.tsx": ["fill-triangle-down"],
   "packages/app/src/shell/titlebar/recent-view-menu.tsx": ["sliders"],
   "packages/app/src/shell/titlebar/recently-closed-tabs-menu.tsx": ["close", "edit", "magnifying-glass", "plus"],
@@ -363,6 +366,7 @@ export const iconUsageByFile = {
   "packages/session-ui/src/timeline-next/tools/thought.tsx": ["mcp"],
   "packages/session-ui/src/timeline/session-timeline-row.tsx": ["circle-ban-sign", "warning"],
   "packages/session-ui/src/tools/tool-renderer.tsx": [
+    "brain",
     "bullet-list",
     "check",
     "chevron-grabber-vertical",

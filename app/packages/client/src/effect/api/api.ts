@@ -3016,6 +3016,41 @@ export interface ShellApi<E = never> {
   readonly remove: ShellRemoveOperation<E>
 }
 
+export type ExperimentalMemoryGetOutput = {
+  readonly enabled: boolean
+  readonly base: { readonly path: string; readonly content: string } | null
+  readonly instructions: { readonly path: string; readonly content: string }
+  readonly groups: ReadonlyArray<{
+    readonly directory: string | null
+    readonly path: string
+    readonly entries: ReadonlyArray<{ readonly text: string; readonly detail?: string | undefined }>
+  }>
+}
+export type ExperimentalMemoryGetOperation<E = never> = () => Effect.Effect<ExperimentalMemoryGetOutput, E>
+
+export type ExperimentalMemoryChangeInput = {
+  readonly directory: string | null
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  readonly detail?: string | undefined
+}
+export type ExperimentalMemoryChangeOutput = void
+export type ExperimentalMemoryChangeOperation<E = never> = (
+  input: ExperimentalMemoryChangeInput,
+) => Effect.Effect<ExperimentalMemoryChangeOutput, E>
+
+export type ExperimentalMemoryInstructionsInput = { readonly previous: string; readonly content: string }
+export type ExperimentalMemoryInstructionsOutput = void
+export type ExperimentalMemoryInstructionsOperation<E = never> = (
+  input: ExperimentalMemoryInstructionsInput,
+) => Effect.Effect<ExperimentalMemoryInstructionsOutput, E>
+
+export interface ExperimentalMemoryApi<E = never> {
+  readonly get: ExperimentalMemoryGetOperation<E>
+  readonly change: ExperimentalMemoryChangeOperation<E>
+  readonly instructions: ExperimentalMemoryInstructionsOperation<E>
+}
+
 export type ReferenceListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type ReferenceListOutput = {
   readonly location: Location.PublicRef
@@ -3233,6 +3268,7 @@ export type ExperimentalConfigUpdateInput = {
     | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
     | undefined
   readonly compaction?: { readonly buffer: string | number | null } | undefined
+  readonly memory?: boolean | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (
@@ -3487,6 +3523,7 @@ export interface AppApi<E = never> {
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
     readonly file: ExperimentalFileApi<E>
+    readonly memory: ExperimentalMemoryApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
     readonly flag: ExperimentalFlagApi<E>

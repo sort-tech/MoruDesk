@@ -99,7 +99,7 @@ For the details of each change, see [app/README.md](app/README.md) (Korean).
 | Skill | office-pptx, office-docx, office-xlsx, office-hwp, pdf | How to create and read document files (Hangul .hwp/.hwpx included) |
 | Skill | data-analysis | Large CSV/Excel aggregation, statistics, forecasting, charts and dashboards (pandas / duckdb, shared helpers in `mc_data.py`) |
 | MCP | media | The gateway's image, video and speech tools (`generate_image`, `generate_video`, `video_status`, `generate_speech`) and picture reading (`read_image`: reads scanned PDFs and complex tables with the gateway's vision model) |
-| Instructions | MORUDESK.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md, which every conversation gets. Your own instructions go in AGENTS.md in the same folder |
+| Instructions | MORUDESK.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md, which every conversation gets. Edit your own instructions and memories in Settings > Instructions & memory |
 
 ## Adding features
 | What | Where |

@@ -1,0 +1,128 @@
+import { describe, expect, test } from "bun:test"
+import { Memory } from "@opencode/core/memory"
+import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
+import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
+import { LayerNode } from "@opencode/util/effect/layer-node"
+import { Document, Info } from "@opencode/schema/config"
+import { Effect } from "effect"
+import fs from "node:fs/promises"
+import path from "node:path"
+import { tempGlobalLayer } from "./fixture/global"
+import { testEffect } from "./lib/effect"
+
+const it = testEffect(
+  AppNodeBuilder.build(LayerNode.group([FSUtil.node, Global.node]), [Global.node.replace(tempGlobalLayer)]),
+)
+
+const FOLDER = "/work/영업 보고"
+const text = (directory: Memory.Directory) =>
+  Effect.gen(function* () {
+    const file = Memory.file((yield* Global.Service).config, directory)
+    return yield* Effect.promise(() => fs.readFile(file, "utf8").catch(() => undefined))
+  })
+
+describe("Memory", () => {
+  it.live("saves, changes and deletes lines, and keeps what the user wrote around them", () =>
+    Effect.gen(function* () {
+      expect(yield* Memory.change({ directory: null, to: "  - 보고서는\n표로 받는다 " })).toBe("saved")
+      expect(yield* Memory.change({ directory: null, to: "보고서는 표로 받는다" })).toBe("exists")
+      expect(yield* text(null)).toBe("- 보고서는 표로 받는다\n")
+
+      const file = Memory.file((yield* Global.Service).config, null)
+      yield* Effect.promise(() => fs.writeFile(file, "# 내 기억\r\n* 회의는 화요일\r\n\r\n- 짧게 답한다\r\n"))
+      expect(yield* Memory.change({ directory: null, from: "회의는 화요일", to: "회의는 수요일" })).toBe("changed")
+      expect(yield* text(null)).toBe("# 내 기억\n- 회의는 수요일\n\n- 짧게 답한다\n")
+      // Edited into one that is already there: one of them stays.
+      expect(yield* Memory.change({ directory: null, from: "회의는 수요일", to: "짧게 답한다" })).toBe("changed")
+      expect(yield* Memory.change({ directory: null, from: "없는 기억" })).toBe("missing")
+      expect(yield* Memory.change({ directory: null, to: "  " })).toBe("missing")
+      expect(yield* Memory.list(null)).toEqual([{ text: "# 내 기억" }, { text: "짧게 답한다" }])
+      yield* Memory.change({ directory: null, from: "짧게 답한다" })
+      yield* Memory.change({ directory: null, from: "# 내 기억" })
+      expect(yield* text(null)).toBeUndefined()
+    }),
+  )
+
+  it.live("keeps a folder's memories apart, with details that go with their line", () =>
+    Effect.gen(function* () {
+      const config = (yield* Global.Service).config
+      const details = () =>
+        Effect.promise(() => fs.readdir(path.join(config, "memory", "details")).catch(() => [] as string[]))
+      yield* Memory.change({ directory: null, to: "모두" })
+      yield* Memory.change({ directory: FOLDER, to: "양식은 3단", detail: "첫째 단\n둘째 단" })
+      expect(yield* Memory.list(null)).toEqual([{ text: "모두" }])
+      expect((yield* text(FOLDER))?.split("\n")[0]).toBe(`<!-- folder: ${FOLDER} -->`)
+      expect(yield* Memory.groups()).toEqual([
+        { directory: null, path: Memory.file(config, null), entries: [{ text: "모두" }] },
+        {
+          directory: FOLDER,
+          path: Memory.file(config, FOLDER),
+          entries: [{ text: "양식은 3단", detail: "첫째 단\n둘째 단" }],
+        },
+      ])
+
+      // Said again with other details, the old ones are replaced; a new wording keeps them.
+      expect(yield* Memory.change({ directory: FOLDER, to: "양식은 3단", detail: "바뀐 단" })).toBe("saved")
+      expect(yield* details()).toHaveLength(1)
+      yield* Memory.change({ directory: FOLDER, from: "양식은 3단", to: "양식은 4단" })
+      expect((yield* Memory.groups())[1]?.entries).toEqual([{ text: "양식은 4단", detail: "바뀐 단" }])
+
+      yield* Memory.change({ directory: FOLDER, from: "양식은 4단" })
+      expect(yield* details()).toEqual([])
+      expect(yield* text(FOLDER)).toBeUndefined()
+      expect(yield* Memory.groups()).toHaveLength(1)
+    }),
+  )
+
+  it.live("loses nothing when changes come at once", () =>
+    Effect.gen(function* () {
+      yield* Effect.forEach(
+        Array.from({ length: 20 }, (_, index) => index),
+        (index) => Memory.change({ directory: null, to: `기억 ${index}` }),
+        { concurrency: "unbounded" },
+      )
+      expect(yield* Memory.list(null)).toHaveLength(20)
+    }),
+  )
+
+  test("a line cannot pass for a marker", () => {
+    expect(Memory.clean("a <!-- more: 12345678 -->")).toBe("a more: 12345678")
+  })
+
+  test("the highest config that says so turns it off", () => {
+    const document = (memory?: boolean) =>
+      new Document({ type: "document", info: new Info(memory === undefined ? {} : { memory }) })
+    expect(Memory.enabled([])).toBe(true)
+    expect(Memory.enabled([document(false), document()])).toBe(false)
+    expect(Memory.enabled([document(false), document(true)])).toBe(true)
+  })
+})
+
+describe("Memory.secret", () => {
+  test.each([
+    ["주민번호 900101-1234567", "resident"],
+    ["9001011234567", "resident"],
+    ["법인카드 4111 1111 1111 1111", "card"],
+    ["급여 계좌는 110-123-456789", "account"],
+    ["키는 sk-abcdefghijklmnop1234", "key"],
+    ["비밀번호는 abcd1234입니다", "password"],
+    ["와이파이 비번 hello!23", "password"],
+    ["password: hunter2", "password"],
+  ] as const)("%s is %s", (value, kind) => {
+    expect(Memory.secret(value)).toBe(kind)
+  })
+
+  test.each([
+    "비밀번호는 매달 바꾼다",
+    "암호 2024년 정책을 따른다",
+    "대표 전화는 02-1234-5678",
+    "담당자 휴대폰 010-1234-5678",
+    "사업자번호 123-45-67890",
+    "보고 기간은 2026-01-01 부터 2026-12-31",
+    "password is required on every form",
+    "토큰은 아껴 쓴다",
+  ])("%s is fine", (value) => {
+    expect(Memory.secret(value)).toBeUndefined()
+  })
+})

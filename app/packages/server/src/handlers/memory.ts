@@ -1,0 +1,65 @@
+import { Config } from "@opencode/core/config"
+import { MoruDeskInstructions } from "@opencode/core/instructions/morudesk"
+import { Memory } from "@opencode/core/memory"
+import { ConflictError } from "@opencode/protocol/errors"
+import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global"
+import { Effect, Semaphore } from "effect"
+import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
+import path from "node:path"
+import { Api } from "../api"
+
+export const MemoryHandler = HttpApiBuilder.group(Api, "server.memory", (handlers) =>
+  Effect.gen(function* () {
+    const global = yield* Global.Service
+    const fs = yield* FSUtil.Service
+    const instructions = path.join(global.config, "AGENTS.md")
+    const base = path.join(global.config, MoruDeskInstructions.BASE_FILE)
+    const lock = Semaphore.makeUnsafe(1)
+    const files = Effect.provide(yield* Effect.context<FSUtil.Service | Global.Service>())
+
+    return handlers
+      .handle(
+        "memory.get",
+        Effect.fnUntraced(function* () {
+          const config = yield* Config.Service
+          const own = yield* fs.readFileStringSafe(base).pipe(Effect.orDie)
+          return {
+            enabled: Memory.enabled(yield* config.entries()),
+            base: own === undefined ? null : { path: base, content: own },
+            instructions: {
+              path: instructions,
+              content: (yield* fs.readFileStringSafe(instructions).pipe(Effect.orDie)) ?? "",
+            },
+            groups: yield* Memory.groups().pipe(files, Effect.orDie),
+          }
+        }),
+      )
+      .handle(
+        "memory.change",
+        Effect.fnUntraced(function* (ctx) {
+          const result = yield* Memory.change(ctx.payload).pipe(files, Effect.orDie)
+          if (result === "missing")
+            return yield* new ConflictError({ resource: "memory", message: "This memory no longer exists." })
+          return HttpApiSchema.NoContent.make()
+        }),
+      )
+      .handle("memory.instructions", (ctx) =>
+        lock.withPermit(
+          Effect.gen(function* () {
+            const current = (yield* fs.readFileStringSafe(instructions).pipe(Effect.orDie)) ?? ""
+            if (current !== ctx.payload.previous)
+              return yield* new ConflictError({
+                resource: "instructions",
+                message: "The instructions changed since they were opened.",
+              })
+            const content = ctx.payload.content.trim()
+            yield* (
+              content === "" ? fs.remove(instructions, { force: true }) : fs.writeWithDirs(instructions, content + "\n")
+            ).pipe(Effect.orDie)
+            return HttpApiSchema.NoContent.make()
+          }),
+        ),
+      )
+  }),
+)

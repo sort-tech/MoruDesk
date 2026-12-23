@@ -14,6 +14,7 @@ import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Instructions } from "../../instructions/index.js"
 import { MoruDeskInstructions } from "../../instructions/morudesk.js"
 import { Location } from "../../location.js"
+import { Memory } from "../../memory.js"
 import { SessionInstructions } from "../../session/instructions.js"
 
 const decoder = new TextDecoder()
@@ -61,11 +62,16 @@ export const Plugin = define({
         home !== undefined
           ? {
               base: yield* fs.resolve(path.join(global.config, MoruDeskInstructions.BASE_FILE)),
-              memory: yield* fs.resolve(path.join(global.config, MoruDeskInstructions.MEMORY_FILE)),
+              memory: yield* fs.resolve(Memory.file(global.config, null)),
+              // Worktrees of one repository share its memories.
+              folder: environment.local
+                ? yield* fs.resolve(Memory.file(global.config, location.project.canonical))
+                : undefined,
             }
           : undefined
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
-      const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File> } = {
+      const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File>; memory: boolean } = {
+        memory: true,
         sources: [],
         remote: new Map(),
       }
@@ -76,7 +82,7 @@ export const Plugin = define({
       const candidates = environment.local
         ? [
             ...(discovery.global ? globalFiles : []),
-            ...(discovery.global && own ? [own.base, own.memory] : []),
+            ...(discovery.global && own ? [own.base, own.memory, ...(own.folder ? [own.folder] : [])] : []),
             ...(project
               ? SessionInstructions.ancestors(start, stop, rules)
                   .flatMap((directory) => names.map((name) => rules.join(directory, name)))
@@ -84,6 +90,8 @@ export const Plugin = define({
               : []),
           ]
         : []
+      // Watching a file in a folder that is not there ends at once, and the folder's first memory would go unseen.
+      if (discovery.global && own?.folder) yield* fs.ensureDir(path.dirname(own.folder)).pipe(Effect.ignore)
       for (const file of new Set(candidates)) {
         const updates = yield* watcher.subscribe({ path: file, type: "file" })
         yield* updates.pipe(Stream.runForEach(publish), Effect.forkScoped({ startImmediately: true }))
@@ -99,7 +107,8 @@ export const Plugin = define({
           {
             base: readHost(own.base),
             user: Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" }),
-            memory: readHost(own.memory),
+            memory: configured.memory ? readHost(own.memory) : Effect.undefined,
+            folder: configured.memory && own.folder ? readHost(own.folder) : Effect.undefined,
           },
           { concurrency: "unbounded" },
         )
@@ -115,8 +124,15 @@ export const Plugin = define({
         }
 
         if (read.memory !== undefined && !(read.memory instanceof InstructionDiscovery.File)) return read.memory
-        const memory = MoruDeskInstructions.memory(own.memory, read.memory?.content, read.base !== undefined)
-        if (memory) files.push(memory)
+        if (read.folder !== undefined && !(read.folder instanceof InstructionDiscovery.File)) return read.folder
+        const memories = [
+          MoruDeskInstructions.memory(own.memory, read.memory?.content, "all"),
+          own.folder ? MoruDeskInstructions.memory(own.folder, read.folder?.content, "folder") : undefined,
+        ].filter((file) => file !== undefined)
+        if (memories.length > 0) files.push(...memories)
+        // Only MoruDesk's instructions speak of memory, so only next to them does its absence need saying.
+        else if (read.base !== undefined)
+          files.push(configured.memory ? MoruDeskInstructions.none(own.memory) : MoruDeskInstructions.off(own.memory))
         return files
       })
 
@@ -217,6 +233,7 @@ export const Plugin = define({
             { concurrency: 4 },
           )
           configured.sources = sources
+          configured.memory = Memory.enabled(entries)
           configured.remote = new Map(
             fetched.filter((file) => file !== undefined).map((file) => [file.path, file] as const),
           )

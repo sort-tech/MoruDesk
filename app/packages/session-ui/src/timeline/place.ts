@@ -129,6 +129,12 @@ function placeableOf(content: Content, factOf: PlaceFactOf): Placeable {
   return { kind: content.type === "reasoning" ? "thought" : "text" }
 }
 
+/**
+ * Calls that show on a row of their own whatever the setting, once they finish: what the user answered, and (MoruDesk)
+ * what was remembered or forgotten for them, which they should see to be able to correct it.
+ */
+const standsAlone = (tool: string) => tool === "question" || tool === "memory"
+
 function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKind, commentary: boolean): Place {
   const category = categoryOf(fact)
 
@@ -159,10 +165,10 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
   if (timeline === "current") {
     // The current timeline reads a call's own name, so v1 commands and patches keep their old rows.
     const failed = fact.status === "error" || (fact.failed && fact.tool !== "bash")
-    const shows = failed || (fact.tool !== "todowrite" && (fact.tool === "question" ? settled : setting !== "hidden"))
+    const shows = failed || (fact.tool !== "todowrite" && (standsAlone(fact.tool) ? settled : setting !== "hidden"))
 
     const group: PlaceGroup =
-      fact.tool === "question" && !failed
+      standsAlone(fact.tool) && !failed
         ? "part"
         : setting === "grouped"
           ? "context"
@@ -190,7 +196,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
   const shows =
     fact.name !== "todowrite" &&
     !(fact.stopped && !fact.called) &&
-    (fact.name === "question" ? settled : setting !== "hidden")
+    (standsAlone(fact.name) ? settled : setting !== "hidden")
 
   const group: PlaceGroup =
     category === "subagents"
@@ -199,7 +205,7 @@ function placeFact(fact: Placeable, detail: TimelineDetail, timeline: TimelineKi
         ? setting === "grouped" && !fact.failed
           ? "context"
           : "events"
-        : fact.name === "question" && !fact.failed
+        : standsAlone(fact.name) && !fact.failed
           ? "part"
           : setting === "grouped"
             ? "context"
