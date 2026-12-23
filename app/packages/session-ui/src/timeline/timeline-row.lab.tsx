@@ -479,7 +479,7 @@ export const CompactionManual = {
   render: () => (
     <CurrentSessionTimelineLab
       title="Manual compaction"
-      description="A /compact keeps the full record: started divider, summary and usage."
+      description="A /compact reads Compacted like an automatic one; clicking it opens the summary."
       document={compactionManualDocument}
       width="600px"
     />
