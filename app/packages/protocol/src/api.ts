@@ -22,6 +22,7 @@ import { ServerGroup } from "./groups/server.js"
 import { DebugGroup } from "./groups/debug.js"
 import { makePtyGroup } from "./groups/pty.js"
 import { ShellGroup } from "./groups/shell.js"
+import { MemoryGroup } from "./groups/memory.js"
 import { ReferenceGroup } from "./groups/reference.js"
 import { Authorization } from "./middleware/authorization.js"
 import { makeLocationGroup } from "./groups/location.js"
@@ -51,6 +52,7 @@ type LocationGroups<LocationId extends HttpApiMiddleware.AnyId> =
   | HttpApiGroup.AddMiddleware<typeof SkillGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof RpcGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ShellGroup, LocationId>
+  | HttpApiGroup.AddMiddleware<typeof MemoryGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ReferenceGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof VcsGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ConfigGroup, LocationId>
@@ -191,6 +193,7 @@ const makeApiFromGroup = <
     .add(makePtyGroup(locationMiddleware))
     .add(ExperimentalGroup)
     .add(ShellGroup.middleware(locationMiddleware))
+    .add(MemoryGroup.middleware(locationMiddleware))
     .add(ReferenceGroup.middleware(locationMiddleware))
     .add(WorktreeGroup)
     .add(VcsGroup.middleware(locationMiddleware))

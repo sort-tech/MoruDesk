@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import path from "node:path"
+import { ownInstructions } from "./multicode-instructions"
 
 /** What the app last put there: each file's path, relative with `/`, and its SHA-256. */
 export type Manifest = { files: Record<string, string> }
@@ -24,15 +25,26 @@ export type Action =
   | { type: "backup"; path: string }
   /** The app put it there, nobody changed it, and the bundle no longer has it. */
   | { type: "delete"; path: string }
+  /** The user's AGENTS.md from when it also held the app's instructions: keep a copy, then leave only theirs. */
+  | { type: "split"; path: string }
 
 export const MANIFEST = ".multicode-config.json"
 export const BACKUP = ".multicode-backup"
+/**
+ * The app's instructions. The bundle has them as AGENTS.md, which the official OpenCode on PCs without the app reads;
+ * here they go to a file of their own (core/src/instructions/morudesk.ts loads it), so AGENTS.md is the user's.
+ */
+export const INSTRUCTIONS = "MORUDESK.md"
+export const USER_INSTRUCTIONS = "AGENTS.md"
+const INSTRUCTIONS_NOTE =
+  "<!-- MoruDesk 가 관리하는 기본 지침입니다. 업데이트하면 새로 바뀌니, 내 지침은 같은 폴더의 AGENTS.md 에 적으세요. -->\n\n"
 export const MEDIA_SERVER = "media"
 export const MEDIA_SCRIPT = "mcp/media-mcp.py"
 
 /**
  * The changes that bring the folder to the bundle without losing anyone's edits. `target` has the hash of each file
- * named in the bundle or the manifest that exists in the folder. A file someone changed after the app wrote it stays.
+ * named in the bundle or the manifest that exists in the folder. A file someone changed after the app wrote it stays,
+ * except the app's own instructions, which always follow the app.
  */
 export function planDeploy(input: {
   bundle: Record<string, string>
@@ -64,7 +76,7 @@ export function planDeploy(input: {
       continue
     }
 
-    if (!input.manifest) {
+    if (!input.manifest || file === INSTRUCTIONS) {
       actions.push({ type: "backup", path: file })
       files[file] = hash
       continue
@@ -85,9 +97,9 @@ export function planDeploy(input: {
   return { actions, manifest: { files } }
 }
 
-function hash(file: string) {
-  return createHash("sha256").update(readFileSync(file)).digest("hex")
-}
+const digest = (content: Buffer) => createHash("sha256").update(content).digest("hex")
+
+const hash = (file: string) => digest(readFileSync(file))
 
 function listFiles(root: string, dir = ""): string[] {
   return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -109,9 +121,22 @@ function readManifest(file: string): Manifest | undefined {
 
 /** Copies the bundle into the config folder by `planDeploy`'s rules and returns what it did. */
 export function deployConfig(source: string, target: string, now = new Date()): Action[] {
-  const bundle = Object.fromEntries(listFiles(source).map((file) => [file, hash(path.join(source, file))]))
+  const contents = new Map(
+    listFiles(source).map((file) => {
+      const content = readFileSync(path.join(source, file))
+      return file === USER_INSTRUCTIONS
+        ? [INSTRUCTIONS, Buffer.concat([Buffer.from(INSTRUCTIONS_NOTE), content])]
+        : [file, content]
+    }),
+  )
+  const bundle = Object.fromEntries([...contents].map(([file, content]) => [file, digest(content)]))
   const manifestFile = path.join(target, MANIFEST)
   const manifest = readManifest(manifestFile)
+  const user = path.join(target, USER_INSTRUCTIONS)
+  // The first run that keeps them apart. Someone who had deleted the app's instructions still does without them.
+  const separating = contents.has(INSTRUCTIONS) && manifest?.files[INSTRUCTIONS] === undefined
+  const before = manifest?.files[USER_INSTRUCTIONS]
+  if (separating && manifest && before !== undefined && !existsSync(user)) manifest.files[INSTRUCTIONS] = before
   const names = new Set([...Object.keys(bundle), ...Object.keys(manifest?.files ?? {})])
   const existing = Object.fromEntries(
     [...names].map((file) => {
@@ -136,7 +161,28 @@ export function deployConfig(source: string, target: string, now = new Date()): 
       renameSync(to, backup)
     }
     mkdirSync(path.dirname(to), { recursive: true })
-    copyFileSync(path.join(source, action.path), to)
+    writeFileSync(to, contents.get(action.path)!)
+  }
+
+  if (separating && existsSync(user)) {
+    const text = readFileSync(user, "utf8")
+    const own = ownInstructions(text, contents.get(INSTRUCTIONS)!.toString("utf8"))
+
+    if (
+      own !==
+      text
+        .replace(/^\uFEFF/, "")
+        .replaceAll("\r\n", "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    ) {
+      const backup = path.join(target, BACKUP, stamp, USER_INSTRUCTIONS)
+      mkdirSync(path.dirname(backup), { recursive: true })
+      copyFileSync(user, backup)
+      if (own === "") rmSync(user, { force: true })
+      else writeFileSync(user, own + "\n", "utf8")
+      plan.actions.push({ type: "split", path: USER_INSTRUCTIONS })
+    }
   }
 
   const next = JSON.stringify(plan.manifest, null, 2) + "\n"

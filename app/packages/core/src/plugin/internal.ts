@@ -85,6 +85,7 @@ import { MachineTools } from "../tool/plugin/machine.js"
 import { McpEventTools } from "../tool/plugin/mcp-events.js"
 import { McpResourceTools } from "../tool/plugin/mcp-resource.js"
 import { OpenCodeTools } from "../tool/plugin/opencode.js"
+import { MemoryTool } from "../tool/plugin/memory.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
@@ -239,6 +240,7 @@ const pre = [
   OpenCodeTools.Plugin,
   McpEventTools.Plugin,
   McpResourceTools.Plugin,
+  MemoryTool.Plugin,
   QuestionTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,

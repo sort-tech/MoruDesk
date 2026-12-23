@@ -1,5 +1,5 @@
-// MultiCode: the session info button. It shows the session's context usage and toggles the session info tab in the
-// side panel (context usage and extensions), instead of the upstream details popover.
+// MultiCode: the session info button. It shows the session's context usage and toggles the session info
+// column beside the conversation (context usage and extensions), instead of the upstream details popover.
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Tooltip } from "@opencode/ui/tooltip"
@@ -7,7 +7,7 @@ import { Show } from "solid-js"
 import { Command, usePlugin, type MountedSession } from "@opencode/plugin/gui"
 import { ContextTrigger, createContextUsage } from "./context-summary"
 
-/** The side tab the button toggles, by `<plugin id>:<panel id>`. */
+/** The panel the button toggles, by `<plugin id>:<panel id>`. */
 export const DETAILS_PANEL = "details:main"
 
 type DetailsProps = {
@@ -69,6 +69,8 @@ function DetailsButton(props: DetailsProps) {
         type="button"
         variant="ghost-muted"
         class="group shrink-0"
+        data-slot="session-info-toggle"
+        aria-controls="info-panel"
         style={{ padding: "0 6px", color: "var(--v2-text-text-faint)" }}
         aria-label={ctx.t("title")}
         aria-expanded={open()}

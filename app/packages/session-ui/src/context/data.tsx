@@ -69,6 +69,18 @@ export type ToolFileSource = {
   peek: (input: ToolFileInput) => string | undefined
 }
 
+/** MoruDesk: a memory a call saved, by where it is and its text. */
+export type MemoryTarget = { readonly directory: string | null; readonly text: string }
+
+/** MoruDesk: whether saved memories are still there, and cancelling them, as the host knows it. */
+export type MemorySource = {
+  /** `gone` when it was removed or changed elsewhere; undefined until known. */
+  state: (target: MemoryTarget) => "kept" | "removing" | "undone" | "gone" | undefined
+  /** Reads again what is remembered. */
+  refresh: () => void
+  undo: (target: MemoryTarget) => Promise<void>
+}
+
 export const {
   use: useData,
   provider: DataProvider,
@@ -87,6 +99,7 @@ export const {
     readMedia?: ReadMediaUrlFn
     peekMedia?: PeekMediaUrlFn
     toolFile?: ToolFileSource
+    memory?: MemorySource
     onNavigateToSession?: NavigateToSessionFn
     onSessionHref?: SessionHrefFn
     /** Resolved feature flags of the session's location, from the server's experimental flag endpoint. */
@@ -122,6 +135,7 @@ export const {
       readMedia: props.readMedia,
       peekMedia: props.peekMedia,
       toolFile: props.toolFile,
+      memory: props.memory,
     }
   },
 })

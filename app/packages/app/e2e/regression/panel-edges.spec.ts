@@ -63,8 +63,8 @@ test("the content beside a panel follows the panel's edge on every frame of a to
   const runs = [
     { toggle: sidebar, before: '[data-slot="vertical-tabs-mount"]', after: "main", gap: 0 },
     { toggle: sidebar, before: '[data-slot="vertical-tabs-mount"]', after: "main", gap: 0 },
-    { toggle: review, before: '[data-slot="session-chat-panel"]', after: "#review-panel", gap: 8 },
-    { toggle: review, before: '[data-slot="session-chat-panel"]', after: "#review-panel", gap: 8 },
+    { toggle: review, before: '[data-slot="session-chat-panel"]', after: "#review-panel", gap: 0 },
+    { toggle: review, before: '[data-slot="session-chat-panel"]', after: "#review-panel", gap: 0 },
   ]
 
   for (const run of runs) {

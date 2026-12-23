@@ -55,6 +55,8 @@ export const Regions = Schema.Record(
   Schema.mutableKey(
     Persistence.struct({
       side: Schema.optional(Schema.Boolean),
+      info: Schema.optional(Schema.Boolean),
+      covered: Schema.optional(Schema.Boolean),
       sessionWidth: Schema.optional(Schema.Finite),
       bottom: Schema.optional(Schema.Boolean),
       bottomHeight: Schema.optional(Schema.Finite),
@@ -63,7 +65,11 @@ export const Regions = Schema.Record(
   ),
 )
 
-export const SharedSide = Persistence.struct({ opened: Schema.optional(Schema.Boolean) })
+export const SharedSide = Persistence.struct({
+  opened: Schema.optional(Schema.Boolean),
+  info: Schema.optional(Schema.Boolean),
+  covered: Schema.optional(Schema.Boolean),
+})
 
 export const ClosedTab = Persistence.struct({
   tab: SessionCodec,

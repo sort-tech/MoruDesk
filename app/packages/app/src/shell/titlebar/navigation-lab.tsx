@@ -14,6 +14,7 @@ import { ServerConnection } from "@/runtime/server/registry"
 import { useGlobal } from "@/runtime/server/runtime"
 import { tabHref, tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
 import { createRouteTabSync } from "./route-sync"
+import { PinsProvider } from "./pinned-area"
 import { SidebarCustomized, type SidebarStripGrouping } from "./sidebar-customized"
 import type { SidebarViewState } from "./sidebar-view"
 import { TitlebarTabStrip } from "./tab-strip"
@@ -169,6 +170,8 @@ function NavigationSurface(props: { sidebar: boolean; width: number }) {
       sections={group?.sections}
       tabFooter={group?.tabFooter}
       tabLabel={group?.tabLabel}
+      tabMenu={group?.tabMenu}
+      leading={group?.leading}
       tabs={tabs.store}
       currentTab={route.currentTab()}
       onNavigate={(tab, element) => {
@@ -195,12 +198,14 @@ function NavigationSurface(props: { sidebar: boolean; width: number }) {
         class="flex h-[440px] max-w-full flex-col rounded-md bg-v2-background-bg-deep p-2"
         style={{ width: `${props.width}px` }}
       >
-        <SidebarCustomized
-          currentTab={route.currentTab()}
-          onNewSession={() => void tabs.newDraft({ server, directory: LAB_DIRECTORY })}
-        >
-          {strip}
-        </SidebarCustomized>
+        <PinsProvider currentTab={route.currentTab}>
+          <SidebarCustomized
+            currentTab={route.currentTab()}
+            onNewSession={() => void tabs.newDraft({ server, directory: LAB_DIRECTORY })}
+          >
+            {strip}
+          </SidebarCustomized>
+        </PinsProvider>
       </div>
     </Show>
   )

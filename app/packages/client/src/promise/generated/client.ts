@@ -347,6 +347,11 @@ import type {
   ShellOutputOutput,
   ShellRemoveInput,
   ShellRemoveOutput,
+  ExperimentalMemoryGetOutput,
+  ExperimentalMemoryChangeInput,
+  ExperimentalMemoryChangeOutput,
+  ExperimentalMemoryInstructionsInput,
+  ExperimentalMemoryInstructionsOutput,
   ReferenceListInput,
   ReferenceListOutput,
   WorktreeListInput,
@@ -2227,6 +2232,43 @@ export function make(options: ClientOptions) {
             requestOptions,
           ),
       },
+      memory: {
+        get: (requestOptions?: RequestOptions) =>
+          request<ExperimentalMemoryGetOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/memory`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        change: (input: ExperimentalMemoryChangeInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMemoryChangeOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/memory`,
+              body: { directory: input["directory"], from: input["from"], to: input["to"], detail: input["detail"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404, 409],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        instructions: (input: ExperimentalMemoryInstructionsInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalMemoryInstructionsOutput>(
+            {
+              method: "PUT",
+              path: `/api/experimental/memory/instructions`,
+              body: { previous: input["previous"], content: input["content"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404, 409],
+              empty: true,
+            },
+            requestOptions,
+          ),
+      },
       migration: {
         v1: {
           status: (requestOptions?: RequestOptions) =>
@@ -2276,7 +2318,15 @@ export function make(options: ClientOptions) {
             {
               method: "PATCH",
               path: `/api/experimental/config`,
-              body: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+              body: {
+                shell: input?.["shell"],
+                agents: input?.["agents"],
+                providerBaseURL: input?.["providerBaseURL"],
+                mcpEnvironment: input?.["mcpEnvironment"],
+                compaction: input?.["compaction"],
+                memory: input?.["memory"],
+                memory_auto: input?.["memory_auto"],
+              },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,

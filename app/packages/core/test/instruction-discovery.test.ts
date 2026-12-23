@@ -10,8 +10,10 @@ import { ConfigInstructionPlugin } from "@opencode/core/config/plugin/instructio
 import { Environment } from "@opencode/core/environment/index"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
+import { MoruDeskInstructions } from "@opencode/core/instructions/morudesk"
 import { SessionInstructions } from "@opencode/core/session/instructions"
 import { Location } from "@opencode/core/location"
+import { Memory } from "@opencode/core/memory"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Workspace } from "@opencode/core/workspace"
 import { Document, Info } from "@opencode/schema/config"
@@ -239,6 +241,9 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(yield* watcher.subscriptions()).toEqual([
             { path: globalFile, type: "file" },
             { path: path.join(home, ".claude", "CLAUDE.md"), type: "file" },
+            { path: path.join(global, "MORUDESK.md"), type: "file" },
+            { path: path.join(global, "memory.md"), type: "file" },
+            { path: Memory.file(global, project), type: "file" },
             { path: packageFile, type: "file" },
             { path: path.join(directory, "CLAUDE.md"), type: "file" },
             { path: path.join(project, "packages", "AGENTS.md"), type: "file" },
@@ -497,6 +502,157 @@ describe("ConfigInstructionPlugin.Plugin", () => {
     ),
   )
 
+  it.live("loads MoruDesk's own instructions, the user's, then the memories, and picks up a new memory", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const home = path.join(tmp.path, "home")
+        const project = path.join(home, "repo")
+        const base = path.join(global, "MORUDESK.md")
+        const user = path.join(global, "AGENTS.md")
+        const memory = path.join(global, "memory.md")
+        const rules = path.join(project, "AGENTS.md")
+        return Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(home, ".claude"), { recursive: true })
+            await fs.mkdir(global, { recursive: true })
+            await fs.mkdir(project, { recursive: true })
+            await fs.writeFile(path.join(home, ".claude", "CLAUDE.md"), "claude global")
+            await fs.writeFile(base, "base")
+            await fs.writeFile(rules, "project")
+          })
+          const discovery = yield* start()
+          const paths = Effect.map(discovery.list(), (files) =>
+            Array.isArray(files) ? files.map((item) => item.path) : files,
+          )
+
+          // Nothing saved yet is said, and ~/.claude/CLAUDE.md stays out while the base is there.
+          expect(yield* paths).toEqual([base, memory, rules])
+          const initialized = yield* readInitial(yield* discovery.load())
+          expect(initialized.text).toContain("remember nothing from earlier conversations yet")
+
+          yield* Effect.promise(() => fs.writeFile(user, "mine"))
+          yield* emitAndWait({ type: "create", path: user })
+          yield* Effect.promise(() => fs.writeFile(memory, "- 보고서는 표로 받는다\n"))
+          yield* emitAndWait({ type: "create", path: memory })
+          expect(yield* paths).toEqual([base, user, memory, rules])
+          const update = (yield* readUpdate(yield* discovery.load(), initialized)).text
+          expect(update).toContain("- 보고서는 표로 받는다")
+          expect(update).toContain("mine")
+          expect(update).not.toContain("project")
+        }).pipe(
+          Effect.provide(
+            instructionLayer({
+              config: global,
+              home,
+              locationServiceLayer: Layer.succeed(
+                Location.Service,
+                Location.Service.of(
+                  location({ directory: AbsolutePath.make(project) }, { projectDirectory: AbsolutePath.make(project) }),
+                ),
+              ),
+            }),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("adds the folder's memories after the shared ones, and none while memory is off", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = path.join(tmp.path, "repo")
+        const base = path.join(global, "MORUDESK.md")
+        const folder = Memory.file(global, project)
+        const other = Memory.file(global, path.join(tmp.path, "other"))
+        return Effect.gen(function* () {
+          yield* Effect.promise(async () => {
+            await fs.mkdir(path.join(global, "memory"), { recursive: true })
+            await fs.mkdir(project, { recursive: true })
+            await fs.writeFile(base, "base")
+            await fs.writeFile(path.join(global, "memory.md"), "- shared")
+            await fs.writeFile(folder, `<!-- folder: ${project} -->\n- mine <!-- more: 1a2b3c4d -->\n`)
+            await fs.writeFile(other, `<!-- folder: ${path.join(tmp.path, "other")} -->\n- not mine\n`)
+          })
+          const events = yield* PubSub.unbounded<ReturnType<typeof configUpdated>>()
+          const discovery = yield* start(host({ event: { subscribe: () => Stream.fromPubSub(events) } }))
+          const text = Effect.map(Effect.flatMap(discovery.load(), readInitial), (initial) => initial.text)
+          const on = yield* text
+          expect(on.indexOf("- shared")).toBeGreaterThan(on.indexOf("base"))
+          expect(on.indexOf("- mine (more)")).toBeGreaterThan(on.indexOf("- shared"))
+          expect(on).not.toContain("not mine")
+          expect(on).not.toContain("<!--")
+
+          const config = yield* Config.Test
+          yield* config.setEntries([new Document({ type: "document", info: new Info({ memory: false }) })])
+          yield* triggerAndWait(PubSub.publish(events, configUpdated()).pipe(Effect.asVoid))
+          const off = yield* text
+          expect(off).toContain("The user turned memory off")
+          expect(off).not.toContain("- shared")
+          expect(off).not.toContain("- mine")
+        }).pipe(
+          Effect.provide(
+            instructionLayer({
+              config: global,
+              locationServiceLayer: Layer.succeed(
+                Location.Service,
+                Location.Service.of(
+                  location({ directory: AbsolutePath.make(project) }, { projectDirectory: AbsolutePath.make(project) }),
+                ),
+              ),
+            }),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.live("has a folder to watch before the first memory of a folder is saved", () =>
+    tmpdirScoped().pipe(
+      Effect.flatMap((tmp) => {
+        const global = path.join(tmp.path, "global")
+        const project = AbsolutePath.make(path.join(tmp.path, "repo"))
+        return Effect.gen(function* () {
+          yield* start()
+          const folder = path.dirname(Memory.file(global, project))
+          expect((yield* Effect.promise(() => fs.stat(folder))).isDirectory()).toBe(true)
+        }).pipe(
+          Effect.provide(
+            instructionLayer({
+              config: global,
+              locationServiceLayer: Layer.succeed(
+                Location.Service,
+                Location.Service.of(location({ directory: project }, { projectDirectory: project })),
+              ),
+            }),
+          ),
+        )
+      }),
+    ),
+  )
+
+  it.effect("keeps the newest memories within the limits", () =>
+    Effect.sync(() => {
+      const { LIMITS, memory, newest } = MoruDeskInstructions
+      expect(memory("/memory.md", undefined, "all")).toBeUndefined()
+      expect(memory("/memory.md", "\n \r\n", "all")).toBeUndefined()
+
+      const many = Array.from({ length: LIMITS.folder.lines + 5 }, (_, index) => `- ${index}`)
+      expect(newest(many.join("\r\n"), LIMITS.folder)).toEqual({ lines: many.slice(5), omitted: 5 })
+      expect(memory("/memory.md", many.join("\n"), "folder")?.content).toContain("(5 older lines are left out here.")
+      expect(memory("/memory.md", many.join("\n"), "all")?.content).not.toContain("left out")
+
+      const long = Array.from({ length: 10 }, (_, index) => `- ${index} ${"가".repeat(500)}`)
+      const kept = newest(long.join("\n"), LIMITS.all)
+      expect(kept.lines).toEqual(long.slice(-5))
+      expect(new TextEncoder().encode(kept.lines.join("\n")).byteLength).toBeLessThanOrEqual(LIMITS.all.bytes)
+
+      // One line over the limit by itself: nothing fits, and the model is told so.
+      expect(memory("/memory.md", "가".repeat(LIMITS.all.bytes), "all")?.content).toContain("1 older lines")
+    }),
+  )
+
   it.live("keeps an empty AGENTS.md as available context", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((tmp) =>
@@ -578,6 +734,9 @@ describe("ConfigInstructionPlugin.Plugin", () => {
           expect(yield* watcher.subscriptions()).toEqual([
             { path: path.join(global, "AGENTS.md"), type: "file" },
             { path: path.join(home, ".claude", "CLAUDE.md"), type: "file" },
+            { path: path.join(global, "MORUDESK.md"), type: "file" },
+            { path: path.join(global, "memory.md"), type: "file" },
+            { path: Memory.file(global, project), type: "file" },
             { path: path.join(directory, "AGENTS.md"), type: "file" },
             { path: path.join(directory, "CLAUDE.md"), type: "file" },
             { path: path.join(project, "packages", "AGENTS.md"), type: "file" },

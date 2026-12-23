@@ -1,0 +1,86 @@
+.multicode-memory-instructions[data-component="textarea-v2"] {
+  width: 100%;
+}
+
+.multicode-memory-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 8px;
+}
+
+.multicode-memory-group[data-off] .multicode-memory-text {
+  color: var(--v2-text-text-muted);
+}
+
+.multicode-memory-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 28px;
+  padding-block: 8px;
+  border-bottom: 0.5px solid var(--v2-border-border-base);
+}
+
+.multicode-memory-row:last-child {
+  border-bottom: none;
+}
+
+.multicode-memory-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--v2-text-text-base);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.multicode-memory-text summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--v2-text-text-muted);
+}
+
+.multicode-memory-text pre,
+.multicode-memory-base {
+  margin: 0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--v2-text-text-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.multicode-memory-base {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-block: 16px;
+}
+
+.multicode-memory-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.multicode-memory-form {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.multicode-memory-form [data-component="text-input-v2"] {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}

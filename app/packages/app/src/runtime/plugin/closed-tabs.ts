@@ -67,7 +67,11 @@ export function createClosedTabs(store: ClosedTabsStore = memoryStore()) {
 export type ClosedTabs = ReturnType<typeof createClosedTabs>
 
 /** How a closing tab lists, or nothing when its panel says it cannot come back. Transient tabs list only when asked. */
-export function closedEntry(key: string, panel: Panel, input: PanelProps): Omit<ClosedSideTab, "closed"> | undefined {
+export function closedEntry(
+  key: string,
+  panel: Pick<Panel, "closed" | "transient" | "mobile">,
+  input: PanelProps,
+): Omit<ClosedSideTab, "closed"> | undefined {
   const info = panel.closed?.(input)
 
   if (info === false) return

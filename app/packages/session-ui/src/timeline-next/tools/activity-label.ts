@@ -215,6 +215,7 @@ function toolTitle(name: string, i18n: UiI18n) {
     patch: "ui.tool.patch",
     question: "ui.tool.questions",
     skill: "ui.tool.skill",
+    memory: "ui.tool.memory",
   }[name]
 
   return key ? i18n.t(key) : name
