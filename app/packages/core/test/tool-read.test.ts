@@ -15,6 +15,7 @@ import { Skill } from "@opencode/core/skill"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Global } from "@opencode/util/global"
 import { FileAccess } from "@opencode/core/file-access"
+import { FileSeen } from "@opencode/core/file-seen"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Flag } from "@opencode/core/flag"
 import { hostEnvironmentLayer } from "./fixture/environment"
@@ -37,6 +38,7 @@ const readToolNode = makeLocationNode({
   deps: [
     Tool.node,
     FileAccess.node,
+    FileSeen.node,
     Image.node,
     Permission.node,
     SessionInstructions.node,

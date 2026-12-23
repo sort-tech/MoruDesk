@@ -3,6 +3,7 @@ import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Exit, Layer, Tracer } from "effect"
 import { FileMutation } from "@opencode/core/file-mutation"
+import { FileSeen } from "@opencode/core/file-seen"
 import { FileWrite } from "@opencode/core/file-write"
 import { Config } from "@opencode/core/config"
 import { Flag } from "@opencode/core/flag"
@@ -84,22 +85,25 @@ const withTool = <A, E, R>(
     return yield* body(registry)
   }).pipe(
     Effect.provide(
-      AppNodeBuilder.build(LayerNode.group([Tool.node, FileAccess.node, FileMutation.node, writeToolNode]), [
-        Environment.node.replace(
-          transformEnvironmentFiles((files) => ({
-            read: (target, options) =>
-              Effect.sync(() => fixture.reads.push({ target, length: options?.length })).pipe(
-                Effect.andThen(files.read(target, options)),
-              ),
-            write: (target, content) =>
-              Effect.sync(() => fixture.writes.push(target)).pipe(Effect.andThen(files.write(target, content))),
-          })),
-        ),
-        Location.node.replace(activeLocation),
-        Formatter.node.replace(fixture.formatter),
-        Permission.node.replace(fixture.permission),
-        Config.node.replace(Config.testLayer()),
-      ]),
+      AppNodeBuilder.build(
+        LayerNode.group([Tool.node, FileAccess.node, FileMutation.node, FileSeen.node, writeToolNode]),
+        [
+          Environment.node.replace(
+            transformEnvironmentFiles((files) => ({
+              read: (target, options) =>
+                Effect.sync(() => fixture.reads.push({ target, length: options?.length })).pipe(
+                  Effect.andThen(files.read(target, options)),
+                ),
+              write: (target, content) =>
+                Effect.sync(() => fixture.writes.push(target)).pipe(Effect.andThen(files.write(target, content))),
+            })),
+          ),
+          Location.node.replace(activeLocation),
+          Formatter.node.replace(fixture.formatter),
+          Permission.node.replace(fixture.permission),
+          Config.node.replace(Config.testLayer()),
+        ],
+      ),
     ),
   )
 }
@@ -108,6 +112,14 @@ const call = (input: typeof WriteTool.Input.Type, id = "call-write") => ({
   sessionID,
   ...toolIdentity,
   call: { type: "tool-call" as const, id, name: "write", input },
+})
+
+// An existing file is only overwritten by a session that has read it.
+const see = Effect.fnUntraced(function* (file: string) {
+  const access = yield* FileAccess.Service
+  const seen = yield* FileSeen.Service
+  const target = yield* access.resolve({ path: file, kind: "file" })
+  yield* seen.remember(sessionID, target, FileSeen.version(yield* target.environment.files.read(target.absolute)))
 })
 
 const it = testEffect(Layer.succeed(Flag.Overrides, undefined))
@@ -179,7 +191,9 @@ describe("WriteTool", () => {
       return Effect.promise(() => fs.writeFile(path.join(tmp.path, "existing.txt"), "before")).pipe(
         Effect.andThen(
           withTool(tmp.path, fixture, (registry) =>
-            executeTool(registry, call({ path: "existing.txt", content: "after" })),
+            see("existing.txt").pipe(
+              Effect.andThen(executeTool(registry, call({ path: "existing.txt", content: "after" }))),
+            ),
           ),
         ),
         Effect.andThen((settled) =>
@@ -224,6 +238,8 @@ describe("WriteTool", () => {
         Effect.andThen(
           withTool(tmp.path, fixture, (registry) =>
             Effect.gen(function* () {
+              yield* see("preserved.txt")
+              yield* see("deduplicated.txt")
               yield* executeTool(registry, call({ path: "preserved.txt", content: "after" }, "call-preserved"))
               yield* executeTool(
                 registry,
@@ -274,7 +290,7 @@ describe("WriteTool", () => {
         }).pipe(
           Effect.andThen(
             withTool(active.path, fixture, (registry) =>
-              executeTool(registry, call({ path: "link.txt", content: "after" })),
+              see("link.txt").pipe(Effect.andThen(executeTool(registry, call({ path: "link.txt", content: "after" })))),
             ),
           ),
           Effect.andThen((result) =>
