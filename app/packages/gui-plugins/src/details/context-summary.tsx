@@ -208,7 +208,7 @@ function createContextDetails(session: () => MountedSession, usage: ContextUsage
 
 type ContextDetails = ReturnType<typeof createContextDetails>
 
-/** The session info tab's first card: what fills the context, part by part, and a way to the full context panel. */
+/** The session info column's first section: what fills the context, part by part, and a way to the full context panel. */
 export function ContextSummary(props: {
   session: MountedSession
   usage: ContextUsage
@@ -506,7 +506,9 @@ function CompactionSetting(props: { session: MountedSession; usage: ContextUsage
                 <span class="session-context-strong">{ctx.t("context.compaction.title")}</span>
                 <Show
                   when={current().auto}
-                  fallback={<span class="session-context-muted session-context-end">{ctx.t("context.compaction.off")}</span>}
+                  fallback={
+                    <span class="session-context-muted session-context-end">{ctx.t("context.compaction.off")}</span>
+                  }
                 >
                   <Menu placement="bottom-end" gutter={4} modal={false}>
                     <Menu.Trigger
