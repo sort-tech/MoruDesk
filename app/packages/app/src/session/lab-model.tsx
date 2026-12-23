@@ -263,7 +263,7 @@ function SessionSurfaceState(props: SessionPreviewProps & { onReset: () => void 
     },
     setDockRef() {},
     child: () => !!props.child,
-    showComposer: () => true,
+    composer: () => true,
   } satisfies SessionComposerRegionViewController
 
   // Contain the composer region's z-index as the app's session chat panel does, so portaled menus open above it.

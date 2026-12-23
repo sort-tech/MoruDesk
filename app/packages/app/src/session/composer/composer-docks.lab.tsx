@@ -162,7 +162,7 @@ function ComposerDocksPreview(props: DockArgs) {
       }),
     setDockRef() {},
     child: () => state.subagent,
-    showComposer: () => !blocked() || state.subagent,
+    composer: () => !blocked(),
   } satisfies SessionComposerRegionViewController
 
   const queue: SessionQueueView = {

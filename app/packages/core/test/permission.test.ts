@@ -1398,7 +1398,12 @@ describe("shell scanner permission impact", () => {
     )
   }
 
-  const userMessage = (text: string, sessionID = "ses_test", id = "msg_order") =>
+  const userMessage = (
+    text: string,
+    sessionID = "ses_test",
+    id = "msg_order",
+    metadata?: Record<string, unknown>,
+  ) =>
     Effect.gen(function* () {
       const { db } = yield* Database.Service
       yield* db
@@ -1410,7 +1415,7 @@ describe("shell scanner permission impact", () => {
           seq: id.length,
           time_created: 1,
           time_updated: 1,
-          data: { time: { created: 1 }, text } as never,
+          data: { time: { created: 1 }, text, metadata } as never,
         })
         .run()
         .pipe(Effect.orDie)
@@ -1451,6 +1456,39 @@ describe("shell scanner permission impact", () => {
       // A newer message replaces the order.
       yield* userMessage("이제 요약해줘", "ses_test", "msg_order_newer")
       expect((yield* service.ask(assertion({ ...remove, id: undefined }))).effect).toBe("ask")
+    }),
+  )
+
+  it.live("MoruDesk: an order given to a subagent covers that subagent alone", () =>
+    Effect.gen(function* () {
+      const rules: Permission.Ruleset = [{ action: "*", resource: "*", effect: "allow" }]
+      yield* setup(rules)
+      const { db } = yield* Database.Service
+      const told = Session.ID.make("ses_told")
+      const other = Session.ID.make("ses_other")
+      for (const id of [told, other]) {
+        yield* setup(rules, id)
+        yield* db
+          .update(SessionTable)
+          .set({ parent_id: Session.ID.make("ses_test") })
+          .where(eq(SessionTable.id, id))
+          .run()
+          .pipe(Effect.orDie)
+      }
+      const service = yield* Permission.Service
+      const remove = (sessionID: Session.ID) =>
+        service
+          .ask(assertion({ action: "shell", resources: ["rm a.txt"], id: undefined, sessionID }))
+          .pipe(Effect.map((result) => result.effect))
+
+      yield* userMessage("a.txt 지워줘", told, "msg_told", { direct: true })
+      yield* userMessage("[I told ... directly]\na.txt 지워줘", "ses_test", "msg_copy", { source: "subagent-user" })
+      expect(yield* remove(told)).toBe("allow")
+      expect(yield* remove(other)).toBe("ask")
+      expect(yield* remove(Session.ID.make("ses_test"))).toBe("ask")
+      // What the parent's model tells it next is no order of the user's.
+      yield* userMessage("a.txt 지워줘", told, "msg_told_by_parent", { source: "parent" })
+      expect(yield* remove(told)).toBe("ask")
     }),
   )
 

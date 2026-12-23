@@ -531,6 +531,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               commandsLabel={i18n.t("ui.promptInput.commands")}
               contextLabel={i18n.t("ui.promptInput.context")}
               shellLabel={i18n.t("ui.promptInput.shell")}
+              textOnly={view.textOnly}
               onAttach={props.controller.attach}
               onCommands={props.controller.openCommands}
               onContext={props.controller.openContext}
@@ -1125,6 +1126,7 @@ function ComposerEditorAddMenu(props: {
   commandsLabel: string
   contextLabel: string
   shellLabel: string
+  textOnly?: boolean
   onAttach: () => void
   onCommands: () => void
   onContext: () => void
@@ -1164,15 +1166,19 @@ function ComposerEditorAddMenu(props: {
               {props.attachLabel}
             </Menu.Item>
             <Menu.Separator />
-            <Menu.Item onSelect={props.onCommands} shortcut="/">
-              {props.commandsLabel}
-            </Menu.Item>
+            <Show when={!props.textOnly}>
+              <Menu.Item onSelect={props.onCommands} shortcut="/">
+                {props.commandsLabel}
+              </Menu.Item>
+            </Show>
             <Menu.Item onSelect={props.onContext} shortcut="@">
               {props.contextLabel}
             </Menu.Item>
-            <Menu.Item onSelect={props.onShell} shortcut="!">
-              {props.shellLabel}
-            </Menu.Item>
+            <Show when={!props.textOnly}>
+              <Menu.Item onSelect={props.onShell} shortcut="!">
+                {props.shellLabel}
+              </Menu.Item>
+            </Show>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
@@ -1881,7 +1887,7 @@ function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked
               class="size-11 rounded-lg"
               icon={<span class="font-mono text-[17px] leading-5">{key.glyph}</span>}
               aria-label={i18n.t(key.label)}
-              disabled={view.draftOnly}
+              disabled={view.draftOnly || (view.textOnly && key.run !== "openContext")}
               onMouseDown={keep}
               onClick={() => props.controller[key.run]()}
             />

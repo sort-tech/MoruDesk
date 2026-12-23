@@ -2106,6 +2106,48 @@ describe("SessionRestart background recovery", () => {
     }),
   )
 
+  it.effect("MoruDesk: a report that waits for the parent's next turn does not wake it at boot", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const jobs = yield* Job.Service
+      const parent = Session.ID.make("ses_quiet_boot_parent")
+      const child = Session.ID.make("ses_quiet_boot_child")
+      yield* seedSessions(database, [parent])
+      yield* seedSessions(database, [child], { parent_id: parent })
+      yield* jobs.recordSubagentReport({
+        notificationID: SessionMessage.ID.create(),
+        status: "completed",
+        output: "Answer to the user",
+        recovery: {
+          kind: "subagent",
+          parentSessionID: parent,
+          childSessionID: child,
+          agent: "explore",
+          description: "Quiet",
+          quiet: true,
+        },
+      })
+      const drained: Session.ID[] = []
+      // The second boot would wake the parent if the first had left a mark to do so.
+      for (const _ of [1, 2]) {
+        const scope = yield* Scope.make()
+        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+        const restarted = yield* Job.make.pipe(Effect.provideService(Scope.Scope, scope))
+        const context = yield* buildExecution(
+          scope,
+          ({ sessionID }) => Effect.sync(() => void drained.push(sessionID)),
+          undefined,
+          restarted,
+        )
+        yield* Context.get(context, SessionRestart.Service).resumeSuspendedSessions
+        yield* Context.get(context, SessionExecution.Service).awaitIdle(parent)
+        expect(yield* restarted.pendingBackground).toEqual([])
+      }
+      expect(drained).toEqual([])
+      expect(yield* SessionInbox.list(database.db, parent)).toHaveLength(1)
+    }),
+  )
+
   it.effect("reconciles an outbox row whose notification was already delivered", () =>
     Effect.gen(function* () {
       const database = yield* Database.Service

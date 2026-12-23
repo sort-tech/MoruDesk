@@ -767,6 +767,43 @@ describe("subagent idle reports end to end", () => {
   }
 
   e2e.live(
+    "MoruDesk: the user talks to a finished subagent, and the parent reads it on its next turn",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        yield* h.llm.serve(
+          script({
+            reviewer: [TestLLM.text("survey done", "turn-1"), TestLLM.text("without Busan", "turn-2")],
+            build: [TestLLM.text("parent ack", "parent-1"), TestLLM.text("parent uses it", "parent-2")],
+          }),
+        )
+        const parentRequests = h.llm
+          .requests()
+          .pipe(Effect.map((requests) => requests.filter((request) => request.model.id === "build")))
+        const launched = yield* h.call("call-launch")
+        const childID = outputSessionID(launched.metadata)
+        yield* waitForReports(h, h.parent.id, 1)
+        yield* h.sessions.wait(h.parent.id)
+        const before = (yield* parentRequests).length
+
+        yield* h.sessions.prompt({ sessionID: childID, text: "Leave Busan out", fromUser: true })
+        yield* h.sessions.wait(childID)
+        yield* h.sessions.wait(h.parent.id)
+        expect(yield* parentRequests).toHaveLength(before)
+        expect((yield* h.sessions.inbox(h.parent.id)).map((item) => item.type)).toEqual(["user", "synthetic"])
+        expect((yield* h.sessions.get(childID)).agent).toBe(Agent.ID.make("reviewer"))
+
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Go on" })
+        yield* h.sessions.wait(h.parent.id)
+        const read = JSON.stringify((yield* parentRequests).at(-1)?.messages)
+        expect(read.indexOf("Leave Busan out")).toBeGreaterThan(-1)
+        expect(read.indexOf("without Busan")).toBeGreaterThan(read.indexOf("Leave Busan out"))
+        expect(read.indexOf("Go on")).toBeGreaterThan(read.indexOf("without Busan"))
+      }),
+    30_000,
+  )
+
+  e2e.live(
     "replays the report committed before a crash without running the child again",
     () =>
       Effect.gen(function* () {

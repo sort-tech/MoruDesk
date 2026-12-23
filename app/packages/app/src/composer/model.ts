@@ -77,6 +77,8 @@ export type ComposerModel = ComposerEditorModel & {
   readonly model: ComposerControls["model"]
   /** MultiCode: names of the server's slash commands for this directory, such as `image` or `video`. */
   readonly serverCommands?: readonly string[]
+  /** MoruDesk: a subagent's composer offers no agent, model or effort: it keeps the ones its parent gave it. */
+  readonly subagent?: boolean
 }
 
 const sendFailedTitle = {
@@ -169,7 +171,11 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
 
   const stopping = createMemo(() => adapter.working() && blank())
 
+  const subagent = () => adapter.kind === "active-session" && !!adapter.subagent
+
   const placeholder = () => {
+    if (subagent()) return language.t("multicode.subagent.placeholder")
+
     if (mode() === "shell") return language.t("prompt.placeholder.shell", { example: "git status" })
 
     if (adapter.working() || (options?.queue?.count() ?? 0) > 0)
@@ -352,15 +358,18 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     })),
   ])
 
+  // A command may switch the agent or model, or undo what the parent was already told, so a subagent takes text only.
+  const serverCommands = () => (subagent() ? undefined : data.location.command.list({ directory: sdk().directory }))
+
   const slashCommands = createMemo(() => [
-    ...(data.location.command.list({ directory: sdk().directory }) ?? []).map((item) => ({
+    ...(serverCommands() ?? []).map((item) => ({
       id: `custom.${item.name}`,
       trigger: item.name,
       title: item.name,
       description: item.description,
       type: "custom" as const,
     })),
-    ...command.options
+    ...(subagent() ? [] : command.options)
       .filter((item) => !item.disabled && !item.id.startsWith("suggested.") && item.slash)
       .map((item) => ({
         id: item.id,
@@ -389,7 +398,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   const submission = createComposerSubmit({
     adapter,
     mode,
-    commands: () => data.location.command.list({ directory: sdk().directory }),
+    commands: serverCommands,
     editor: () => editor,
     queueScroll: () => requestAnimationFrame(() => editor?.scrollIntoView({ block: "nearest" })),
     addToHistory: (value, mode) => controller.addHistory(value, mode),
@@ -604,6 +613,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
     },
     view: {
       placeholder,
+      get textOnly() {
+        return subagent()
+      },
       get agent() {
         const agents = adapter.controls().agents
 
@@ -689,8 +701,9 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   Object.defineProperty(controller, "model", { get: () => adapter.controls().model })
+  Object.defineProperty(controller, "subagent", { get: subagent })
   Object.defineProperty(controller, "serverCommands", {
-    get: () => (data.location.command.list({ directory: sdk().directory }) ?? []).map((item) => item.name),
+    get: () => (serverCommands() ?? []).map((item) => item.name),
   })
 
   command.register("composer-editor", () => [
@@ -700,7 +713,7 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       title: language.t("multicode.composer.image"),
       category: language.t("command.category.session"),
       hidden: true,
-      disabled: !(data.location.command.list({ directory: sdk().directory }) ?? []).some((item) => item.name === "image"),
+      disabled: !(serverCommands() ?? []).some((item) => item.name === "image"),
       onSelect: () => controller.startCommand("image"),
     },
     {
@@ -717,13 +730,14 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       title: language.t("command.prompt.mode.toggle"),
       category: language.t("command.category.session"),
       keybind: "mod+shift+x",
+      disabled: subagent(),
       onSelect: () => void controller.dispatch({ type: mode() === "normal" ? "mode.shell" : "mode.normal" }),
     },
     {
       id: "prompt.mode.shell",
       title: language.t("command.prompt.mode.shell"),
       category: language.t("command.category.session"),
-      disabled: mode() === "shell",
+      disabled: subagent() || mode() === "shell",
       onSelect: () => void controller.dispatch({ type: "mode.shell" }),
     },
     {
@@ -741,10 +755,11 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       editable: true,
       target: editorElement,
       disabled: !adapter.working() && !submitView().held,
-      // An open list, a queued prompt being edited and shell mode each take the key first in the editor.
+      // An open list, a queued prompt being edited and shell mode each take the key first in the editor. In a subagent
+      // Escape leads back to its parent, so only the button and Ctrl+G stop it.
       skip: (event) =>
         isComposerPopoverOpen(controller.state) ||
-        (event.key === "Escape" && (!!options?.queue?.editing() || mode() === "shell")),
+        (event.key === "Escape" && (subagent() || !!options?.queue?.editing() || mode() === "shell")),
       onSelect: () => void submission.stop(),
     },
   ])

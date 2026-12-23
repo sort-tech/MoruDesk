@@ -62,6 +62,8 @@ export const RecoverySchema = Schema.Union([
     ...subagent,
     parentSessionID: SessionSchema.ID,
     outstanding: Schema.optionalKey(Schema.Array(OutstandingItem)),
+    /** MoruDesk: the report waits for the parent's next turn instead of waking it. */
+    quiet: Schema.optionalKey(Schema.Boolean),
   }),
 ])
 

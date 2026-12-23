@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { For, Show } from "solid-js"
+import { createEffect, createSignal, For, on, Show } from "solid-js"
 import type { PermissionRequest } from "@opencode/client/promise"
 import { Button } from "@opencode/ui/button"
 import { DockPrompt } from "@opencode/session-ui/dock-prompt"
@@ -13,9 +13,22 @@ const isString = Schema.is(Schema.String)
 export function SessionPermissionDock(props: {
   request: PermissionRequest
   responding: boolean
-  onDecide: (response: "once" | "always" | "reject") => void
+  /** MoruDesk: the subagent that asks, when it is not the session on screen. */
+  requester?: { title: string; open: () => void }
+  onDecide: (response: "once" | "always" | "reject", message?: string) => void
 }) {
   const language = useLanguage()
+
+  // MoruDesk: with a reason the model goes on and does it another way; without one a decline stops it, as before.
+  const [reason, setReason] = createSignal("")
+  const reject = () => props.onDecide("reject", reason().trim() || undefined)
+  createEffect(
+    on(
+      () => props.request.id,
+      () => setReason(""),
+      { defer: true },
+    ),
+  )
 
   const toolDescription = () => {
     const key = `settings.permissions.tool.${props.request.action}.description`
@@ -56,9 +69,22 @@ export function SessionPermissionDock(props: {
       }
       footer={
         <>
-          <div />
+          <input
+            type="text"
+            data-slot="permission-reason"
+            value={reason()}
+            placeholder={language.t("multicode.permission.reason")}
+            aria-label={language.t("multicode.permission.reason")}
+            disabled={props.responding}
+            onInput={(event) => setReason(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.isComposing || !reason().trim()) return
+              event.preventDefault()
+              reject()
+            }}
+          />
           <div data-slot="permission-footer-actions">
-            <Button variant="ghost" size="normal" onClick={() => props.onDecide("reject")} disabled={props.responding}>
+            <Button variant="ghost" size="normal" onClick={reject} disabled={props.responding}>
               {language.t("ui.permission.deny")}
             </Button>
             <Show when={props.request.save?.length}>
@@ -78,6 +104,20 @@ export function SessionPermissionDock(props: {
         </>
       }
     >
+      <Show when={props.requester}>
+        {(requester) => (
+          <div data-slot="permission-row">
+            <span data-slot="permission-spacer" aria-hidden="true" />
+            <div data-slot="permission-requester">
+              <span>{language.t("multicode.permission.requester", { title: requester().title })}</span>
+              <Button variant="ghost" size="small" onClick={() => requester().open()}>
+                {language.t("multicode.permission.open")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Show>
+
       <div data-slot="permission-row">
         <span data-slot="permission-spacer" aria-hidden="true" />
         <Show when={toolDescription()} fallback={<code data-slot="permission-action">{props.request.action}</code>}>

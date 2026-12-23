@@ -169,6 +169,18 @@ test.each<{
     command: { type: "draft.setMode", mode: "shell" },
   },
   {
+    name: "keeps an initial exclamation mark as text in a text-only composer",
+    event: { type: "input.changed", value: "!", persist: false, textOnly: true },
+    draft: persisted("!"),
+    popover: { type: "closed" },
+  },
+  {
+    name: "keeps an initial slash as text in a text-only composer",
+    event: { type: "input.changed", value: "/re", persist: false, textOnly: true },
+    draft: persisted("/re"),
+    popover: { type: "closed" },
+  },
+  {
     name: "leaves shell mode with escape",
     event: key("Escape"),
     draft: { ...persisted(), mode: "shell" },

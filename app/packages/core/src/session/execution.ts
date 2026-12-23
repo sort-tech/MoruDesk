@@ -42,6 +42,8 @@ export interface Interface {
     sessionID: SessionSchema.ID,
     options?: {
       readonly resume?: boolean
+      /** MoruDesk: a person pressed Stop, so a subagent's parent is told to leave it stopped. */
+      readonly byUser?: boolean
     },
   ) => Effect.Effect<boolean>
   /** Resolves once this process owns no active execution for the Session. Returns immediately when idle and never starts work. */
@@ -108,6 +110,7 @@ export const layer = Layer.effect(
     })
     // Why a Session's execution is being interrupted, read from the coordinator once it exists.
     let interruption: (sessionID: SessionSchema.ID) => InterruptReason | undefined = () => undefined
+    const stoppedByUser = new Set<SessionSchema.ID>()
     // Stops a running execution as a user's stop, retiring its doorbells without resuming steering.
     const stop = (sessionID: SessionSchema.ID, reason: InterruptReason) =>
       db
@@ -173,6 +176,7 @@ export const layer = Layer.effect(
           sessionID,
           Effect.gen(function* () {
             const outcome = terminal(exit, reason)
+            const byUser = stoppedByUser.delete(sessionID)
             if (outcome.type === "interrupted" && outcome.reason === "shutdown") {
               subagentReport.clear(sessionID)
               // Shutdown keeps the claim and the running Job row for restart continuity.
@@ -180,7 +184,7 @@ export const layer = Layer.effect(
               return
             }
             // Claim the Job generation before cancelling it so the settlement commit owns its outbox row.
-            const settlement = yield* subagentReport.prepare(sessionID, outcome)
+            const settlement = yield* subagentReport.prepare(sessionID, outcome, byUser)
             if (outcome.type === "interrupted") yield* jobs.cancel(sessionID)
             yield* publishTerminal(bus, sessionID, outcome, settlement.commit)
             // Post-commit delivery is best effort: a retained outbox marker is recovered on the
@@ -201,7 +205,11 @@ export const layer = Layer.effect(
         Effect.gen(function* () {
           // The user stops pending doorbells along with the current execution. Serialize
           // their retirement with report acknowledgement; later notices get fresh wakes.
+          // Marked first: the execution may settle before the stop returns.
+          const marked = options?.byUser === true && !stoppedByUser.has(sessionID)
+          if (marked) stoppedByUser.add(sessionID)
           const interrupted = yield* stop(sessionID, "user")
+          if (marked && !interrupted) stoppedByUser.delete(sessionID)
           if (!options?.resume) return interrupted
           // Resume steering input and between-turn control work from the interrupted
           // intent. Queued next-turn prompts stay parked: a steer-scoped drain never

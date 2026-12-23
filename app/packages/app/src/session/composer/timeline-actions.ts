@@ -14,7 +14,7 @@ export type TimelinePendingActions = Omit<PendingActions, "status"> & {
   status: (sessionID: string, messageID: string) => ReturnType<PendingActions["status"]>
 }
 
-/** A timeline's message actions. A child session's timeline only opens attachments. */
+/** A timeline's message actions. A child session's timeline neither reverts nor forks: its parent has already read it. */
 export function createTimelineActions(
   view: TimelineActionsView,
   actions: Required<
@@ -40,9 +40,7 @@ export function createTimelineActions(
     get fork() {
       return view.isChild() ? undefined : actions.fork
     },
-    get pending() {
-      return view.isChild() ? undefined : pending
-    },
+    pending,
     get chooseModel() {
       return view.isChild() ? undefined : actions.chooseModel
     },

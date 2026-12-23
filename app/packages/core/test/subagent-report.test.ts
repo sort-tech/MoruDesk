@@ -14,6 +14,7 @@ import { LocationServiceMap } from "@opencode/core/location-service-map"
 import { makeLocationServiceMap } from "./fixture/location-service-map"
 import type { LocationServices } from "@opencode/core/location-services"
 import { Model } from "@opencode/core/model"
+import { Permission } from "@opencode/core/permission"
 import { Project } from "@opencode/core/project"
 import { ProjectTable } from "@opencode/core/project/sql"
 import { Provider } from "@opencode/core/provider"
@@ -25,7 +26,7 @@ import { SessionSchema } from "@opencode/core/session/schema"
 import { SessionMessage } from "@opencode/core/session/message"
 import { SessionRunner } from "@opencode/core/session/runner/index"
 import { SessionProjector } from "@opencode/core/session/projector"
-import { SessionMessageTable, SessionTable } from "@opencode/core/session/sql"
+import { SessionInboxTable, SessionMessageTable, SessionTable } from "@opencode/core/session/sql"
 import { SessionStore } from "@opencode/core/session/store"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Cause, Context, DateTime, Deferred, Effect, Exit, Layer, Schema, Scope } from "effect"
@@ -482,6 +483,167 @@ describe("SubagentReport settlement", () => {
     }),
   )
 
+  it.effect("MoruDesk: keeps the parent asleep for work the user asked a finished subagent for", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const jobs = yield* Job.Service
+      const parent = sessionID("ses_quiet_parent")
+      const child = sessionID("ses_quiet_child")
+      yield* seedSessions(database, [parent])
+      yield* seedSessions(database, [child], { parent_id: parent, agent: "explore" })
+      const drained: SessionID[] = []
+      const scope = yield* Scope.make()
+      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+      const context = yield* buildExecution(scope, ({ sessionID }) => Effect.sync(() => void drained.push(sessionID)))
+      const execution = Context.get(context, SessionExecution.Service)
+      const round = Effect.gen(function* () {
+        yield* execution.wake(child)
+        yield* execution.awaitIdle(child)
+        yield* execution.awaitIdle(parent)
+        const woken = drained.includes(parent)
+        drained.length = 0
+        return woken
+      })
+
+      // The parent's own task, then what the user says about it once it is done.
+      yield* seedMessage(database, child, 10, "user", { source: "parent" })
+      yield* seedAssistant(database, child, 100, "Task done")
+      expect(yield* round).toBe(true)
+      yield* seedMessage(database, child, 200, "idle")
+      yield* seedMessage(database, child, 201, "user", { direct: true })
+      yield* seedAssistant(database, child, 202, "First answer")
+      expect(yield* round).toBe(false)
+      yield* seedMessage(database, child, 300, "idle")
+      yield* seedMessage(database, child, 301, "user", { direct: true })
+      yield* seedAssistant(database, child, 302, "Second answer")
+      expect(yield* round).toBe(false)
+
+      // The task's report stays, and of the quiet ones only the last.
+      const reports = (yield* SessionInbox.list(database.db, parent)).map(text)
+      expect(reports).toHaveLength(2)
+      expect(reports[0]).toContain("Task done")
+      expect(reports[1]).toContain("Second answer")
+      // Nothing is left for a restart to deliver, or to wake the parent for.
+      expect(yield* jobs.pendingBackground).toEqual([])
+      const marked = yield* database.db
+        .select({ wake: SessionInboxTable.wake_on_restart })
+        .from(SessionInboxTable)
+        .all()
+      expect(marked.map((row) => row.wake)).toEqual([false, false])
+
+      // Its own background work belongs to the task, whoever spoke last.
+      yield* seedMessage(database, child, 400, "idle")
+      yield* seedMessage(database, child, 401, "user", { direct: true })
+      yield* seedMessage(database, child, 402, "synthetic", { source: "shell" })
+      yield* seedAssistant(database, child, 403, "Tests passed")
+      expect(yield* round).toBe(true)
+    }),
+  )
+
+  it.effect("MoruDesk: wakes the parent for its own task, though the user joined in", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const jobs = yield* Job.Service
+      const parent = sessionID("ses_joined_parent")
+      const child = sessionID("ses_joined_child")
+      yield* seedSessions(database, [parent])
+      yield* seedSessions(database, [child], { parent_id: parent, agent: "explore" })
+      yield* seedMessage(database, child, 10, "user", { direct: true })
+      yield* seedAssistant(database, child, 100, "Done without Busan")
+      const drained: SessionID[] = []
+      const scope = yield* Scope.make()
+      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+      const context = yield* buildExecution(scope, ({ sessionID }) => Effect.sync(() => void drained.push(sessionID)))
+      const execution = Context.get(context, SessionExecution.Service)
+      const job = yield* jobs.start({
+        id: child,
+        type: "subagent",
+        recovery: {
+          kind: "subagent",
+          parentSessionID: parent,
+          childSessionID: child,
+          agent: "explore",
+          description: "Sales survey",
+        },
+        background: true,
+        run: execution.resume(child).pipe(Effect.as("")),
+      })
+      yield* jobs.wait({ id: job.id })
+      yield* execution.awaitIdle(child)
+      yield* execution.awaitIdle(parent)
+      expect(drained).toContain(parent)
+    }),
+  )
+
+  it.effect("MoruDesk: tells the parent that the user stopped the subagent, or declined its call", () =>
+    Effect.gen(function* () {
+      const database = yield* Database.Service
+      const parent = sessionID("ses_stop_parent")
+      const stopped = sessionID("ses_stop_stopped")
+      const declined = sessionID("ses_stop_declined")
+      const later = sessionID("ses_stop_later")
+      yield* seedSessions(database, [parent])
+      yield* seedSessions(database, [stopped, declined, later], { parent_id: parent, agent: "explore" })
+      for (const child of [declined, later])
+        yield* database.db
+          .insert(SessionMessageTable)
+          .values({
+            id: SessionMessage.ID.make(`msg_declined_${child}`),
+            session_id: child,
+            type: "assistant",
+            seq: 100,
+            time_created: 0,
+            // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+            data: {
+              agent: "explore",
+              model: { id: "model", providerID: "provider" },
+              content: [
+                {
+                  type: "tool",
+                  id: "call_push",
+                  name: "shell",
+                  state: {
+                    status: "error",
+                    input: { command: "git push" },
+                    error: { type: "aborted", message: Permission.DECLINED },
+                  },
+                  time: { created: 0, completed: 1 },
+                },
+              ],
+              error: { type: "aborted", message: "Step interrupted" },
+              time: { created: 0, completed: 1 },
+            } as never,
+          })
+          .run()
+          .pipe(Effect.orDie)
+      // The user went on after that decline, so it is not what stopped this one.
+      yield* seedMessage(database, later, 101, "user", { direct: true })
+
+      const scope = yield* Scope.make()
+      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void))
+      const context = yield* buildExecution(scope, ({ sessionID }) =>
+        sessionID === parent ? Effect.void : Effect.never,
+      )
+      const execution = Context.get(context, SessionExecution.Service)
+      const stop = (child: SessionID, options?: { byUser: boolean }) =>
+        Effect.gen(function* () {
+          yield* execution.resume(child).pipe(Effect.forkIn(scope))
+          while (!(yield* execution.isActive(child))) yield* Effect.yieldNow
+          yield* execution.interrupt(child, options)
+          yield* execution.awaitIdle(child)
+          return text((yield* SessionInbox.list(database.db, parent)).at(-1))
+        })
+
+      expect(yield* stop(stopped, { byUser: true })).toContain("The user stopped this subagent.")
+      // The next stop is the parent's own: the user's mark does not outlive the run it stopped.
+      expect(yield* stop(stopped)).toContain("Subagent cancelled")
+      const report = yield* stop(declined)
+      expect(report).toContain("the user declined what it asked to do")
+      expect(report).toContain('shell {"command":"git push"}')
+      expect(yield* stop(later, { byUser: true })).toContain("The user stopped this subagent.")
+    }),
+  )
+
   it.effect("reports a creation-tick cancellation exactly once without a bound started event", () =>
     Effect.gen(function* () {
       const database = yield* Database.Service
@@ -795,6 +957,29 @@ describe("SubagentReport outbox", () => {
     }),
   )
 })
+
+/** A user or synthetic message in a session's history, or the row that ends a busy period. */
+function seedMessage(
+  database: Database.Service["Service"],
+  sessionID: SessionID,
+  seq: number,
+  type: "user" | "synthetic" | "idle",
+  metadata?: Record<string, unknown>,
+) {
+  return database.db
+    .insert(SessionMessageTable)
+    .values({
+      id: SessionMessage.ID.make(`msg_seed_${sessionID}_${seq}`),
+      session_id: sessionID,
+      type,
+      seq,
+      time_created: 0,
+      // oxlint-disable-next-line typescript-eslint/no-unsafe-type-assertion
+      data: { text: "hello", metadata, outcome: "succeeded", time: { created: 0 } } as never,
+    })
+    .run()
+    .pipe(Effect.orDie)
+}
 
 function sessionID(value: string): SessionID {
   return SessionSchema.ID.make(value)

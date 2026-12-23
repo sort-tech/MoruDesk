@@ -4,12 +4,14 @@ import { Automation } from "@opencode/schema/automation"
 import { CodeModeAgents } from "../../codemode/agents.js"
 import { Effect, Result } from "effect"
 import type { Job } from "../../job.js"
+import { Permission } from "../../permission.js"
 import { SessionBackground } from "../background.js"
 import { SessionInbox } from "../inbox.js"
 import { SessionMessage } from "../message.js"
 import type { SessionSchema } from "../schema.js"
 import type { SessionStore } from "../store.js"
 import { SubagentCompletion } from "../subagent-completion.js"
+import { SubagentUser } from "../subagent-user.js"
 
 export type Outcome =
   | { readonly type: "succeeded" }
@@ -22,7 +24,7 @@ export type Period = {
 }
 
 export type Deps = {
-  readonly store: Pick<SessionStore.Interface, "get" | "lastAssistantAfter" | "release">
+  readonly store: Pick<SessionStore.Interface, "get" | "lastAssistantAfter" | "messages" | "drivenByUser" | "release">
   readonly jobs: Job.Interface
   readonly inbox: Inbox
   readonly wake: (sessionID: SessionSchema.ID) => Effect.Effect<void>
@@ -36,6 +38,8 @@ export type Inbox = {
     readonly sessionID: SessionSchema.ID
     readonly item: SessionInbox.Item
   }) => Effect.Effect<unknown, SessionInbox.LifecycleConflict>
+  readonly list: SessionInbox.Interface["list"]
+  readonly cancel: SessionInbox.Interface["cancel"]
 }
 
 type PostCommit =
@@ -54,14 +58,44 @@ export const make = (deps: Deps) => {
     periods.delete(sessionID)
   }
 
+  /** The calls the user declined in the subagent's last step, which is what stopped it. */
+  const declinedCalls = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+    const recent = yield* deps.store
+      .messages({ sessionID, order: "desc", limit: 5 })
+      .pipe(Effect.orElseSucceed(() => []))
+    // A prompt after that step means something else stopped it.
+    const last = recent.find((message) => message.type === "assistant" || message.type === "user")
+    if (last?.type !== "assistant") return []
+    return last.content.flatMap((part) =>
+      part.type === "tool" && part.state.status === "error" && part.state.error.message === Permission.DECLINED
+        ? [SubagentCompletion.truncate(`${part.name} ${JSON.stringify(part.state.input)}`, 500)]
+        : [],
+    )
+  })
+
   const resolveBody = Effect.fnUntraced(function* (
     sessionID: SessionSchema.ID,
     outcome: Exclude<Outcome, { readonly type: "interrupted"; readonly reason: "shutdown" }>,
     startedSeq: number | undefined,
     mode: "background" | "none",
+    byUser: boolean,
   ): Effect.fn.Return<{ readonly status: Exclude<Job.Status, "running">; readonly body: string } | undefined> {
     if (outcome.type === "failed") return { status: "error", body: outcome.error.message }
-    if (outcome.type === "interrupted") return { status: "cancelled", body: "Subagent cancelled" }
+    if (outcome.type === "interrupted") {
+      const declined = yield* declinedCalls(sessionID)
+      return {
+        status: "cancelled",
+        body: declined.length
+          ? [
+              "Subagent cancelled: the user declined what it asked to do.",
+              ...declined.map((call) => `- ${call}`),
+              "Do not start it again, and do not do the same thing yourself another way, unless the user asks.",
+            ].join("\n")
+          : byUser
+            ? SubagentUser.STOPPED
+            : "Subagent cancelled",
+      }
+    }
     // A corrupt message row must not abort the release or skip the outbox row.
     const assistant = yield* deps.store.lastAssistantAfter({ sessionID, afterSeq: startedSeq }).pipe(Effect.result)
     if (Result.isFailure(assistant)) return { status: "error", body: assistant.failure.message }
@@ -143,6 +177,22 @@ export const make = (deps: Deps) => {
       ),
     )
     if (!delivered) return
+    if (report.recovery.quiet) {
+      // Only the latest unread one matters: what the user said is in the parent's inbox message by message.
+      const older = (yield* deps.inbox.list(parentID)).filter(
+        (item) =>
+          item.type === "synthetic" &&
+          item.id !== report.notificationID &&
+          item.payload.metadata?.quiet === true &&
+          item.payload.metadata.childID === report.recovery.childSessionID,
+      )
+      yield* Effect.forEach(
+        older,
+        (item) => deps.inbox.cancel({ sessionID: parentID, id: item.id }).pipe(Effect.ignore),
+        { discard: true },
+      )
+      return
+    }
     const parent = yield* deps.store.get(parentID)
     if (parent && !parent.revert && !(yield* hasInactiveWorkerAncestor(parentID))) yield* deps.wake(parentID)
   })
@@ -150,6 +200,7 @@ export const make = (deps: Deps) => {
   const prepare = Effect.fnUntraced(function* (
     sessionID: SessionSchema.ID,
     outcome: Exclude<Outcome, { readonly type: "interrupted"; readonly reason: "shutdown" }>,
+    byUser = false,
   ) {
     const period = periods.get(sessionID)
     periods.delete(sessionID)
@@ -167,6 +218,8 @@ export const make = (deps: Deps) => {
         deliver: Effect.void,
       }
     }
+    // MoruDesk: the parent asked for nothing here, so its answer waits until the user talks to the parent again.
+    const quiet = jobState.mode === "none" && (yield* deps.store.drivenByUser(sessionID))
     const running = initial?.parentID
       ? yield* SessionBackground.outstanding(deps.jobs, deps.store, sessionID, yield* deps.draining)
       : []
@@ -193,7 +246,7 @@ export const make = (deps: Deps) => {
           }
           return
         }
-        const resolved = yield* resolveBody(sessionID, outcome, period?.startedSeq, jobState.mode)
+        const resolved = yield* resolveBody(sessionID, outcome, period?.startedSeq, jobState.mode, byUser)
         if (!resolved) return
         const recovery =
           jobState.mode === "background"
@@ -207,7 +260,7 @@ export const make = (deps: Deps) => {
               }
         const report: Job.SubagentOutboxReport = {
           notificationID: jobState.mode === "background" ? jobState.notificationID : SessionMessage.ID.create(),
-          recovery: { ...recovery, outstanding: running },
+          recovery: { ...recovery, outstanding: running, ...(quiet ? { quiet } : {}) },
           status: resolved.status,
           ...(resolved.status === "completed" ? { output: resolved.body } : { error: resolved.body }),
           ...(jobState.mode === "background" ? { startedAt: jobState.startedAt } : {}),

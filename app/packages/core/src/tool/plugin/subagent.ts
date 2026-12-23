@@ -13,6 +13,7 @@ import { Session } from "../../session.js"
 import { SessionSchema } from "../../session/schema.js"
 import { SubagentDepth } from "../../session/subagent-depth.js"
 import { SubagentJob } from "../../session/subagent-job.js"
+import { SubagentUser } from "../../session/subagent-user.js"
 
 export const name = "subagent"
 
@@ -167,8 +168,13 @@ export const Plugin = {
                   sessionID: child.id,
                   text:
                     existing === undefined
-                      ? ["You are a subagent spawned by another session.", input.prompt].join("\n")
+                      ? [
+                          "You are a subagent spawned by another session.",
+                          "If something you need is missing or unclear, do not guess: end your reply with the question you need answered.",
+                          input.prompt,
+                        ].join("\n")
                       : input.prompt,
+                  metadata: { source: SubagentUser.PARENT, text: input.prompt },
                   ...(running ? {} : { resume: false }),
                 })
                 .pipe(

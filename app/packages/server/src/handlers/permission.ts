@@ -90,6 +90,12 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
           yield* owned.permission
             .reply({ requestID: ctx.params.requestID, reply: ctx.payload.decision, message: ctx.payload.message })
             .pipe(Effect.catchTag("Permission.NotFoundError", () => missingRequest(ctx.params.requestID)))
+          // MoruDesk: a subagent goes on with the reason, and its parent must know the user gave it.
+          if (ctx.payload.decision === "reject" && ctx.payload.message)
+            yield* sessions.relayDecline(ctx.params.sessionID, {
+              request: [owned.request.action, ...owned.request.resources].join(" "),
+              reason: ctx.payload.message,
+            })
           return HttpApiSchema.NoContent.make()
         }),
       )

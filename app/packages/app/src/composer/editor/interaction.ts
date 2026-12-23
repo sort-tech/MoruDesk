@@ -53,6 +53,8 @@ export type ComposerSelectControl = {
 
 export type ComposerEditorView = {
   draftOnly?: boolean
+  /** MoruDesk: takes text, mentions and attachments, but no commands or shell mode. */
+  textOnly?: boolean
   placeholder?: Accessor<string>
   add?: {
     onAttach: () => void
@@ -752,7 +754,7 @@ export function createComposerEditor(input: {
       if (prompt) draft.setPrompt(prompt, cursor)
 
       if (input.view.draftOnly) return
-      dispatch({ type: "input.changed", value, persist: !prompt })
+      dispatch({ type: "input.changed", value, persist: !prompt, textOnly: input.view.textOnly })
     },
     onCursor(cursor: number) {
       draft.setCursor(cursor)

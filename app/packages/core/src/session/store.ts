@@ -1,6 +1,6 @@
 export * as SessionStore from "./store.js"
 
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, notInArray, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Model } from "@opencode/schema/model"
 import { Project } from "@opencode/schema/project"
@@ -71,6 +71,8 @@ export interface Interface {
     readonly sessionID: Session.ID
     readonly afterSeq?: number
   }) => Effect.Effect<SessionMessage.Assistant | undefined, MessageDecodeError>
+  /** MoruDesk: whether only the user's own prompts drove a subagent since it was last idle. */
+  readonly drivenByUser: (sessionID: Session.ID) => Effect.Effect<boolean>
   readonly message: (
     messageID: SessionMessage.ID,
   ) => Effect.Effect<{ readonly sessionID: Session.ID; readonly message: SessionMessage.Info } | undefined>
@@ -247,6 +249,27 @@ const layer = Layer.effect(
           if (rows.length < 20) return undefined
           cursorSeq = rows[rows.length - 1]!.seq
         }
+      }),
+      drivenByUser: Effect.fn("SessionStore.drivenByUser")(function* (sessionID) {
+        const rows = yield* db
+          .select({
+            type: SessionMessageTable.type,
+            direct: sql<number | null>`json_extract(${SessionMessageTable.data}, '$.metadata.direct')`,
+          })
+          .from(SessionMessageTable)
+          .where(
+            and(
+              eq(SessionMessageTable.session_id, sessionID),
+              inArray(SessionMessageTable.type, ["user", "synthetic"]),
+              gt(
+                SessionMessageTable.seq,
+                sql`coalesce((select max(seq) from session_message where session_id = ${sessionID} and type = 'idle'), -1)`,
+              ),
+            ),
+          )
+          .all()
+          .pipe(Effect.orDie)
+        return rows.length > 0 && rows.every((row) => row.type === "user" && row.direct === 1)
       }),
       message: Effect.fn("SessionStore.message")(function* (messageID) {
         const row = yield* messageRow(messageID)

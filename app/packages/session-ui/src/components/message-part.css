@@ -14,6 +14,17 @@
   max-width: 100%;
   gap: 0;
 
+  [data-slot="user-message-sender"] {
+    width: fit-content;
+    max-width: min(82%, 64ch);
+    margin-inline-start: auto;
+    margin-bottom: 4px;
+    padding-inline: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--v2-text-text-faint);
+  }
+
   [data-slot="user-message-attachments"] {
     display: flex;
     flex-wrap: wrap;
@@ -1813,6 +1824,39 @@
     justify-content: space-between;
     flex-shrink: 0;
     padding: 8px;
+  }
+
+  [data-slot="permission-requester"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--v2-text-text-base);
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  [data-slot="permission-reason"] {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 28px;
+    margin-inline: 8px;
+    padding: 0 8px;
+    border: 0.5px solid var(--v2-border-border-base);
+    border-radius: 6px;
+    background: transparent;
+    font-size: 13px;
+    color: var(--v2-text-text-base);
+
+    &::placeholder {
+      color: var(--v2-text-text-faint);
+    }
   }
 
   [data-slot="permission-footer-actions"] {

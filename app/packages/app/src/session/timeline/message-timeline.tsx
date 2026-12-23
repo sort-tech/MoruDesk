@@ -30,6 +30,7 @@ import { createSelectedEffect } from "./selected-effect"
 import { containsDirectory } from "@opencode/util/path"
 import { isWorkspaceDirectory } from "@/workspaces/paths"
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
+import { readMessageSender } from "@/composer/message-sender"
 import { parseMultiCodeCommand } from "./multicode-command"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
@@ -366,6 +367,7 @@ function MessageTimelineView(
     status: sessionStatus,
     projection,
     presentation: (message: SessionMessageUser) => {
+      const sender = readMessageSender(message.metadata)
       const value = readPromptPresentation(message.metadata)
       const parsed = value ? undefined : parseCommentNote(message.text)
       const voice = parseVoiceDelegation(value?.displayText ?? message.text)
@@ -377,6 +379,11 @@ function MessageTimelineView(
         comments: value?.comments ?? (parsed ? [parsed] : []),
         references: value?.attachments,
         voice: !!voice,
+        sender:
+          sender &&
+          (sender.source === "parent"
+            ? language.t("multicode.subagent.fromParent")
+            : language.t("multicode.subagent.toldDirectly", { title: sender.title })),
       }
     },
     actions: props.actions,

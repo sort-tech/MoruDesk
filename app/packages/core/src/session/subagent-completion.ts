@@ -19,6 +19,7 @@ export interface SyntheticSession<E = never> {
     readonly text: string
     readonly description?: string
     readonly metadata?: SessionSchema.Metadata
+    readonly resume?: boolean
   }) => Effect.Effect<unknown, E>
 }
 
@@ -89,7 +90,15 @@ export const deliver = Effect.fnUntraced(function* <E>(
       `kind="subagent" sessionID="${recovery.childSessionID}" state="${state}" description="${recovery.description}"`,
       formatted,
     ),
-    metadata: { source: "subagent", childID: recovery.childSessionID, agent: recovery.agent, state: input.status },
+    metadata: {
+      source: "subagent",
+      childID: recovery.childSessionID,
+      agent: recovery.agent,
+      state: input.status,
+      ...(recovery.quiet ? { quiet: true } : {}),
+    },
+    ...(recovery.quiet ? { resume: false } : {}),
   })
-  if (input.notificationID) yield* jobs.completeBackground(input.notificationID, recovery.parentSessionID)
+  if (input.notificationID)
+    yield* jobs.completeBackground(input.notificationID, recovery.quiet ? undefined : recovery.parentSessionID)
 })

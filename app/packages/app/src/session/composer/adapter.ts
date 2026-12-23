@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js"
-import type { ActiveComposerAdapter, ComposerControls, ComposerSession } from "@/composer/adapter"
+import type { ActiveComposerAdapter, ComposerControls, ComposerSelection, ComposerSession } from "@/composer/adapter"
 import { useComposerState } from "@/composer/persistence"
 import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
@@ -15,6 +15,7 @@ export function createActiveComposerAdapter(input: {
   setEditor: (element: HTMLDivElement) => void
   background: NonNullable<ComposerSession["background"]>
   takeBack: () => Promise<void>
+  parentID: Accessor<string | undefined>
 }) {
   const id = input.sessionID
 
@@ -30,8 +31,22 @@ export function createActiveComposerAdapter(input: {
 
   const preview = tabs.preview()
 
+  const selection = (): ComposerSelection | undefined => {
+    const info = data.session.get(id)
+    const last = data.session.message.list(id).findLast((message) => message.type === "assistant")
+    const agent = info?.agent ?? last?.agent
+    const model = info?.model ?? last?.model
+
+    if (!agent || !model) return
+
+    return { agent, model: { providerID: model.providerID, modelID: model.id }, variant: model.variant }
+  }
+
   const adapter: ActiveComposerAdapter = {
     kind: "active-session",
+    get subagent() {
+      return input.parentID() ? { selection } : undefined
+    },
     state,
     ready: prompt.ready,
     controls: input.controls,
@@ -45,6 +60,7 @@ export function createActiveComposerAdapter(input: {
     setEditor: input.setEditor,
     session: () => ({
       id,
+      subagent: !!input.parentID(),
       directory: location().directory,
       handoff,
       api: server.api.session,
@@ -57,8 +73,10 @@ export function createActiveComposerAdapter(input: {
     // Stopping before the model has answered with text or a tool call takes the prompt back, as undo does: the
     // likeliest reason to stop that early is to reword what was just sent. A draft or a pending prompt means the user
     // has moved on to something else, so those only stop.
+    // A subagent's prompt stays: its parent has already been told of it, or sent it.
     interrupt: async () => {
       const takeBack =
+        !input.parentID() &&
         state.current().every((part) => part.type === "text" && part.content.trim() === "") &&
         state.context.items().length === 0 &&
         data.session.pending.list(id).length === 0

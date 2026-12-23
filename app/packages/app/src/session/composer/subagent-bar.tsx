@@ -10,8 +10,9 @@ import { formatElapsed } from "./activity-chips"
 
 export type SubagentStatus = "running" | "succeeded" | "failed" | "interrupted"
 
-// A subagent session takes no prompts, so its composer slot is one quiet status line on the timeline's own surface:
-// the run's state and duration, the agent, model and variant, and the way back.
+// One quiet status line on the timeline's own surface, above a subagent's composer: the run's state and duration, the
+// agent, model and variant, and the way back. While what the user and the subagent said waits for the parent's next
+// turn, a second line says so and lets the parent go on.
 export function SubagentBar(props: {
   agent?: string
   model?: { provider?: string; name: string; variant?: string }
@@ -19,6 +20,7 @@ export function SubagentBar(props: {
   started: number
   ended?: number
   onBack: () => void
+  onContinue?: () => void
 }) {
   const language = useLanguage()
   const [now, setNow] = createSignal(Date.now())
@@ -39,78 +41,93 @@ export function SubagentBar(props: {
   })
 
   return (
-    // The timeline scrolls on underneath, so the line keeps its surface and fades the text passing into it.
-    <div
-      data-component="subagent-bar"
-      class="relative flex h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-faint before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(to_top,var(--v2-background-bg-base),transparent)]"
-    >
-      <Show when={props.status}>
-        <span class="flex size-4 shrink-0 items-center justify-center text-v2-icon-icon-faint">
-          <Switch>
-            <Match when={props.status === "running"}>
-              <SessionProgressIndicatorV2 />
-            </Match>
-            <Match when={props.status === "succeeded"}>
-              <Icon name="check" />
-            </Match>
-            <Match when={props.status === "failed"}>
-              <Icon name="close" />
-            </Match>
-            <Match when={props.status === "interrupted"}>
-              <Icon name="close" />
-            </Match>
-          </Switch>
-        </span>
-      </Show>
-      <div class="flex min-w-0 flex-1 items-center gap-1.5">
-        <For each={parts()}>
-          {(part, index) => (
-            <>
-              <Show when={index() > 0}>
-                <span aria-hidden="true">·</span>
-              </Show>
-              <Switch>
-                <Match when={part === "status" && props.status}>
-                  {(status) => <span class="shrink-0">{language.t(`session.child.status.${status()}`)}</span>}
-                </Match>
-                <Match when={part === "elapsed"}>
-                  <span class="shrink-0">{formatElapsed((props.ended ?? now()) - props.started, language.t)}</span>
-                </Match>
-                <Match when={part === "agent" && props.agent}>
-                  {(agent) => <span class="shrink-0 capitalize">{agent()}</span>}
-                </Match>
-                <Match when={part === "model" && props.model}>
-                  {(model) => (
-                    <span data-slot="subagent-model" class="flex min-w-0">
-                      <Show when={model().provider}>
-                        <span class="shrink-0">{model().provider}</span>
-                        <Slash gap={4} />
-                        <span class="sr-only">{" / "}</span>
-                      </Show>
-                      <span class="truncate">{model().name}</span>
-                      {/* Like the message metadata: the variant follows the name, dimmer, with no separator. */}
-                      <Show when={model().variant !== "default" && model().variant}>
-                        {(variant) => (
-                          <>
-                            <span class="sr-only">{" "}</span>
-                            <span class="ms-1 shrink-0 capitalize opacity-[0.66]">{variant()}</span>
-                          </>
-                        )}
-                      </Show>
-                    </span>
-                  )}
-                </Match>
-              </Switch>
-            </>
-          )}
-        </For>
+    <>
+      {/* The timeline scrolls on underneath, so the line keeps its surface and fades the text passing into it. */}
+      <div
+        data-component="subagent-bar"
+        class="relative flex h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] whitespace-nowrap tabular-nums text-v2-text-text-faint before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-[linear-gradient(to_top,var(--v2-background-bg-base),transparent)]"
+      >
+        <Show when={props.status}>
+          <span class="flex size-4 shrink-0 items-center justify-center text-v2-icon-icon-faint">
+            <Switch>
+              <Match when={props.status === "running"}>
+                <SessionProgressIndicatorV2 />
+              </Match>
+              <Match when={props.status === "succeeded"}>
+                <Icon name="check" />
+              </Match>
+              <Match when={props.status === "failed"}>
+                <Icon name="close" />
+              </Match>
+              <Match when={props.status === "interrupted"}>
+                <Icon name="close" />
+              </Match>
+            </Switch>
+          </span>
+        </Show>
+        <div class="flex min-w-0 flex-1 items-center gap-1.5">
+          <For each={parts()}>
+            {(part, index) => (
+              <>
+                <Show when={index() > 0}>
+                  <span aria-hidden="true">·</span>
+                </Show>
+                <Switch>
+                  <Match when={part === "status" && props.status}>
+                    {(status) => <span class="shrink-0">{language.t(`session.child.status.${status()}`)}</span>}
+                  </Match>
+                  <Match when={part === "elapsed"}>
+                    <span class="shrink-0">{formatElapsed((props.ended ?? now()) - props.started, language.t)}</span>
+                  </Match>
+                  <Match when={part === "agent" && props.agent}>
+                    {(agent) => <span class="shrink-0 capitalize">{agent()}</span>}
+                  </Match>
+                  <Match when={part === "model" && props.model}>
+                    {(model) => (
+                      <span data-slot="subagent-model" class="flex min-w-0 overflow-hidden">
+                        <Show when={model().provider}>
+                          <span class="shrink-0">{model().provider}</span>
+                          <Slash gap={4} />
+                          <span class="sr-only">{" / "}</span>
+                        </Show>
+                        <span class="truncate">{model().name}</span>
+                        {/* Like the message metadata: the variant follows the name, dimmer, with no separator. */}
+                        <Show when={model().variant !== "default" && model().variant}>
+                          {(variant) => (
+                            <>
+                              <span class="sr-only"> </span>
+                              <span class="ms-1 shrink-0 capitalize opacity-[0.66]">{variant()}</span>
+                            </>
+                          )}
+                        </Show>
+                      </span>
+                    )}
+                  </Match>
+                </Switch>
+              </>
+            )}
+          </For>
+        </div>
+        <Button type="button" variant="ghost-faint" size="small" class="shrink-0 gap-1.5 px-1.5" onClick={props.onBack}>
+          {language.t("session.child.backToParent")}
+          <span class="hidden sm:block">
+            <Keybind keys={[formatKeybind("esc", language.t)]} variant="neutral" />
+          </span>
+        </Button>
       </div>
-      <Button type="button" variant="ghost-faint" size="small" class="shrink-0 gap-1.5 px-1.5" onClick={props.onBack}>
-        {language.t("session.child.backToParent")}
-        <span class="hidden sm:block">
-          <Keybind keys={[formatKeybind("esc", language.t)]} variant="neutral" />
-        </span>
-      </Button>
-    </div>
+      <Show when={props.onContinue}>
+        {(onContinue) => (
+          <div
+            data-component="subagent-waiting"
+            class="mb-1 flex h-8 w-full min-w-0 items-center gap-2 bg-v2-background-bg-base ps-3 pe-1.5 text-[12px] font-[440] leading-4 tracking-[-0.04px] text-v2-text-text-faint"
+          >
+            <span class="min-w-0 flex-1 truncate">{language.t("multicode.subagent.waiting")}</span>
+            <Button type="button" variant="neutral" size="small" class="shrink-0" onClick={() => onContinue()()}>
+              {language.t("multicode.subagent.continue")}
+            </Button>
+          </div>
+        )}
+      </Show>
+    </>
   )
 }
