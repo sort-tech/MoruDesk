@@ -127,17 +127,17 @@ describe("HomeMemoryPlugin", () => {
       expect(folders.toSorted()).toEqual(["docs", "memory", "scripts"])
       const memoryFolders = yield* Effect.promise(() => fs.readdir(path.join(directory, "memory")))
       expect(memoryFolders).toContain("projects")
-    }).pipe(Effect.provideService(Flag.Overrides, undefined)),
+    }).pipe(Effect.provideService(Flag.Overrides, "home_memory")),
   )
 
-  it.live("stays off when the flag is off", () =>
+  it.live("stays off unless it is opted in", () =>
     Effect.gen(function* () {
       const project = yield* tmpdirScoped()
       const homeResult = yield* references(Global.Path.home)
       const projectResult = yield* references(project.path)
       expect(homeResult.list.map((reference) => reference.name)).not.toContain("files")
       expect(projectResult.list.map((reference) => reference.name)).not.toContain("files")
-    }).pipe(Effect.provideService(Flag.Overrides, "-home_memory")),
+    }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )
 
   it.live("preserves both the opening and conclusion when cutting long messages", () =>
@@ -342,6 +342,6 @@ describe("HomeMemoryPlugin", () => {
       expect(HomeMemoryPlugin.isMaintenanceSession(session?.metadata)).toBe(true)
       const inbox = yield* SessionInbox.list(database.db, maintenanceID)
       expect(JSON.stringify(inbox)).toContain("Please remember my preferred test command.")
-    }).pipe(Effect.provideService(Flag.Overrides, undefined)),
+    }).pipe(Effect.provideService(Flag.Overrides, "home_memory")),
   )
 })

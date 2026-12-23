@@ -13,7 +13,7 @@
 - **Models from your server:** chat, image, video and speech models are read from your own LiteLLM gateway.
 - **You approve what runs:** approval modes set how much file editing and command running you hand over.
 
-The built-in instructions make the assistant answer in Korean by default. To change that, edit `%USERPROFILE%\.config\opencode\AGENTS.md`.
+The built-in instructions make the assistant answer in Korean by default. To change that, write your own instructions in `%USERPROFILE%\.config\opencode\AGENTS.md`.
 
 ## Connect your LiteLLM
 You need a Windows PC, a running [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) and an API key for it.
@@ -99,12 +99,12 @@ For the details of each change, see [app/README.md](app/README.md) (Korean).
 | Skill | office-pptx, office-docx, office-xlsx, office-hwp, pdf | How to create and read document files (Hangul .hwp/.hwpx included) |
 | Skill | data-analysis | Large CSV/Excel aggregation, statistics, forecasting, charts and dashboards (pandas / duckdb, shared helpers in `mc_data.py`) |
 | MCP | media | The gateway's image, video and speech tools (`generate_image`, `generate_video`, `video_status`, `generate_speech`) and picture reading (`read_image`: reads scanned PDFs and complex tables with the gateway's vision model) |
-| Instructions | AGENTS.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md |
+| Instructions | MORUDESK.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md, which every conversation gets. Your own instructions go in AGENTS.md in the same folder |
 
 ## Adding features
 | What | Where |
 |---|---|
-| Shared instructions | `config\AGENTS.md` |
+| Shared instructions | `config\AGENTS.md` (the app installs it as `MORUDESK.md`) |
 | Slash command | `config\commands\<name>.md` (`$ARGUMENTS` in the body receives the input) |
 | Skill | `config\skills\<name>\SKILL.md` |
 | Dedicated agent | `config\agents\<name>.md` |

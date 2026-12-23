@@ -119,15 +119,27 @@ PC 를 재부팅하면 새 환경변수로 시작하므로 이후에는 신경 �
 
 ---
 
-## 4. 공통 지침 `AGENTS.md`
+## 4. 지침과 기억
 
-`%USERPROFILE%\.config\opencode\AGENTS.md` 는 모든 대화에 들어가는 지침입니다. 이 저장소의 [`config/AGENTS.md`](config/AGENTS.md) 내용:
+`%USERPROFILE%\.config\opencode\` 의 세 파일이 모든 대화에 자동으로 들어갑니다.
+
+| 파일 | 내용 | 누가 고치나 |
+|---|---|---|
+| `MORUDESK.md` | 기본 지침 | 앱. 업데이트하면 새로 바뀌고, 고친 것이 있으면 `.multicode-backup\` 에 보관 |
+| `AGENTS.md` | 내 지침 (없으면 직접 만듦) | 사용자. 앱은 건드리지 않음 |
+| `memory.md` | "기억해" 라고 한 내용, 한 줄에 하나 | AI 와 사용자 |
+
+- 1.0.15 까지는 기본 지침도 `AGENTS.md` 에 있었습니다. 그 뒤 버전을 처음 켜면 앱이 기본 지침을 `MORUDESK.md` 로 옮기고, `AGENTS.md` 에는 사용자가 쓴 줄만 남깁니다(원본은 `.multicode-backup\` 에 보관).
+- `memory.md` 는 최근 100줄, 8KB 까지만 대화에 들어갑니다. 고치면 진행 중인 대화에도 반영됩니다.
+- 앱 없이 CLI 만 쓰는 PC 는 공식 OpenCode 라서 지금처럼 기본 지침이 `AGENTS.md` 에 있고, `memory.md` 는 AI 가 읽어야 합니다.
+
+기본 지침(이 저장소의 [`config/AGENTS.md`](config/AGENTS.md)) 내용:
 
 - 한국어로 쉽고 짧게, 애매하면 가장 그럴듯한 해석으로 진행
 - 삭제·덮어쓰기·설치 전에 확인
 - 결과물은 작업 폴더의 `generated\` 에 저장, 원본은 고치지 않음
 - 워드/엑셀/파워포인트/PDF 는 해당 스킬 사용, 이미지/영상은 media MCP 도구 사용
-- "기억해" 라고 한 내용은 `~/.config/opencode/memory.md` 에 저장하고 다음 대화에서 읽음
+- "기억해" 라고 한 내용은 `~/.config/opencode/memory.md` 에 저장. 비밀번호·API 키·주민등록번호 등은 저장하지 않음
 
 프로젝트별 지침은 그 프로젝트 루트에 `AGENTS.md` 를 두면 전역 지침 위에 더해집니다.
 
@@ -299,7 +311,7 @@ install-python.ps1        휴대용 파이썬 설치·업데이트 (7장)
 install-browser.ps1       브라우저 제어(선택): browse 설치, opencode.json 등록, 크롬·Edge 확장 연결. 앱에 들어가 설치 버튼이 실행함. 버전을 올릴 때는 $Version 과 $Sha256 을 함께 바꿈
 update-config.ps1         config\ 자동 업데이트
 runtime\                  휴대용 파이썬 묶음 만들기 (build-python.sh, requirements.txt)
-config\                   AGENTS.md, commands\, skills\, mcp\  → 설정 폴더로 복사됨
+config\                   AGENTS.md(앱은 MORUDESK.md 로 넣음), commands\, skills\, mcp\  → 설정 폴더로 복사됨
 ```
 
 주소와 키를 한 번에 넣는 배포 폴더의 설치·연결 스크립트는 이 저장소에 두지 않습니다.

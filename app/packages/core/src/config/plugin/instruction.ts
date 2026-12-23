@@ -12,6 +12,7 @@ import { Environment } from "../../environment/index.js"
 import { Watcher } from "../../filesystem/watcher.js"
 import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Instructions } from "../../instructions/index.js"
+import { MoruDeskInstructions } from "../../instructions/morudesk.js"
 import { Location } from "../../location.js"
 import { SessionInstructions } from "../../session/instructions.js"
 
@@ -55,6 +56,14 @@ export const Plugin = define({
               ...(discovery.claude ? [yield* fs.resolve(path.join(home, ".claude", "CLAUDE.md"))] : []),
             ]
           : []
+      // MoruDesk: its own instructions and the user's memories sit beside the global AGENTS.md.
+      const own =
+        home !== undefined
+          ? {
+              base: yield* fs.resolve(path.join(global.config, MoruDeskInstructions.BASE_FILE)),
+              memory: yield* fs.resolve(path.join(global.config, MoruDeskInstructions.MEMORY_FILE)),
+            }
+          : undefined
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
       const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File> } = {
         sources: [],
@@ -67,6 +76,7 @@ export const Plugin = define({
       const candidates = environment.local
         ? [
             ...(discovery.global ? globalFiles : []),
+            ...(discovery.global && own ? [own.base, own.memory] : []),
             ...(project
               ? SessionInstructions.ancestors(start, stop, rules)
                   .flatMap((directory) => names.map((name) => rules.join(directory, name)))
@@ -84,10 +94,30 @@ export const Plugin = define({
         environment.local ? SessionInstructions.readFile(environment, filepath) : readHostFile(fs, filepath)
 
       const globalSource = Effect.fn("ConfigInstructionPlugin.globalSource")(function* () {
-        if (!discovery.global || globalFiles.length === 0) return []
-        const outcomes = yield* Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" })
-        const found = outcomes.find((outcome) => outcome !== undefined)
-        return found instanceof InstructionDiscovery.File ? [found] : found === undefined ? [] : found
+        if (!discovery.global || !own) return []
+        const read = yield* Effect.all(
+          {
+            base: readHost(own.base),
+            user: Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" }),
+            memory: readHost(own.memory),
+          },
+          { concurrency: "unbounded" },
+        )
+        // ~/.claude/CLAUDE.md stands in only where MoruDesk's own instructions are missing too: they used to be the
+        // global AGENTS.md, which kept it out.
+        const user = read.base === undefined ? read.user.find((outcome) => outcome !== undefined) : read.user[0]
+        const files: InstructionDiscovery.File[] = []
+
+        for (const outcome of [read.base, user]) {
+          if (outcome === undefined) continue
+          if (!(outcome instanceof InstructionDiscovery.File)) return outcome
+          files.push(outcome)
+        }
+
+        if (read.memory !== undefined && !(read.memory instanceof InstructionDiscovery.File)) return read.memory
+        const memory = MoruDeskInstructions.memory(own.memory, read.memory?.content, read.base !== undefined)
+        if (memory) files.push(memory)
+        return files
       })
 
       const projectSource = Effect.fn("ConfigInstructionPlugin.projectSource")(function* () {
