@@ -199,6 +199,22 @@ export function createRegion(input: {
     input.tabs().remap(rewrite)
   })
 
+  // MultiCode: session info was a tab of this strip before it got a column of its own; its stored key leaves the strip.
+  createEffect(() => {
+    const moved = host
+      .items(BuiltinPanel)
+      .flatMap((item) => (item.value.region === "info" ? [panelKey(item.plugin, item.value.id)] : []))
+
+    const all = stored()
+    const next = all.filter((key) => !moved.includes(key))
+
+    if (next.length === all.length) return
+    input.tabs().setAll(next)
+
+    // A side region that held nothing else closes rather than opening on a New tab.
+    if (next.length === 0) input.onEmptied?.()
+  })
+
   // Transient panels are not restored: their stored keys leave once the panel stops listing them.
   createEffect(() => {
     const listed = new Set(entries().map((entry) => entry.key))
@@ -702,7 +718,7 @@ function groupKey(entry: RegionEntry) {
 }
 
 /** Keeps session and tab getters live while the owning screen stays constant. Spreading would snapshot getters. */
-function panelInput<T extends object>(view: Accessor<MountedSession>, screen: SessionScreen, fields: T) {
+export function panelInput<T extends object>(view: Accessor<MountedSession>, screen: SessionScreen, fields: T) {
   return mergeProps(
     {
       get session() {

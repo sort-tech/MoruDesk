@@ -23,6 +23,7 @@ import { uuid } from "@opencode/util/uuid"
 import { SessionTabsRemovedDetail } from "@/shell/titlebar/session-events"
 import { sessionHref } from "@/shell/routes/session"
 import { createTabMemory } from "./memory"
+import { transitionSidePlace } from "./side-place"
 import { createSessionPreview } from "./preview"
 import {
   latestClosedTime,
@@ -75,7 +76,7 @@ export type PendingSession = {
 
 export type TabInfo = typeof TabStorage.Info.Type
 
-export type TabRegion = "side" | "bottom"
+export type TabRegion = "side" | "info" | "bottom"
 
 export type TabRegionSize = "sessionWidth" | "bottomHeight" | "splitRatio"
 
@@ -127,10 +128,10 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
     const [info, setInfo, , infoReady] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
     const [regions, setRegions, , regionsReady] = persisted(Persist.window("tabs.panes"), TabStorage.Regions, {})
-    // Whether the side region is open in every tab while the shared side panel setting is on.
+    // What shows beside the conversation in every tab while the shared side panel setting is on.
     const [sharedSide, setSharedSide] = persisted(Persist.window("tabs.panes.shared"), TabStorage.SharedSide, {})
 
-    const shared = (region: TabRegion) => region === "side" && settings.general.sharedSidePanel()
+    const shared = (region: TabRegion) => region !== "bottom" && settings.general.sharedSidePanel()
 
     const [closed, setClosed, , closedReady] = persisted(Persist.window("tabs.closed"), TabStorage.Closed, [])
     const [promotion, setPromotion] = createSignal(INITIAL_TAB_PROMOTION_STATE)
@@ -991,17 +992,28 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
       region(tab: Tab | undefined, region: TabRegion, fallback = false) {
         if (!tab) return fallback
 
-        if (shared(region)) return sharedSide.opened ?? fallback
+        if (shared(region)) return (region === "info" ? sharedSide.info : sharedSide.opened) ?? fallback
 
         return regions[tabKey(tab)]?.[region] ?? fallback
       },
       setRegion(tab: Tab | undefined, region: TabRegion, opened: boolean) {
         if (!tab) return
 
-        if (shared(region)) return setSharedSide("opened", opened)
-
         const key = tabKey(tab)
         const current = regions[key]
+
+        if (region !== "bottom") {
+          if (shared(region)) {
+            const place = transitionSidePlace({ ...sharedSide, side: sharedSide.opened }, region, opened)
+
+            return setSharedSide({ opened: place.side, info: place.info, covered: place.covered })
+          }
+
+          // Closing what never opened stores nothing.
+          if (!current && !opened) return
+
+          return setRegions(key, { ...current, ...transitionSidePlace(current ?? {}, region, opened) })
+        }
 
         if (current?.[region] === opened) return
 

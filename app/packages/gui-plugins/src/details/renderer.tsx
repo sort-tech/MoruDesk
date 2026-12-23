@@ -1,8 +1,8 @@
 import { lazy, onCleanup, Suspense } from "solid-js"
-import { Panel, Slot, Style, usePanel, type Plugin } from "@opencode/plugin/gui"
+import { Slot, Style, usePanel, type Plugin } from "@opencode/plugin/gui"
 import type Details from "./index"
 import { DetailsHeader } from "./popover"
-import { BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
+import { BuiltinPanel, BuiltinSlot, onIdle } from "@opencode/plugin/gui/builtin"
 import type { McpControllers } from "./server-panel"
 import type { WorkspaceMoveControllers } from "./workspace-menu"
 
@@ -58,20 +58,18 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
     ),
   })
 
-  // MultiCode: the session info tab, toggled by the header button; also the narrow-screen drawer. It is listed only
-  // while opened and never chosen for the side panel on its own, so the review toggle does not bring it up.
+  // MultiCode: session info, toggled by the header button, in a column of its own rather than a side tab; also the
+  // narrow-screen drawer.
   const tab = {
     id: "main",
     get title() {
       return ctx.t("title")
     },
-    draggable: false,
   }
 
-  const panel: Panel = {
+  const panel: BuiltinPanel = {
     id: "main",
-    region: "side",
-    width: 320,
+    region: "info",
     mobile: {
       get title() {
         return ctx.t("title")
@@ -80,7 +78,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
       kind: "drawer",
       icon: "info",
     },
-    list: (input) => (input.open.includes("main") ? [tab] : []),
+    list: () => [tab],
     render: (props) => {
       const frame = usePanel()
       const mobile = () => frame.placement() === "mobile"
@@ -101,7 +99,7 @@ const setup: Plugin.Setup<typeof Details> = (ctx) => {
     },
   }
 
-  ctx.add(Panel, () => {
+  ctx.add(BuiltinPanel, () => {
     if (!sessions.current()?.id) return
 
     return panel

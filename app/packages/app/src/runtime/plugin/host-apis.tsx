@@ -771,6 +771,15 @@ export function createPluginAttachment(apis: HostApis) {
     return host.items(BuiltinPanel).find((item) => item.plugin === plugin)
   }
 
+  // The panel a key names in the info column, which stores no tab: the column is open or closed.
+  const infoPanel = (key: string) => {
+    const item = provider(key)
+
+    return item?.value.region === "info" ? item : undefined
+  }
+
+  const infoOpened = (session: SessionRef) => tabs.region(shellTab(session), "info")
+
   const mountedSession = (session: SessionRef) => {
     const view = current()
 
@@ -890,6 +899,13 @@ export function createPluginAttachment(apis: HostApis) {
     const item = provider(key)
     const placement = options?.tab ?? "open"
 
+    if (infoPanel(key)) {
+      if (narrow() && !options?.background && item?.value.mobile)
+        return selectMobile(session, `${item.plugin}:${item.value.id}`)
+
+      return tabs.setRegion(shellTab(session), "info", true)
+    }
+
     // An append adds the tab quietly: no selection, no region change, no preview replacement.
     if (placement === "append") return layout.panel.append(value, key, options?.after)
 
@@ -926,9 +942,13 @@ export function createPluginAttachment(apis: HostApis) {
   }
 
   const open = (key: string, session: SessionRef, options?: BuiltinOpenOptions) =>
-    withLocated(session, (value) => openAt(key, session, value, options, "open"))
+    withLocated(session, (value) =>
+      infoPanel(key) ? place(key, session, value, options) : openAt(key, session, value, options, "open"),
+    )
 
   const closeAt = (key: string, session: SessionRef, value: string) => {
+    if (infoPanel(key)) return tabs.setRegion(shellTab(session), "info", false)
+
     const item = provider(key)
     const tab = listed(session, value).find((entry) => entry.key === key)?.tab
     const all = layout.panel.state(value).all
@@ -970,6 +990,8 @@ export function createPluginAttachment(apis: HostApis) {
     const value = stateKey(session)
 
     if (!value) return "closed"
+
+    if (infoPanel(key)) return infoOpened(session) ? "visible" : "closed"
     const panel = layout.panel.state(value)
     const mounted = mountedSession(session) ? region() : undefined
     const pane = mounted ? mounted.paneOf(key) : sessionTabPane(panel, key)
@@ -986,6 +1008,8 @@ export function createPluginAttachment(apis: HostApis) {
   const hide = (key: string, session: SessionRef) =>
     withLocated(session, (value) => {
       if (state(key, session) !== "visible") return
+
+      if (infoPanel(key)) return closeAt(key, session, value)
       const pane = mountedSession(session) ? region()?.paneOf(key) : sessionTabPane(layout.panel.state(value), key)
       tabs.setRegion(shellTab(session), pane === "bottom" ? "bottom" : "side", false)
     })
@@ -1044,7 +1068,12 @@ export function createPluginAttachment(apis: HostApis) {
 
   const toggle = (key: string, session: SessionRef) =>
     withLocated(session, (value) => {
-      if (state(key, session) !== "visible") return openAt(key, session, value, undefined, "toggle")
+      if (state(key, session) !== "visible")
+        return infoPanel(key)
+          ? place(key, session, value, undefined)
+          : openAt(key, session, value, undefined, "toggle")
+
+      if (infoPanel(key)) return closeAt(key, session, value)
 
       batch(() => {
         closeAt(key, session, value)

@@ -49,13 +49,7 @@ export function createSessionScreenLayout(
     ({ width }) => setRowSize({ width }),
   )
 
-  const available = createMemo<number | undefined>(() => {
-    const width = rowSize.width
-
-    if (width === undefined) return undefined
-
-    return width - 8
-  })
+  const available = () => rowSize.width
 
   const splitSide = createMemo(() => tabsOpen() && input.wide())
 

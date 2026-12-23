@@ -3,8 +3,8 @@ import { clampSessionPanelWidth, fitsSidePane } from "./session-panel-width"
 
 test("an automatic side pane needs room in the row, excluding the sidebar", () => {
   expect(fitsSidePane(820 - 240)).toBe(false)
-  expect(fitsSidePane(777)).toBe(false)
-  expect(fitsSidePane(778)).toBe(true)
+  expect(fitsSidePane(769)).toBe(false)
+  expect(fitsSidePane(770)).toBe(true)
 })
 
 test.each([

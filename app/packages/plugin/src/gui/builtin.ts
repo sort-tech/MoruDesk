@@ -118,7 +118,15 @@ export interface BuiltinPanelTab extends PanelTab {
 }
 
 /** A `Panel` with the fields only built-ins set. */
-export interface BuiltinPanel extends Panel {
+export interface BuiltinPanel extends Omit<Panel, "region"> {
+  /**
+   * Where the panel renders.
+   * - `side`: tabs in the side region's strip, as for any panel.
+   * - `info`: a column of its own, one width, that takes the side region's place while it is open. The host shows the
+   *   first tab of the first such panel, under the tab's title. `Layout` opens and closes it by its key, and stores no
+   *   tab for it.
+   */
+  readonly region: Panel["region"] | "info"
   /**
    * Stored tab keys from before plugins (e.g. "review"), or from this plugin's earlier id, mapped to this panel's tab
    * ids. The host rewrites them once.
