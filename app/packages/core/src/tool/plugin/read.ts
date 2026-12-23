@@ -7,6 +7,7 @@ import { Effect, Schema } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Flag } from "../../flag.js"
 import { FileAccess } from "../../file-access.js"
+import { FileSeen } from "../../file-seen.js"
 import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Permission } from "../../permission.js"
 import { SessionInstructions } from "../../session/instructions.js"
@@ -53,6 +54,7 @@ export const Plugin = {
     const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
     const flags = yield* Flag.Service
     const discovery = yield* InstructionDiscovery.Service
+    const seen = yield* FileSeen.Service
 
     yield* ctx.tool
       .transform((editor) =>
@@ -124,9 +126,18 @@ export const Plugin = {
               }
 
               const read = (target: FileAccess.Target) =>
-                ReadToolFileSystem.read(target.environment.files, target.absolute, target.resource, {
-                  offset: input.offset,
-                  limit: input.limit,
+                Effect.gen(function* () {
+                  const versions: string[] = []
+                  const content = yield* ReadToolFileSystem.read(
+                    target.environment.files,
+                    target.absolute,
+                    target.resource,
+                    { offset: input.offset, limit: input.limit },
+                    (file) => versions.push(FileSeen.version(file)),
+                  )
+                  // The version just shown, not the one on disk now: another session may have saved in between.
+                  yield* Effect.forEach(versions, (version) => seen.remember(context.sessionID, target, version))
+                  return content
                 })
 
               const requested = yield* access.authorizeRead(input.path, context)

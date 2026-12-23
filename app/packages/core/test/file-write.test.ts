@@ -5,7 +5,8 @@ import { describe, expect } from "bun:test"
 import { Context, Deferred, Effect, Fiber, Layer } from "effect"
 import { Environment } from "@opencode/core/environment/index"
 import { Environments } from "@opencode/core/environments"
-import type { FileAccess } from "@opencode/core/file-access"
+import { FileAccess } from "@opencode/core/file-access"
+import { FileSeen } from "@opencode/core/file-seen"
 import { FileWrite } from "@opencode/core/file-write"
 import { Flag } from "@opencode/core/flag"
 import { Formatter } from "@opencode/core/formatter"
@@ -58,7 +59,7 @@ describe("FileWrite", () => {
           const scope = yield* Effect.scope
           const buildWrite = (assert: Permission.Interface["assert"], transformFiles?: EnvironmentFilesTransform) =>
             Layer.buildWithMemoMap(
-              LayerNode.compile(FileWrite.node, {
+              LayerNode.compile(LayerNode.group([FileAccess.node, FileSeen.node, FileWrite.node]), {
                 shared: Node.tags.values.global,
                 replacements: [
                   Environment.node.replace(transformEnvironmentFiles(transformFiles)),
@@ -76,30 +77,42 @@ describe("FileWrite", () => {
               }),
               memoMap,
               scope,
-            ).pipe(Effect.map((context) => Context.get(context, FileWrite.Service)))
+            )
 
-          const firstWrite = yield* buildWrite((input) =>
+          const firstContext = yield* buildWrite((input) =>
             Effect.sync(() => assertions.push(input)).pipe(
               Effect.andThen(Deferred.succeed(firstApproval, undefined)),
               Effect.andThen(Effect.never),
             ),
           )
-          const secondWrite = yield* buildWrite(
+          const secondContext = yield* buildWrite(
             (input) =>
               Effect.sync(() => assertions.push(input)).pipe(
                 Effect.andThen(Deferred.succeed(secondApproval, undefined)),
               ),
             synchronousReads,
           )
+          const firstWrite = Context.get(firstContext, FileWrite.Service)
+          const secondWrite = Context.get(secondContext, FileWrite.Service)
           expect(firstWrite).not.toBe(secondWrite)
 
-          const first = yield* firstWrite.write({ path: "shared.txt", content: "first" }, invocation).pipe(
-            Effect.forkScoped,
+          const seen = yield* Context.get(firstContext, FileAccess.Service).resolve({
+            path: "shared.txt",
+            kind: "file",
+          })
+          yield* Context.get(firstContext, FileSeen.Service).remember(
+            invocation.sessionID,
+            seen,
+            FileSeen.version(yield* seen.environment.files.read(seen.absolute)),
           )
+
+          const first = yield* firstWrite
+            .write({ path: "shared.txt", content: "first" }, invocation)
+            .pipe(Effect.forkScoped)
           yield* Deferred.await(firstApproval)
-          const second = yield* secondWrite.write({ path: "shared.txt", content: "second" }, invocation).pipe(
-            Effect.forkScoped,
-          )
+          const second = yield* secondWrite
+            .write({ path: "shared.txt", content: "second" }, invocation)
+            .pipe(Effect.forkScoped)
           yield* Effect.yieldNow
           expect(yield* Deferred.isDone(secondApproval)).toBe(false)
 

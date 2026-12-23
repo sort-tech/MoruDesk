@@ -14,6 +14,7 @@ import { Global } from "@opencode/util/global"
 import { Image } from "@opencode/core/image"
 import { Location } from "@opencode/core/location"
 import { FileAccess } from "@opencode/core/file-access"
+import { FileSeen } from "@opencode/core/file-seen"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Environment } from "@opencode/core/environment/index"
 import { Machines } from "@opencode/core/machine/machines"
@@ -52,6 +53,7 @@ const readToolNode = makeLocationNode({
   deps: [
     Tool.node,
     FileAccess.node,
+    FileSeen.node,
     Image.node,
     Permission.node,
     SessionInstructions.node,

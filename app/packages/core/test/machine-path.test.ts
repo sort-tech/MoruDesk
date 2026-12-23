@@ -10,6 +10,7 @@ import { Config } from "@opencode/core/config"
 import { Environment } from "@opencode/core/environment/index"
 import { Environments } from "@opencode/core/environments"
 import { FileAccess } from "@opencode/core/file-access"
+import { FileSeen } from "@opencode/core/file-seen"
 import { FileMutation } from "@opencode/core/file-mutation"
 import { FileWrite } from "@opencode/core/file-write"
 import { Flag } from "@opencode/core/flag"
@@ -82,6 +83,7 @@ const toolPlugins = makeLocationNode({
     Config.node,
     Environment.node,
     FileAccess.node,
+    FileSeen.node,
     FileMutation.node,
     FileWrite.node,
     Flag.node,
