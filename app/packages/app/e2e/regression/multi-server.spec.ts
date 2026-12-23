@@ -12,7 +12,7 @@ import {
   sessionHref,
   type TabSeed,
 } from "../utils/app"
-import { mockServers, type MockServerConfig } from "../utils/mock-server"
+import { mockOpenCodeServer, mockServers, type MockServerConfig } from "../utils/mock-server"
 import { expectSessionTitle } from "../utils/waits"
 
 const directoryA = "C:/server-a"
@@ -608,4 +608,59 @@ test("deleting a session's tab in the customized sidebar removes it from the lis
   await expectSessionTitle(page, second.title)
   // The session the app had loaded must not come back as a recent row, which would open a missing session.
   await expect(sidebar.getByText(first.title)).toHaveCount(0)
+})
+
+test("a project update while the first project opens keeps the customized sidebar", async ({ page }) => {
+  const first = project({ id: "proj_first", directory: directoryA, name: "First" })
+  // The server knows no project until the user adds this one.
+  const projects: unknown[] = []
+
+  const server = await mockOpenCodeServer(page, {
+    directory: directoryA,
+    project: first,
+    projects: () => projects,
+    onLocationGet: (requested) => {
+      if (requested.replaceAll("\\", "/") === directoryA && !projects.includes(first)) projects.push(first)
+    },
+    provider: NO_PROVIDER,
+    sessions: [],
+    pageMessages: () => ({ items: [] }),
+    fileList: () => [],
+  })
+
+  // The new tab stays in a pending transition until the new session page has loaded.
+  const route = await holdRoute(page, /\/new-session\/route\.tsx|\/_assets\/route-[^/]+\.js/)
+
+  await page.goto("/")
+  await page.locator('[data-action="vertical-tabs-add-project"]').click()
+  await page
+    .getByRole("dialog", { name: "Open project", exact: true })
+    .getByRole("button", { name: "Select folder", exact: true })
+    .click()
+  await route.arrived
+
+  // Home shows each update once the app has applied it, so the updates land one at a time during the transition.
+  const home = page.getByRole("complementary", { name: "Projects", exact: true })
+
+  for (const [index, name] of ["Second", "Third"].entries()) {
+    await server.push([
+      {
+        id: `evt_project_${index}`,
+        created: T0 + index,
+        type: "project.updated",
+        data: {
+          id: first.id,
+          canonical: directoryA,
+          name,
+          time: { created: T0, updated: T0 + index, active: T0 + index },
+          sandboxes: [],
+        },
+      },
+    ])
+    await expect(home.getByText(name, { exact: true })).toBeVisible()
+  }
+
+  route.release()
+  await expect(page.locator('[data-component="composer"]')).toBeVisible()
+  await expect(page.locator("[data-sidebar-group]")).toHaveText(["Third"])
 })
