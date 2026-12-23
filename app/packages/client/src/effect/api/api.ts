@@ -3232,6 +3232,7 @@ export type ExperimentalConfigUpdateInput = {
   readonly mcpEnvironment?:
     | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
     | undefined
+  readonly compaction?: { readonly buffer: string | number | null } | undefined
 }
 export type ExperimentalConfigUpdateOutput = void
 export type ExperimentalConfigUpdateOperation<E = never> = (

@@ -3,7 +3,7 @@ export * as Config from "./config.js"
 import { Schema } from "effect"
 import { ephemeral, inventory } from "./event.js"
 import { Permission } from "./permission.js"
-import { AbsolutePath, optional } from "./schema.js"
+import { AbsolutePath, NonNegativeInt, optional } from "./schema.js"
 import { ConfigAgent } from "./config/agent.js"
 import { ConfigMedia } from "./config/media.js"
 import { ConfigCompaction } from "./config/compaction.js"
@@ -136,6 +136,10 @@ export const Patch = Schema.Struct({
   mcpEnvironment: Schema.Struct({
     server: Schema.String,
     environment: Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+  }).pipe(optional),
+  /** MultiCode: set or clear (null) the room automatic compaction keeps free, from the session info tab. */
+  compaction: Schema.Struct({
+    buffer: Schema.NullOr(Schema.Union([ConfigCompaction.Percent, NonNegativeInt])),
   }).pipe(optional),
 }).annotate({ identifier: "Config.Patch" })
 export interface Patch extends Schema.Schema.Type<typeof Patch> {}
