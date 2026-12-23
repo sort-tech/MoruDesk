@@ -327,7 +327,7 @@ export function createComposerEditor(input: {
 
       const seen = new Set(recent.map((item) => item.id))
 
-      return [...fixed, ...sessions, ...recent, ...fileRows().filter((item) => !seen.has(item.id))]
+      return [...recent, ...fileRows().filter((item) => !seen.has(item.id)), ...fixed, ...sessions]
     },
     key: (item) => item.id,
     filterKeys: ["label"],
@@ -350,7 +350,8 @@ export function createComposerEditor(input: {
       return "file"
     },
     sortGroupsBy: (a, b) => {
-      const order = ["attachment", "skill", "agent", "session", "reference", "resource", "recent", "file"]
+      // MoruDesk: people reach for a file first, so files lead the skills, agents and sessions.
+      const order = ["attachment", "recent", "file", "skill", "agent", "session", "reference", "resource"]
 
       return order.indexOf(a.category) - order.indexOf(b.category)
     },

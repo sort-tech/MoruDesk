@@ -1610,11 +1610,11 @@ function ComposerEditorPopover(props: {
                   >
                     <div class="flex min-w-0 flex-1 items-center gap-2">
                       <ComposerSuggestionIcon item={item()} preview={props.preview} />
-                      <bdi dir="auto" class="shrink-0 text-v2-text-text-base">
-                        {item().label}
+                      <bdi dir="auto" class="max-w-full shrink-0 truncate text-v2-text-text-base">
+                        {suggestionText(item()).label}
                       </bdi>
-                      <Show when={item().description}>
-                        <span class="min-w-0 truncate text-v2-text-text-muted">{item().description}</span>
+                      <Show when={suggestionText(item()).description}>
+                        {(description) => <span class="min-w-0 truncate text-v2-text-text-muted">{description()}</span>}
                       </Show>
                     </div>
                     <Show when={item().keybind?.length}>
@@ -1636,6 +1636,14 @@ function ComposerEditorPopover(props: {
       </Show>
     </div>
   )
+}
+
+// MoruDesk: a file row leads with the file's name and shows its folder after it, so long paths do not hide the name.
+function suggestionText(item: ComposerSuggestion) {
+  if (item.kind !== "file" || !item.path) return item
+  const start = item.path.replace(/[/\\]+$/, "").search(/[^/\\]*$/)
+
+  return { label: item.path.slice(start), description: item.path.slice(0, start) }
 }
 
 function composerSuggestionMaxHeight(boundaryHeight: number, search: boolean, history = false) {
@@ -1971,9 +1979,11 @@ function ComposerSuggestionIcon(props: {
 
   if (props.item.kind === "command") return null
 
+  const folder = props.item.kind === "reference" || /[/\\]$/.test(props.item.path ?? "")
+
   return (
     <FileIcon
-      node={{ path: props.item.path ?? props.item.label, type: props.item.kind === "reference" ? "directory" : "file" }}
+      node={{ path: props.item.path ?? props.item.label, type: folder ? "directory" : "file" }}
       class="size-4 shrink-0"
     />
   )

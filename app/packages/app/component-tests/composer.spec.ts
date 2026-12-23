@@ -153,7 +153,7 @@ test(
       .toBe(0)
     await expect(content).not.toHaveCSS("mask-image", "none")
     await expect(viewport).toHaveCSS("mask-image", "none")
-    await expect(content).toHaveCSS("--composer-fade-bottom", "16px")
+    await expect(content).toHaveCSS("--composer-fade-bottom", "12px")
     await content.evaluate((element) => {
       element.scrollTop = element.scrollHeight
     })
@@ -364,8 +364,8 @@ for (const direction of ["ltr", "rtl"]) {
       await expect(controls).toHaveCSS("overflow-x", "auto")
       await expect(controls).toHaveCSS("overscroll-behavior-x", "contain")
       await expect(controls).toHaveCSS("direction", direction)
-      await expect(controls).toHaveCSS("padding-inline-start", "0px")
-      await expect(controls).toHaveCSS("padding-inline-end", "0px")
+      await expect(controls).toHaveCSS("padding-inline-start", "8px")
+      await expect(controls).toHaveCSS("padding-inline-end", "8px")
       await expect(component.locator('[data-action="composer-alternate-delivery"]')).toHaveCount(
         alternate === "none" ? 0 : 1,
       )
@@ -482,8 +482,8 @@ test("does not mask or pad controls when they fit", async ({ mount }) => {
   await expect(controls).toHaveAttribute("data-overflow-start", "false")
   await expect(controls).toHaveAttribute("data-overflow-end", "false")
   await expect(controls).toHaveCSS("mask-image", "none")
-  await expect(controls).toHaveCSS("padding-inline-start", "0px")
-  await expect(controls).toHaveCSS("padding-inline-end", "0px")
+  await expect(controls).toHaveCSS("padding-inline-start", "8px")
+  await expect(controls).toHaveCSS("padding-inline-end", "8px")
 })
 
 test("keeps toolbar focus rings whole and keyboard-only", async ({ mount, page }) => {
@@ -590,19 +590,23 @@ test("keeps the @ menu and its last results open while the next search is pendin
 
   await input.pressSequentially("@r")
   await pending("r").click()
-  await expect(row("file:r/plan.md")).toBeVisible()
-  await expect(row("agent:review")).toHaveAttribute("data-active", "")
+  // Files lead the list, and a file row leads with its name.
+  await expect(row("file:r/plan.md")).toHaveText("plan.mdr/")
+  await expect(row("file:r/plan.md")).toHaveAttribute("data-active", "")
+  await expect(menu.getByRole("option").first()).toHaveAttribute("data-suggestion-id", "file:r/plan.md")
   const height = (await menu.boundingBox())!.height
 
   await input.pressSequentially("e")
   await expect(pending("re")).toBeVisible()
   await expect(row("file:r/plan.md")).toBeVisible()
+  // The last results cannot be picked for the new query, so the highlight waits on the first row that can.
+  await expect(row("agent:review")).toHaveAttribute("data-active", "")
   expect((await menu.boundingBox())!.height).toBe(height)
 
   await pending("re").click()
   await expect(row("file:re/plan.md")).toBeVisible()
   await expect(row("file:r/plan.md")).toHaveCount(0)
-  await expect(row("agent:review")).toHaveAttribute("data-active", "")
+  await expect(row("file:re/plan.md")).toHaveAttribute("data-active", "")
 
   // Only a settled search with nothing to show empties the menu, and it stays open to say so.
   await input.pressSequentially("z")

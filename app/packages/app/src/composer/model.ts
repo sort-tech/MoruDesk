@@ -506,13 +506,15 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
         .map((item) => item.suggestion)
     },
     searchContextFiles: async (query, signal) =>
-      (await files.searchFilesAndDirectories(query, { signal })).map((path) => ({
-        id: `file:${path}`,
-        kind: "file",
-        label: path,
-        path,
-        mention: { type: "file", path, content: `@${path}`, start: 0, end: 0 },
-      })),
+      (query ? await files.searchFilesAndDirectories(query, { signal }) : await files.listFolder({ signal })).map(
+        (path) => ({
+          id: `file:${path}`,
+          kind: "file",
+          label: path,
+          path,
+          mention: { type: "file", path, content: `@${path}`, start: 0, end: 0 },
+        }),
+      ),
     onQuoteComment: (item, comment) => prompt.context.updateComment(item.commentID, { comment }),
     quoteComment: prompt.quoteComment,
     onContextRemove(item) {
