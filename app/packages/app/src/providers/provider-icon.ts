@@ -1,4 +1,5 @@
 import { iconNames, type IconName } from "@opencode/ui/icons/provider"
+import { modelMakerIconID } from "@opencode/ui/icons/model-maker"
 
 /**
  * The provider logo to show for a provider, or undefined when it has none of its own.
@@ -13,4 +14,14 @@ export function providerIconID(provider: { id: string; canonical?: string }, mod
     provider.canonical?.replace(/-token-plan$/, ""),
     provider.id.replace(/^console-/, ""),
   ].find((id): id is IconName => !!id && id !== "synthetic" && iconNames.includes(id as IconName))
+}
+
+/**
+ * The logo of the company that made a model, whoever serves it: its vendor prefix, then its name, then the provider's
+ * own logo. Undefined when none is known.
+ */
+export function modelIconID(provider: { id: string; canonical?: string }, model: { id: string; name?: string }) {
+  const vendor = model.id.includes("/") ? providerIconID({ id: model.id.split("/")[0]! }) : undefined
+
+  return vendor ?? modelMakerIconID(model.id, model.name) ?? providerIconID(provider)
 }

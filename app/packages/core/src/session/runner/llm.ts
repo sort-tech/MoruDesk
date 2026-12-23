@@ -1,6 +1,6 @@
 export * as SessionRunnerLLM from "./llm.js"
 
-import { Message } from "@opencode/ai/effect"
+import { type AIError, Message } from "@opencode/ai/effect"
 import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import { Cause, Effect, Exit, FiberMap, Layer } from "effect"
 import { Database } from "../../database/database.js"
@@ -16,6 +16,7 @@ import { InstructionState } from "../instruction-state.js"
 import { SessionCompaction } from "../compaction.js"
 import { CodeModeRepl } from "../../codemode/repl.js"
 import { SessionContext } from "../context.js"
+import { ContextLimit } from "../context-limit.js"
 import { SessionEvent } from "../event.js"
 import { SessionInbox } from "../inbox.js"
 import { SessionBackground } from "../background.js"
@@ -79,6 +80,7 @@ const layer = Layer.effect(
     const repl = yield* CodeModeRepl.Service
     const mediaLimits = yield* MediaLimit.Service
     const signatures = yield* ThinkingSignature.Service
+    const contextLimits = yield* ContextLimit.Service
     // Title generation must not delay model execution. MoruDesk: it starts when the turn ends, not when input is
     // visible: a local gateway (one GPU) answers the title request first and the answer waits 20-40 s behind it.
     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
@@ -348,6 +350,10 @@ const layer = Layer.effect(
               executeTool: prepared.executeTool,
             })),
           )
+        const learned = (window: number | undefined) =>
+          window === undefined
+            ? Effect.void
+            : Effect.logInfo("learned the model's context window", { sessionID, model: loaded.model.ref, window })
         const activeCwd = yield* cwd.current(sessionID)
         const endsTurnTool =
           (yield* flags.enabled("codemode_agents")) &&
@@ -382,13 +388,42 @@ const layer = Layer.effect(
                 retry: proposed,
               }),
             recoverContinuation,
+            // The window learned from the rejection already counts for the compaction that recovers from it.
             recoverOverflow: Effect.suspend(() =>
               recoverOverflow
                 ? compaction
-                    .compact({ reason: "overflow", context: loaded, estimate })
+                    .compact({
+                      reason: "overflow",
+                      context: { ...loaded, model: contextLimits.apply(loaded.model) },
+                      estimate,
+                    })
                     .pipe(Effect.map((result) => result.status === "completed"))
                 : Effect.succeed(false),
             ),
+            ...(loaded.model.assumedWindow
+              ? {
+                  rejected: (failure: AIError) =>
+                    Effect.suspend(() =>
+                      failure.details.kind === "context-overflow"
+                        ? learned(
+                            contextLimits.rejected(loaded.model, {
+                              message: [failure.message, failure.reason.body].filter(Boolean).join("\n"),
+                              tokens: SessionCompaction.total(estimate),
+                            }),
+                          )
+                        : Effect.void,
+                    ),
+                  answered: (counted: number) =>
+                    Effect.suspend(() =>
+                      learned(
+                        contextLimits.answered(sessionID, loaded.model, {
+                          sent: SessionCompaction.requestSize(prepared.request),
+                          counted,
+                        }),
+                      ),
+                    ),
+                }
+              : {}),
             recoverMedia: (failure, request) =>
               Effect.sync(() => {
                 if (mediaRecoveries <= 0) return false
@@ -574,6 +609,7 @@ export const node = makeLocationNode({
     SessionTitle.node,
     MediaLimit.node,
     ThinkingSignature.node,
+    ContextLimit.node,
     Snapshot.node,
     PersistentPty.node,
     ServerHandoff.node,

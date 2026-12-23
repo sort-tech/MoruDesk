@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { providerIconID } from "./provider-icon"
+import { modelIconID, providerIconID } from "./provider-icon"
 
 describe("providerIconID", () => {
   test.each([
@@ -23,5 +23,26 @@ describe("providerIconID", () => {
 
   test("falls back to the provider when the vendor prefix has no logo", () => {
     expect(providerIconID({ id: "openrouter" }, "unknown-vendor/model")).toBe("openrouter")
+  })
+})
+
+describe("modelIconID", () => {
+  test.each<[string, ReturnType<typeof modelIconID>]>([
+    ["gb-sonnet", "anthropic"],
+    ["gb-gpt-oss", "openai"],
+    ["o3-mini", "openai"],
+    ["gb-qwen3-vl", "alibaba"],
+    ["sy-gemma", "google"],
+    ["llama-3.1-nemotron-70b", "nvidia"],
+    ["deepseek-r1-distill-qwen-32b", "deepseek"],
+    ["glm-5", "zhipuai"],
+    ["mistralai/devstral", "mistral"],
+    ["exaone-4", undefined],
+  ])("finds who made %s behind the gateway", (id, expected) => {
+    expect(modelIconID({ id: "litellm" }, { id })).toBe(expected)
+  })
+
+  test("falls back to the provider's own logo", () => {
+    expect(modelIconID({ id: "groq" }, { id: "compound" })).toBe("groq")
   })
 })

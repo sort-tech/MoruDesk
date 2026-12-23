@@ -113,6 +113,8 @@ export const read = Effect.fn("ReadTool.read")(function* (
   input: AbsolutePath,
   resource: string,
   page: PageInput = {},
+  /** Receives the file as this read found it, so a caller can tell later whether it changed. */
+  onFile: (file: Effect.Success<ReturnType<Files["read"]>>) => void = () => {},
 ) {
   const virtual = resource.startsWith("skill://")
   const first = yield* files.read(input, { offset: 0, length: FIRST_CHUNK }).pipe(
@@ -130,6 +132,7 @@ export const read = Effect.fn("ReadTool.read")(function* (
     ),
   )
   if ("type" in first) return first
+  onFile(first)
 
   const media = Mime.detectMedia(first.bytes)
   if (media && (MEDIA_MIMES.has(media) || Mime.audioVideo.has(media))) {

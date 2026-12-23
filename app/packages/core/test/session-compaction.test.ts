@@ -935,12 +935,242 @@ it.effect("a long run without user messages keeps only the newest messages withi
   }),
 )
 
+/** `loaded` on a model with this context window. */
+const loadedOn = (window: number, session: Session.Info, messages: readonly SessionMessage.Info[]) => ({
+  ...loaded(session, messages),
+  model: SessionRunnerModel.resolved(model, {
+    capabilities: { tools: true, input: ["text"], output: ["text"] },
+    cost,
+    limit: { context: window, output: 16_000 },
+  }),
+})
+
+for (const [window, keep] of [
+  [32_768, 2_515],
+  [65_536, 7_430],
+  [131_072, 15_000],
+] as const) {
+  it.effect(`a ${window} window keeps at most ${keep} tokens of recent Korean conversation`, () =>
+    Effect.gen(function* () {
+      requests = []
+      const id = Session.ID.make(`ses_compaction_korean_${window}`)
+      const session = yield* insertSession(id)
+      // About 700 tokens each, 1.3 times the window in all.
+      const messages = Array.from({ length: Math.ceil(window / 540) }, (_, index) => [
+        textUser(`${index} ${"점검 결과를 기록함. ".repeat(40)}`),
+        { ...measured("점검 결과를 기록함. ".repeat(40), 1), tokens: undefined },
+      ]).flat()
+      yield* storeMessages(id, messages)
+      const compaction = yield* SessionCompaction.Service
+      const context = loadedOn(window, session, messages)
+      expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+
+      const stored = (yield* (yield* SessionStore.Service).context(id))[0]
+      if (stored?.type !== "compaction" || stored.status !== "completed") return yield* Effect.die("compaction missing")
+      const recent = SessionRecentText.kept(stored)
+      // About one token per Hangul character, so the text itself stays near the allowance.
+      expect(recent.length).toBeLessThan(keep * 1.4)
+      expect(Token.estimate(recent)).toBeLessThanOrEqual(keep)
+      expect(Token.estimate(recent)).toBeGreaterThan(keep - 1_000)
+      // The summary request, estimated the same way, fits the window with room for its reply.
+      const sent = requests[0].messages.flatMap((message) => message.content.map(SessionCompaction.estimatePart))
+      expect(sent.reduce((sum, tokens) => sum + tokens, 0) + (requests[0].maxTokens ?? 0)).toBeLessThanOrEqual(window)
+    }),
+  )
+}
+
+it.effect("a configured keep is used as given on a small window", () =>
+  Effect.gen(function* () {
+    const id = Session.ID.make("ses_compaction_configured_keep")
+    const session = yield* insertSession(id)
+    const messages = Array.from({ length: 60 }, (_, index) => textUser(`${index} ${"x".repeat(4_000)}`))
+    yield* storeMessages(id, messages)
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ keep: 12_000 }))
+    yield* compaction.compact({ reason: "auto", context: loadedOn(65_536, session, messages) })
+    const stored = (yield* (yield* SessionStore.Service).context(id))[0]
+    if (stored?.type !== "compaction" || stored.status !== "completed") return yield* Effect.die("compaction missing")
+    expect(Token.estimate(SessionRecentText.kept(stored))).toBeGreaterThan(11_000)
+  }),
+)
+
+it.effect("a long prompt still waiting for its answer is kept as written", () =>
+  Effect.gen(function* () {
+    const compaction = yield* SessionCompaction.Service
+    // A 65,536 window keeps 7,430 tokens of recent conversation, and 19,814 of an unanswered prompt.
+    const kept = Effect.fnUntraced(function* (name: string, size: number, answered: boolean) {
+      const id = Session.ID.make(`ses_compaction_prompt_${name}`)
+      const session = yield* insertSession(id)
+      const messages = [
+        textUser("Earlier question"),
+        measured("Earlier answer", 45_000),
+        textUser(`이 글을 요약해 줘. ${"가".repeat(size)}`),
+        ...(answered ? [measured("요약입니다.", 58_000)] : []),
+      ]
+      yield* storeMessages(id, messages)
+      const context = loadedOn(65_536, session, messages)
+      expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+      const stored = (yield* (yield* SessionStore.Service).context(id))[0]
+      if (stored?.type !== "compaction" || stored.status !== "completed") return yield* Effect.die("compaction missing")
+      return SessionRecentText.kept(stored)
+    })
+    expect(yield* kept("fits", 19_000, false)).toContain("가".repeat(19_000))
+    expect(yield* kept("oversized", 20_000, false)).toBe("")
+    expect(yield* kept("answered", 14_000, true)).not.toContain("가가")
+  }),
+)
+
+it.effect("a summary request aims lower where the provider counts more than the characters suggest", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_undercounted"))
+    // 100k characters that the provider counted as 125k tokens, then a prompt too long to keep. By characters alone
+    // the whole conversation, 150k, still fits the 170k target of a 200k window; by the provider's count it does not.
+    const messages = [
+      textUser("가".repeat(50_000)),
+      textUser("나".repeat(50_000)),
+      measured("Answer", 125_000),
+      textUser("다".repeat(69_000)),
+    ]
+    const context = loaded(session, messages)
+    expect(SessionCompaction.estimateContext(context)).toBeGreaterThan(190_000)
+    expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+    expect(requests).toHaveLength(1)
+    const sent = requests[0].messages.flatMap((message) => message.content.map(SessionCompaction.estimatePart))
+    // 125% of what was sent, the provider's count, stays within the window.
+    expect(sent.reduce((sum, tokens) => sum + tokens, 0) * 1.25).toBeLessThan(200_000)
+  }),
+)
+
+it.effect("a conversation the window still takes is summarized whole, not as shortened text", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_whole_history"))
+    // The provider counted 40k characters as 50k tokens: past the 49,536 a 65,536 window compacts at, but it fits.
+    const messages = [textUser("가".repeat(20_000)), textUser("나".repeat(20_000)), measured("Answer", 50_000)]
+    const context = loadedOn(65_536, session, messages)
+    expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+    expect(requests).toHaveLength(1)
+    expect(requests[0].messages.slice(0, 2).map((message) => message.content)).toEqual([
+      [{ type: "text", text: "가".repeat(20_000) }],
+      [{ type: "text", text: "나".repeat(20_000) }],
+    ])
+    // The reply gets the room the provider's count leaves, not the larger one the characters suggest.
+    expect(50_000 + (requests[0].maxTokens ?? 0)).toBeLessThanOrEqual(65_536)
+  }),
+)
+
+it.effect("a file read right after a compaction reaches the next summary in full", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_file_after"))
+    // The last compaction kept text beside its summary. Then one 7k-token file was read: past the 16,768 a 32,768
+    // window compacts at, and well inside that window. Beside a summary only its first 1,250 characters would stay.
+    const previous = { ...completedSummary("## Objective\n- Read files"), metadata: { recent: "[User]: Earlier" } }
+    const step = measured("Reading", 11_000)
+    const read = SessionMessage.AssistantTool.make({
+      type: "tool",
+      id: "call_read_after",
+      name: "read",
+      state: { status: "completed", input: {}, content: [{ type: "text", text: `${"가".repeat(7_000)}THE-END` }] },
+      time: { created: DateTime.makeUnsafe(0), ran: DateTime.makeUnsafe(0) },
+    })
+    const context = loadedOn(32_768, session, [previous, { ...step, content: [...step.content, read] }])
+    expect(yield* compaction.compact({ reason: "auto", context })).toEqual({ status: "completed" })
+    expect(requests).toHaveLength(1)
+    expect(JSON.stringify(requests[0].messages)).toContain("THE-END")
+  }),
+)
+
+it.effect("a long prompt goes to a server whose window is only assumed instead of being summarized unread", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_assumed"))
+    const compact = (messages: readonly SessionMessage.Info[], assumedWindow: boolean) => {
+      const context = loadedOn(65_536, session, messages)
+      return compaction.compact({ reason: "auto", context: { ...context, model: { ...context.model, assumedWindow } } })
+    }
+    const paste = textUser("가".repeat(60_000))
+    expect(yield* compact([paste], true)).toEqual({ status: "skipped" })
+    expect(yield* compact([paste], false)).toEqual({ status: "completed" })
+    // Answered, or short enough to be kept beside the summary, it compacts as on any other window.
+    expect(yield* compact([paste, measured("Answer", 60_000)], true)).toEqual({ status: "completed" })
+    expect(yield* compact([textUser("Q"), measured("A", 60_000), textUser("Next")], true)).toEqual({
+      status: "completed",
+    })
+  }),
+)
+
+it.effect("automatic compaction stops once compacting twice left the context past the threshold", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_ineffective"))
+    const checkpoint = SessionMessage.CompactionCompleted.make({
+      id: SessionMessage.ID.create(),
+      type: "compaction",
+      status: "completed",
+      reason: "auto",
+      summary: "## Objective\n- Earlier work",
+      time: { created: DateTime.makeUnsafe(0) },
+    })
+    // A 65,536 window compacts at 49,536.
+    const compact = (...sizes: number[]) =>
+      compaction.compact({
+        reason: "auto",
+        context: loadedOn(65_536, session, [checkpoint, ...sizes.map((size) => measured("Step done", size))]),
+      })
+    const completed = { status: "completed" } as const
+    const stopped = { status: "failed", error: { type: "compaction.ineffective" } } as const
+
+    expect(yield* compact(55_000)).toEqual(completed)
+    // Compacting that made room starts the count over, however often a turn compacts.
+    for (let index = 0; index < 5; index++) expect(yield* compact(10_000, 52_000)).toEqual(completed)
+    expect(yield* compact(55_000)).toEqual(completed)
+    expect(requests).toHaveLength(7)
+
+    expect(yield* compact(55_000)).toMatchObject(stopped)
+    expect(requests).toHaveLength(7)
+    // The next message may be a smaller one, so it is tried again.
+    expect(yield* compact(55_000)).toEqual(completed)
+  }),
+)
+
+it.effect("a failed compaction does not count as one that made no room", () =>
+  Effect.gen(function* () {
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_failed_not_counted"))
+    const checkpoint = SessionMessage.CompactionCompleted.make({
+      id: SessionMessage.ID.create(),
+      type: "compaction",
+      status: "completed",
+      reason: "auto",
+      summary: "## Objective\n- Earlier work",
+      time: { created: DateTime.makeUnsafe(0) },
+    })
+    const compact = compaction.compact({
+      reason: "auto",
+      context: loadedOn(65_536, session, [checkpoint, measured("Step done", 55_000)]),
+    })
+    reject = () => true
+    for (let index = 0; index < 3; index++)
+      expect(yield* compact).toMatchObject({ status: "failed", error: { message: "prompt too long" } })
+    reject = undefined
+    expect(yield* compact).toEqual({ status: "completed" })
+  }).pipe(Effect.ensuring(Effect.sync(() => (reject = undefined)))),
+)
+
 it.effect("compaction keeps no tail when the newest message alone exceeds keep", () =>
   Effect.gen(function* () {
     requests = []
     const stored = yield* compactStored(Session.ID.make("ses_compaction_oversized_latest"), [
       textUser("Earlier question"),
-      textUser(`Latest ${"x".repeat(80_000)}`),
+      textUser("Latest question"),
+      { ...measured(`Latest ${"x".repeat(80_000)}`, 1), tokens: undefined },
     ])
     expect(stored.metadata?.keepID).toBeUndefined()
     expect(SessionRecentText.kept(stored)).toBe("")

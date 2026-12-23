@@ -271,6 +271,8 @@ export const dict = {
   "ui.messagePart.compaction.started": "세션 압축 시작됨",
   "ui.messagePart.compaction.running": "압축 중",
   "ui.messagePart.compaction.failed": "세션 압축 실패",
+  "ui.messagePart.compaction.ineffective":
+    "대화를 압축해도 바로 다시 가득 찹니다. 큰 파일은 나누어 읽거나 새 대화를 시작하세요.",
   "ui.messagePart.compaction.cancelled": "세션 압축 취소됨",
   "ui.messagePart.compaction.interrupted": "세션 압축 중단됨",
   "ui.messagePart.providerCompaction": "프로바이더가 세션을 압축함",

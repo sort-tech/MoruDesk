@@ -1,3 +1,4 @@
+import { modelMakerIconID } from "@opencode/ui/icons/model-maker"
 import type {
   SessionMessageAssistant,
   SessionMessageInfo,
@@ -841,6 +842,8 @@ export function createSessionTimelineRowRenderer(input: {
 
       if (value?.status !== "failed") return ""
 
+      if (value.error.type === "compaction.ineffective") return i18n.t("ui.messagePart.compaction.ineffective")
+
       return unwrapErrorMessage(value.error.message)
     })
 
@@ -859,7 +862,7 @@ export function createSessionTimelineRowRenderer(input: {
       const variant = value.model.variant ?? "default"
 
       return {
-        providerID: value.model.providerID,
+        providerID: modelMakerIconID(value.model.id) ?? value.model.providerID,
         variant: variantOnly ? undefined : value.model.variant,
         label: variantOnly
           ? variant === "default"

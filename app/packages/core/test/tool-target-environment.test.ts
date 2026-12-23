@@ -11,6 +11,7 @@ import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Config } from "@opencode/core/config"
 import { Environment } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
+import { FileSeen } from "@opencode/core/file-seen"
 import { FileMutation } from "@opencode/core/file-mutation"
 import { FileWrite } from "@opencode/core/file-write"
 import { Flag } from "@opencode/core/flag"
@@ -48,6 +49,7 @@ const fileToolsNode = makeLocationNode({
   deps: [
     Tool.node,
     FileAccess.node,
+    FileSeen.node,
     FileMutation.node,
     FileWrite.node,
     Formatter.node,

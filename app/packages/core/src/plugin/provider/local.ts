@@ -18,6 +18,8 @@ export type LocalModel = {
   readonly tools?: boolean
   readonly vision?: boolean
   readonly context?: number | null
+  /** MoruDesk: without a `context`, say the length is unknown (0) rather than keep the default. */
+  readonly unknownContext?: boolean
   /** Decision models answer typed questions through the host's System One endpoint (`/v1/systemone`). */
   readonly type?: "chat" | "decision"
 }
@@ -94,6 +96,7 @@ export function createLocalProviderPlugin<Discovered>(input: {
                 output: ["text"],
               }
               if (typeof spec.context === "number" && spec.context > 0) model.limit.context = spec.context
+              else if (spec.unknownContext) model.limit.context = 0
               if (spec.type !== "decision") return
               model.type = "decision"
               model.package = "@opencode/ai/providers/openai-compatible/decisions"

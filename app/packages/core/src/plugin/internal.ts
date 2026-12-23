@@ -34,6 +34,7 @@ import { Bus } from "../bus.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
 import { FileMutation } from "../file-mutation.js"
+import { FileSeen } from "../file-seen.js"
 import { FileWrite } from "../file-write.js"
 import { Flag } from "../flag.js"
 import { Formatter } from "../formatter.js"
@@ -151,6 +152,7 @@ const nodes = [
   Environment.node,
   FileAccess.node,
   FileMutation.node,
+  FileSeen.node,
   FileWrite.node,
   Flag.node,
   Formatter.node,

@@ -47,6 +47,16 @@ describe("transitionMentionSearch", () => {
     ).toBe(false)
   })
 
+  test("a bare @ lists the folder's files at once, and a typed query waits for the debounce", () => {
+    const bare = replay([changed("", false)])
+
+    expect(bare.effects).toEqual([{ type: "file.debounce", attempt: 1, delayMs: 0 }])
+    expect(transitionMentionSearch(bare.state, changed("p", false)).effects).toEqual([
+      { type: "file.abort", attempt: 1 },
+      { type: "file.debounce", attempt: 2, delayMs: MENTION_FILE_DEBOUNCE_MS },
+    ])
+  })
+
   test("closing @ aborts its pending file and session searches", () => {
     const loading = replay([changed("re"), { type: "file.debounce.fired", attempt: 1 }])
 

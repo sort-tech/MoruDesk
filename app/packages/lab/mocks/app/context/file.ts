@@ -39,6 +39,7 @@ export function useFile() {
       if (!text) return pool
       return pool.filter((path) => path.toLowerCase().includes(text))
     },
+    listFolder: async () => ["README.md", "src/"],
   }
 }
 

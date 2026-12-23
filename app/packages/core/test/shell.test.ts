@@ -68,6 +68,43 @@ describe("shell", () => {
       ])
   })
 
+  test("starts python without cmd only for PowerShell commands that use mc-python", () => {
+    const script = (command: string) => ShellSelect.args("powershell", command).at(-1)!
+    const code = "mc-python -c 'import sys\nprint(1)'"
+    expect(script(code)).toContain("Set-Alias mc-python")
+    // The patterns reach PowerShell with their backslashes.
+    expect(script(code)).toContain(String.raw`'(?m)^"([^"]+\\python\.exe)" %\*'`)
+    expect(script(code)).toContain(String.raw`'(?m)^set "(\w+)=([^"]*)"'`)
+    expect(script(code).endsWith(code)).toBe(true)
+    expect(script("python -c 1")).not.toContain("Set-Alias")
+    expect(ShellSelect.args("/bin/bash", code)).toEqual(["-c", code])
+  })
+
+  // cmd drops everything after the first line break, so the launcher alone would print nothing and exit 0.
+  const powershell = process.platform === "win32" ? which("powershell") : undefined
+  test.skipIf(!powershell)(
+    "runs every line of mc-python -c code in PowerShell",
+    async () => {
+      if (!powershell) return
+      await using dir = await tmpdir()
+      const python = which("python")
+      if (!python) return
+      await fs.writeFile(
+        path.join(dir.path, "mc-python.cmd"),
+        ["@echo off", 'set "MC_TEST=set"', `"${python}" %*`, ""].join("\r\n"),
+      )
+      const run = (command: string) =>
+        Bun.spawnSync([powershell, ...ShellSelect.args(powershell, command)], {
+          env: { ...process.env, PATH: `${dir.path};${process.env.PATH}` },
+        })
+      const result = run("mc-python -c \"import os\nprint(os.environ['MC_TEST'])\nprint(2)\"")
+      expect(result.stdout.toString().replaceAll("\r", "")).toBe("set\n2\n")
+      expect(result.exitCode).toBe(0)
+      expect(run('mc-python -c "import sys\nsys.exit(3)"').exitCode).not.toBe(0)
+    },
+    30_000,
+  )
+
   const zsh = which("zsh")
   test.skipIf(!zsh || process.platform === "win32")("passes an unmatched zsh glob through to the command", () => {
     if (!zsh) return

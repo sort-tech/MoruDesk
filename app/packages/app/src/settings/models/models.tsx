@@ -28,7 +28,7 @@ import { Persist, persisted } from "@/runtime/persistence/storage"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
 import { SettingsServerDataScope } from "@/settings/server-scope"
-import { ProviderModelSections } from "@/providers/models/provider-group"
+import { ModelMakerIcon, ProviderModelSections } from "@/providers/models/provider-group"
 import { DialogSelectModel } from "@/providers/models/select-dialog"
 import { LocationProvider } from "@/workspaces/location"
 import { SettingsSearchEmpty } from "@/settings/search-empty"
@@ -147,7 +147,15 @@ export const SettingsModels: Component<{
             const key = { providerID: item.provider.id, modelID: item.id }
 
             return (
-              <SettingsRow title={item.name} description="">
+              <SettingsRow
+                title={
+                  <span class="flex min-w-0 items-center gap-2">
+                    <ModelMakerIcon model={item} class="shrink-0" />
+                    <span class="min-w-0 truncate">{item.name}</span>
+                  </span>
+                }
+                description=""
+              >
                 <div data-model-paint-key={modelPaintKey(key)}>
                   <Switch
                     checked={models.visible(key)}

@@ -21,6 +21,7 @@ import {
   compactionCancelledDocument,
   compactionDocument,
   compactionFailedDocument,
+  compactionIneffectiveDocument,
   compactionManualDocument,
   compactionRunningDocument,
   instructionsUpdatedMultipleDocument,
@@ -479,7 +480,7 @@ export const CompactionManual = {
   render: () => (
     <CurrentSessionTimelineLab
       title="Manual compaction"
-      description="A /compact keeps the full record: started divider, summary and usage."
+      description="A /compact reads Compacted like an automatic one; clicking it opens the summary."
       document={compactionManualDocument}
       width="600px"
     />
@@ -556,6 +557,17 @@ export const CompactionFailed = {
       title="Compaction failed"
       description="A failed compaction keeps the production divider and shows the provider error."
       document={compactionFailedDocument}
+      width="600px"
+    />
+  ),
+}
+
+export const CompactionIneffective = {
+  render: () => (
+    <CurrentSessionTimelineLab
+      title="Compaction made no room"
+      description="Compacting twice left the conversation full, so the turn stops and says what to do."
+      document={compactionIneffectiveDocument}
       width="600px"
     />
   ),

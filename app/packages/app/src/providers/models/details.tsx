@@ -4,7 +4,7 @@ import type { IconName } from "@opencode/ui/icons/catalog"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ModelUsageLabel } from "@/usage/model"
 import type { ModelSelection } from "./selection"
-import { ProviderModelIcon } from "./provider-group"
+import { ModelMakerIcon } from "./provider-group"
 
 type ModelInfo = NonNullable<ReturnType<ModelSelection["current"]>>
 
@@ -49,7 +49,7 @@ export function ModelDetails(props: {
         <div class="w-[188px] max-w-[calc(100vw-24px)] font-[440] text-v2-text-text-muted">
           <div class="border-b-[0.5px] border-v2-border-border-base py-0.5">
             <div class="flex h-6 min-w-0 items-center gap-1.5 px-2">
-              <ProviderModelIcon provider={props.model.provider} class="!size-3.5 shrink-0" />
+              <ModelMakerIcon model={props.model} class="!size-3.5 shrink-0" />
               <bdi class="min-w-0 truncate font-[530]">{props.model.name}</bdi>
             </div>
           </div>
@@ -63,12 +63,15 @@ export function ModelDetails(props: {
                   <bdi>{props.provider}</bdi>
                 </dd>
               </div>
-              <div class="flex h-6 min-w-0 items-center gap-2 px-2">
-                <dt class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-faint">
-                  {language.t("model.tooltip.context.label")}
-                </dt>
-                <dd class="shrink-0">{props.model.limit.context.toLocaleString(language.intl())}</dd>
-              </div>
+              {/* MoruDesk: 0 is an unknown length, as for gateway models nobody gave one. */}
+              <Show when={props.model.limit.context > 0}>
+                <div class="flex h-6 min-w-0 items-center gap-2 px-2">
+                  <dt class="min-w-0 flex-1 truncate font-[530] text-v2-text-text-faint">
+                    {language.t("model.tooltip.context.label")}
+                  </dt>
+                  <dd class="shrink-0">{props.model.limit.context.toLocaleString(language.intl())}</dd>
+                </div>
+              </Show>
             </dl>
             <Show when={props.usage}>
               {(usage) => (
@@ -152,14 +155,16 @@ export function ModelDetails(props: {
         classList={{ "border-t border-v2-border-border-muted": !props.standalone }}
       >
         <bdi class="block">
-          {language.t("model.details.summary", {
-            provider: props.provider,
-            context: new Intl.NumberFormat(language.intl(), {
-              notation: "compact",
-              maximumFractionDigits: 0,
-              roundingMode: "trunc",
-            }).format(props.model.limit.context),
-          })}
+          {props.model.limit.context > 0
+            ? language.t("model.details.summary", {
+                provider: props.provider,
+                context: new Intl.NumberFormat(language.intl(), {
+                  notation: "compact",
+                  maximumFractionDigits: 0,
+                  roundingMode: "trunc",
+                }).format(props.model.limit.context),
+              })
+            : props.provider}
         </bdi>
         <Show when={summary()}>{(value) => <div>{value()}</div>}</Show>
       </div>

@@ -126,6 +126,8 @@ export interface Resolved {
   readonly cost: Info["cost"]
   /** Catalog token limits used by Core for context management. */
   readonly limit: Info["limit"]
+  /** MoruDesk: nobody states this model's context window, so `limit` holds a guess that may be off either way. */
+  readonly assumedWindow?: boolean
   /** Model policy overrides the provider policy; omitted means summary compaction. */
   readonly compaction?: Provider.Compaction
   /** Prompt-cache settings from the provider, model and variant; omitted keeps the provider defaults. */

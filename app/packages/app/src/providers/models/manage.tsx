@@ -13,7 +13,7 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { useDialog } from "@opencode/ui/context/dialog"
 import { DialogConnectProvider } from "@/providers/connect/dialog"
 import { decode64 } from "@/runtime/persistence/base64"
-import { ProviderModelSections } from "@/providers/models/provider-group"
+import { ModelMakerIcon, ProviderModelSections } from "@/providers/models/provider-group"
 import { createModelPaint, modelPaintKey } from "./paint"
 import "@/settings/settings.css"
 import "@/shell/search-list.css"
@@ -92,6 +92,7 @@ export const DialogManageModels: Component = () => {
                 onClick={() => setModelVisibility(item, !visible(item))}
               >
                 <div class="search-list-row-text">
+                  <ModelMakerIcon model={item} class="shrink-0" />
                   <span class="search-list-title">{item.name}</span>
                 </div>
                 <div class="search-list-trailing" onClick={(event) => event.stopPropagation()}>

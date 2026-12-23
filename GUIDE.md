@@ -64,14 +64,15 @@ Invoke-RestMethod -Headers @{Authorization="Bearer $env:LITELLM_API_KEY"} http:/
         "apiKey": "{env:LITELLM_API_KEY}"
       },
       "models": {
-        "sy-gpt-oss": { "name": "sy-gpt-oss", "tool_call": true },
-        "sy-gemma":   { "name": "sy-gemma",   "tool_call": true }
+        "sy-gpt-oss": { "name": "sy-gpt-oss", "tool_call": true, "limit": { "context": 65536, "output": 16000 } },
+        "sy-gemma":   { "name": "sy-gemma",   "tool_call": true, "limit": { "context": 65536, "output": 16000 } }
       }
     }
   },
   "enabled_providers": ["litellm"],
   "model": "litellm/sy-gpt-oss",
-  "small_model": "litellm/sy-gemma"
+  "small_model": "litellm/sy-gemma",
+  "compaction": { "background": false }
 }
 ```
 
@@ -82,6 +83,8 @@ Invoke-RestMethod -Headers @{Authorization="Bearer $env:LITELLM_API_KEY"} http:/
 | `enabled_providers: ["litellm"]` | OpenCode 기본 Free/Zen 모델을 숨기고 게이트웨이 모델만 표시 |
 | `name: ""` (공급자), 모델 `name` = 모델 ID | 아래 표시줄에 "LiteLLM (192…) / sy-gpt-oss (gpt-oss)" 대신 모델명만 표시 |
 | `small_model` | 대화 제목 짓기 등 보조 작업용 |
+| `limit.context` | 서버의 실제 문맥 길이. 이 길이의 75~85% 에서(65536 이면 약 5만) 대화를 압축함. 적지 않았는데 게이트웨이도 알려 주지 않으면 65536 으로 시작해, 서버가 거절하거나 앞부분을 잘라 내면 그에 맞춰 스스로 낮추고 더 받으면 올림(앱을 다시 켜면 처음부터). 처음 한 번은 앞 내용을 잃을 수 있으므로 적는 것이 좋음. Ollama 는 모델의 최대 길이가 아니라 실제로 쓰는 `num_ctx` 를 적음 |
+| `compaction.background: false` | 미리 요약하기를 끔. GPU 한 대에서는 미리 요약하는 동안 다음 질문이 밀릴 수 있음. 여유가 있으면 `true` |
 
 v2 는 위의 v1 형식을 자동 변환해 읽습니다(`providers`, `policies` 등). 변환 결과 확인:
 

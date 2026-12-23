@@ -29,6 +29,7 @@ import { Token } from "../util/token.js"
 import { SessionCompactionBackground } from "./compaction-background.js"
 import { SessionCompactionSubagents } from "./compaction-subagents.js"
 import type { SessionContext } from "./context.js"
+import { ContextLimit } from "./context-limit.js"
 import { SessionEvent } from "./event.js"
 import { SessionHistory } from "./history.js"
 import type { SessionMessage } from "./message.js"
@@ -45,8 +46,8 @@ export type Settings = {
   auto: boolean
   /** Room kept free below the model's limits before compacting: a share such as "20%", or tokens. Unset keeps 15%, and at least 16k, free. */
   buffer?: number | string
-  /** Tokens of recent conversation kept verbatim beside the summary. */
-  keep: number
+  /** Tokens of recent conversation kept verbatim beside the summary. Unset fits the model's window (see `retention`). */
+  keep?: number
   /** Summarize in the background as the context nears the threshold, so automatic compaction can swap it in. */
   background: boolean
 }
@@ -122,6 +123,13 @@ type Precomputed = {
   readonly fiber: Fiber.Fiber<Result, Failure>
 }
 
+const INEFFECTIVE: Failure = {
+  error: {
+    type: "compaction.ineffective",
+    message:
+      "The conversation fills up again right after compacting. Read large files in parts, or start a new conversation.",
+  },
+}
 const NOTHING_TO_COMPACT: Failure = { error: { type: "compaction.unavailable", message: "Nothing to compact yet" } }
 /** After each "too long" rejection, the next attempt aims at this share of the first rejected request's size. */
 const SHRINK_STEPS = [0.85, 0.7, 0.5, 0.35]
@@ -135,8 +143,21 @@ const RESERVE_MIN = 16_000
 const RESERVE_SHARE = 0.15
 /** A common window size, assumed for the compaction request when the model's window is unknown. */
 const UNKNOWN_WINDOW = 200_000
+/**
+ * MoruDesk: the recent conversation kept beside the summary, unless configured: this much, or this share of the
+ * request size compaction aims for when that is less. On a 64k window 15k is a third of the room.
+ */
+const KEEP_MAX = 15_000
+const KEEP_SHARE = 0.15
+/**
+ * MoruDesk: automatic compactions in a row that may leave the context past the threshold. The next one would not help
+ * either, so the turn stops and says so instead of summarizing again at every step.
+ */
+const MAX_INEFFECTIVE = 2
 /** A summary gets at least this much output, or the room left if less, even when the estimate margin leaves less. */
 const SUMMARY_OUTPUT_FLOOR = 32_000
+/** MoruDesk: room for the summary itself, which runs to 1–2k tokens, when the history is sent whole. */
+const SUMMARY_OUTPUT_MIN = 4_000
 /**
  * How far one exchange of a summary transcript is shortened, in the order the levels apply: whole; tool outputs cut;
  * tool outputs left out and tool inputs cut; only the user's text, cut; omitted.
@@ -268,14 +289,17 @@ export const layer = Layer.effect(
     const models = yield* SessionRunnerModel.Service
     const db = (yield* Database.Service).db
     const requests = yield* SessionModelRequest.Service
+    const contextLimits = yield* ContextLimit.Service
     const store = yield* SessionStore.Service
 
     const scope = yield* Scope.Scope
     const precomputed = new Map<SessionContext.Loaded["session"]["id"], Precomputed>()
+    /** Automatic compactions in a row that left a session's context past the threshold. */
+    const ineffective = new Map<SessionContext.Loaded["session"]["id"], number>()
 
     const state = State.create<Settings, Editor>({
       name: "session-compaction",
-      initial: () => ({ auto: true, keep: 15_000, background: true }),
+      initial: () => ({ auto: true, background: true }),
       editor: (settings) => ({
         configure: (update) => {
           Object.assign(settings, update)
@@ -297,7 +321,10 @@ export const layer = Layer.effect(
               kind: "compaction",
               agent: agent.id,
             })
-            .pipe(Effect.orElseSucceed(() => undefined)))) ??
+            .pipe(
+              Effect.map(contextLimits.apply),
+              Effect.orElseSucceed(() => undefined),
+            ))) ??
         context.model
       const ceiling = calculateCeiling(model.limit, buffer)
       // An unknown window never triggers auto compaction, but the compaction request still needs a size to aim for.
@@ -313,11 +340,22 @@ export const layer = Layer.effect(
 
       // Only the user compacts when automatic compaction is off, overflow included.
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
-      if (
-        trigger.reason === "auto" &&
-        !due(context, calculateCeiling(context.model.limit, settings.buffer), trigger.estimate)
-      )
-        return { status: "skipped" }
+      let wasted = 0
+      if (trigger.reason === "auto") {
+        const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+        if (!due(context, ceiling, trigger.estimate)) return { status: "skipped" }
+        // The window is a guess, and compacting for it would replace what the user just wrote by a summary. The server
+        // gets to say first whether it takes the prompt.
+        if (context.model.assumedWindow && losesPrompt(context, retention(settings, ceiling).prompt))
+          return { status: "skipped" }
+        wasted = startsPast(context, ceiling) ? (ineffective.get(context.session.id) ?? 0) + 1 : 0
+        if (wasted >= MAX_INEFFECTIVE) {
+          // The user may change something before the next message, so that one starts over.
+          ineffective.delete(context.session.id)
+          yield* bus.publish(SessionEvent.Compaction.Started, { sessionID: context.session.id, reason: "auto" })
+          return yield* publish(trigger, INEFFECTIVE)
+        }
+      }
       const held = precomputed.get(context.session.id)
       precomputed.delete(context.session.id)
       const native = context.model.compaction?.type === "native"
@@ -337,9 +375,9 @@ export const layer = Layer.effect(
       const compaction = swapped
         ? Effect.succeed(swapped)
         : native
-          ? compactNatively(selected, budget, settings.keep)
-          : summarize(selected, budget, settings.keep)
-      return yield* compaction.pipe(
+          ? compactNatively(selected, budget, retention(settings, model.cap).recent)
+          : summarize(selected, budget, retention(settings, model.cap))
+      const outcome = yield* compaction.pipe(
         Effect.matchEffect({
           // A window replays only on the model it is stamped with. One a hook supplied for a summary was not written by
           // the compaction agent's model, so it belongs to the session's model.
@@ -347,6 +385,11 @@ export const layer = Layer.effect(
           onFailure: (failure) => publish(selected, failure),
         }),
       )
+      if (outcome.status === "completed") {
+        if (wasted > 0) ineffective.set(context.session.id, wasted)
+        else ineffective.delete(context.session.id)
+      }
+      return outcome
     })
 
     /**
@@ -406,10 +449,15 @@ export const layer = Layer.effect(
 
       const model = yield* selectModel(context, settings.buffer, false)
       const usage: SessionUsage.Recorded[] = []
-      const fiber = yield* summarize({ reason: "auto", context: model.context }, model.cap, settings.keep, {
-        messages: context.messages.slice(0, anchorIndex),
-        usage: (recorded) => usage.push(recorded),
-      }).pipe(
+      const fiber = yield* summarize(
+        { reason: "auto", context: model.context },
+        model.cap,
+        retention(settings, model.cap),
+        {
+          messages: context.messages.slice(0, anchorIndex),
+          usage: (recorded) => usage.push(recorded),
+        },
+      ).pipe(
         Effect.tapCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.void
@@ -502,7 +550,7 @@ export const layer = Layer.effect(
     const summarize = Effect.fnUntraced(function* (
       trigger: Trigger,
       budget: number,
-      keep: number,
+      keep: Retention,
       background?: Background,
     ): Effect.fn.Return<Result, Failure> {
       const context = trigger.context
@@ -573,6 +621,7 @@ export const layer = Layer.effect(
         send,
         {
           fit: fit - overhead,
+          whole: inputWindow(context.model.limit) - SUMMARY_OUTPUT_MIN - overhead,
           history: withoutTail(prepared.request, keepID),
           measured,
           // The provider just rejected this conversation, so sending it unchanged again would be rejected too.
@@ -657,6 +706,8 @@ export const layer = Layer.effect(
       send: (request: LLMRequest, size?: Estimate) => Effect.Effect<Result, AIError | Failure>,
       shrink: {
         readonly fit: number
+        /** The largest request the window takes with room for a short summary. */
+        readonly whole?: number
         readonly history: LLMRequest
         readonly measured?: Estimate
         readonly text?: boolean
@@ -670,6 +721,22 @@ export const layer = Layer.effect(
       if (prepared.event.result) return yield* fromHook(context, prepared.event.result, background)
 
       const policy = yield* SessionRunnerRetry.policy(context.session.id)
+      // MoruDesk: how much of what the provider counted the characters account for. Below 1, as for Korean on some
+      // tokenizers, the rest of the conversation falls short the same way. At most half is trusted: a larger gap is
+      // something the characters never show, such as hidden reasoning.
+      const known = shrink.measured
+      const counted = known?.measured
+        ? Math.min(1, Math.max(0.5, (estimateRequest(prepared.request) - known.estimated) / known.measured))
+        : 1
+      // Sending the history as text cuts its file contents, so by that count it goes out whole whenever the window
+      // takes it with room for a summary, and as text sized by the same count otherwise.
+      const history = { measured: Math.ceil(estimateRequest(shrink.history) / counted), estimated: 0 }
+      const historyFits = history.measured <= Math.max(target, shrink.whole ?? 0)
+      // So does the conversation with its tail: kept beside the summary, a tool output is cut to its first characters,
+      // and leaving that message out here would lose the rest of a file just read.
+      const allFits =
+        known !== undefined && known.measured + Math.ceil(known.estimated / counted) <= (shrink.whole ?? 0)
+      target = Math.min(target, Math.floor(target * counted))
       let rejections = 0
       let rejected: number | undefined
       let asText = shrink.text ?? false
@@ -679,9 +746,9 @@ export const layer = Layer.effect(
         const measured = rejections === 0 ? shrink.measured : undefined
         const unchanged = asText
           ? undefined
-          : (measured ? total(measured) : estimateRequest(prepared.request)) <= fit
+          : (measured && allFits) || (measured ? total(measured) : estimateRequest(prepared.request)) <= fit
             ? prepared.request
-            : estimateRequest(shrink.history) <= target
+            : (measured ? historyFits : estimateRequest(shrink.history) <= target)
               ? shrink.history
               : undefined
         const request =
@@ -703,7 +770,8 @@ export const layer = Layer.effect(
         }
 
         const size = request === prepared.request ? measured : undefined
-        const attempt = yield* Effect.result(send(request, size))
+        const sent = size ?? (measured && request === shrink.history ? history : undefined)
+        const attempt = yield* Effect.result(send(request, sent))
         if (Result.isSuccess(attempt)) return attempt.success
         const cause = attempt.failure
         if (!(cause instanceof AIError)) return yield* Effect.fail(cause)
@@ -721,7 +789,7 @@ export const layer = Layer.effect(
         if (tooLarge || cause.details.kind === "context-overflow") {
           const step = SHRINK_STEPS[rejections]
           if (step === undefined) return yield* Effect.fail<Failure>({ error })
-          rejected ??= size ? total(size) : estimateRequest(request)
+          rejected ??= sent ? total(sent) : estimateRequest(request)
           // The characters can still say a rejected request fits, so the conversation or the history before the tail
           // only goes out again as text.
           if (size || request === shrink.history) asText = true
@@ -1011,6 +1079,7 @@ export const node = makeLocationNode({
   deps: [
     Agent.node,
     Bus.node,
+    ContextLimit.node,
     Database.node,
     Flag.node,
     Job.node,
@@ -1034,6 +1103,27 @@ const heldIndex = (held: Precomputed, context: SessionContext.Loaded) => {
 /** Estimated text a swapped-in summary keeps verbatim: every message from `index` on. */
 const tailTokens = (context: SessionContext.Loaded, index: number) =>
   Token.estimate(context.messages.slice(index).map(SessionRecentText.messageToText).filter(Boolean).join("\n\n"))
+
+/**
+ * Most tokens kept verbatim beside a summary: of the `recent` conversation, or of a `prompt` still waiting for its
+ * answer, which a summary could not stand in for. That one may be as long as the tail beside a background summary.
+ */
+type Retention = { readonly recent: number; readonly prompt: number }
+
+const retention = (settings: Settings, budget: number): Retention => {
+  if (settings.keep !== undefined) return { recent: settings.keep, prompt: settings.keep }
+  return {
+    recent: Math.min(KEEP_MAX, Math.floor(budget * KEEP_SHARE)),
+    prompt: tailLimit(budget),
+  }
+}
+
+/** Whether the first prompt after the latest compaction was already past `ceiling`, so compacting did not make room. */
+const startsPast = (context: SessionContext.Loaded, ceiling: number) => {
+  if (previousCompaction(context.messages) === undefined) return false
+  const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
+  return first?.type === "assistant" && first.tokens !== undefined && promptTokens(first.tokens) >= ceiling
+}
 
 const tailLimit = (budget: number) => Math.floor(budget * PRECOMPUTED_TAIL_SHARE)
 
@@ -1064,10 +1154,10 @@ const transcript = (context: SessionContext.Loaded, messages: ReadonlyArray<Sess
   })
 
 /**
- * The newest messages within `keep` tokens, from `keepID` on, are kept verbatim beside the summary.
+ * The newest messages within `keep.recent` tokens, from `keepID` on, are kept verbatim beside the summary.
  * Undefined when there is nothing to compact.
  */
-const splitConversation = (messages: ReadonlyArray<SessionMessage.Info>, keep: number) => {
+const splitConversation = (messages: ReadonlyArray<SessionMessage.Info>, keep: Retention) => {
   const entries = messages.flatMap((message) => {
     const text = SessionRecentText.messageToText(message)
     return text ? [{ message, text }] : []
@@ -1087,19 +1177,33 @@ const withoutTail = (request: LLMRequest, from: SessionMessage.ID | undefined) =
   return { ...request, messages: request.messages.slice(0, index) }
 }
 
+/** Whether the newest prompt waits for an answer and is too long to be kept beside a summary. */
+const losesPrompt = (context: SessionContext.Loaded, keep: number) => {
+  const prompt = context.messages.slice(context.messages.findLastIndex((message) => message.type === "user"))
+  if (prompt[0]?.type !== "user" || prompt.some((message) => message.type === "assistant")) return false
+  return prompt.reduce((sum, message) => sum + Token.estimate(SessionRecentText.messageToText(message) ?? ""), 0) > keep
+}
+
 const recentStart = (
   entries: ReadonlyArray<{ readonly message: SessionMessage.Info; readonly text: string }>,
-  keep: number,
+  keep: Retention,
   previous: SessionMessage.CompactionCompleted | undefined,
 ) => {
   // The tail is sent as text and each message carries its own tool calls and results, so it can start at any
   // message. One token more per message covers the separator between them and rounding, so the joined text stays
-  // within `keep`. A newest message larger than `keep` on its own is summarized with the rest.
-  const start = oldestToDrop(entries, (entry) => Token.estimate(entry.text) + 1, keep)
+  // within `keep.recent`. A newest message larger than that on its own is summarized with the rest.
+  const size = (entry: (typeof entries)[number]) => Token.estimate(entry.text) + 1
+  const start = oldestToDrop(entries, size, keep.recent)
+  const latestUser = entries.findLastIndex((entry) => entry.message.type === "user")
+  // MoruDesk: except a prompt the model has not answered yet, which it needs as written.
+  if (start > latestUser && (latestUser > 0 || (latestUser === 0 && previous))) {
+    const prompt = entries.slice(latestUser)
+    const unanswered = !prompt.some((entry) => entry.message.type === "assistant")
+    if (unanswered && prompt.reduce((sum, entry) => sum + size(entry), 0) <= keep.prompt) return latestUser
+  }
   if (start > 0) return start
 
   // Everything fits. Keep only the latest exchange rather than duplicating the whole conversation beside the summary.
-  const latestUser = entries.findLastIndex((entry) => entry.message.type === "user")
   if (latestUser > 0) return latestUser
 
   // One exchange, nothing older. Summarize it all and keep nothing, unless a previous summary already
@@ -1181,7 +1285,7 @@ export const recentUserMessages = (
   return sendable.slice(oldestToDrop(sendable, estimateMessage, keep))
 }
 
-const total = (estimate: Estimate) => estimate.measured + estimate.estimated
+export const total = (estimate: Estimate) => estimate.measured + estimate.estimated
 
 export const estimateContext = (context: SessionContext.Loaded) => total(estimatePrompt(context))
 
@@ -1299,6 +1403,26 @@ const estimateRequest = (request: Pick<LLMRequest, "system" | "tools" | "message
   request.system.reduce((sum, part) => sum + Token.estimate(part.text), 0) +
   request.tools.reduce((sum, tool) => sum + estimateTool(tool), 0) +
   request.messages.reduce((sum, message) => sum + estimateMessage(message), 0)
+
+/** Estimated tokens of the text in a request, with its reasoning and its media also given apart. */
+export const requestSize = (request: Pick<LLMRequest, "system" | "tools" | "messages">): ContextLimit.Sent => {
+  const parts = request.messages.flatMap((message): ReadonlyArray<ContentPart> => message.content)
+  const media = parts.reduce((sum, part) => sum + estimatePartMedia(part), 0)
+  return {
+    text: estimateRequest(request) - media,
+    reasoning: parts.reduce((sum, part) => sum + (part.type === "reasoning" ? estimatePart(part) : 0), 0),
+    media,
+  }
+}
+
+const estimatePartMedia = (part: ContentPart): number => {
+  if (part.type === "media") return estimatePart(part)
+  if (part.type !== "tool-result" || part.result.type !== "content") return 0
+  return part.result.value.reduce(
+    (sum, content) => sum + (content.type === "text" ? 0 : estimateMedia(content.mime, content.uri.length)),
+    0,
+  )
+}
 
 /** Only what providers receive; `metadata` and `native` stay local. */
 const estimateTool = (tool: ToolEntry): number => {
