@@ -439,8 +439,7 @@ class Doc(unittest.TestCase):
         bar, pie = [s.chart for slide in prs.slides for s in slide.shapes if s.has_chart]
         self.assertEqual(list(bar.plots[0].categories), ["서울", "부산"])
         self.assertEqual([(s.name, tuple(s.values)) for s in bar.series], [("매출", (1200.0, 800.0))])
-        self.assertIn("차트에서 뺌: 달성률", said)
-        self.assertNotIn("[알림]", said)
+        self.assertIn("[알림] 차트에서 뺌: 달성률", said)
         colors = [pie.series[0].points[i].format.fill.fore_color.rgb for i in range(2)]
         self.assertNotEqual(*colors)
 
@@ -450,6 +449,11 @@ class Doc(unittest.TestCase):
                              ({"제목": "가", "차트": {**good, "값": {"매출": ["1,200", 2]}}}, "숫자가 아닌"),
                              ({"제목": "가", "차트": {**good, "값": {"매출": [1]}}}, "개수를 맞춘다"),
                              ({"제목": "가", "차트": good, "표": [["가"], ["나"]]}, "슬라이드를 나눈다"),
+                             ({"제목": "가", "왼쪽": ["나"], "내용": ["다"]}, "함께 넣을 수 없습니다"),
+                             ({"구역": "가", "표": [["가"], ["나"]]}, '"내용" 과 "노트" 만'),
+                             ({"제목": "가", "차트": {"종류": "원", "이름": ["가"], "값": {"작년": [1], "올해": [2]}}}, "값 한 가지만"),
+                             ({"제목": "가", "차트": [["지점", "매출"], ["서울", "1,200"]]}, "숫자 열이 없습니다"),
+                             ({"제목": "가", "차트": [["서울", 1], ["부산", 2]]}, "첫 줄이 머리글"),
                              ({"제목": "가", "그림": "없음.png"}, "그림 파일이 없습니다")):
             with self.assertRaisesRegex(ValueError, words):
                 self.ppt(slide)
@@ -469,6 +473,149 @@ class Doc(unittest.TestCase):
         found, _ = quiet(self.mc.check, "손.pptx")
         for words in ("1번 슬라이드: '아주 긴 제목", "2번 슬라이드: 빈 칸이", "슬라이드 밖으로", "견본 글이 남아"):
             self.assertTrue(any(words in line for line in found), (words, found))
+
+    def test_file_names_windows_cannot_store(self):
+        for name, want in (("보고서: 최종안.docx", "보고서 - 최종안.docx"), ("9:30 회의?", "9_30 회의_.docx"), ("옛.doc", "옛.docx"), ("하위/가|나.docx", "가_나.docx"),
+                           ("CON.docx", "문서CON.docx"), ("", "문서.docx")):
+            self.assertEqual(self.mc._out(name, ".docx").name, want)
+        self.assertEqual(self.mc._out("실적: 4분기/보고서.docx", ".docx").parent.name, "실적 - 4분기")
+
+    def test_dates_times_and_missing_values_in_cells(self):
+        import datetime as dt, pandas as pd
+        text = self.mc._text
+        self.assertEqual([text(v) for v in (dt.time(9, 30), dt.datetime(2026, 1, 2, 13, 45), dt.date(2026, 1, 2), pd.Timestamp("2026-01-02"), pd.Period("2026-01"))],
+                         ["09:30", "2026-01-02 13:45", "2026-01-02", "2026-01-02", "2026-01"])
+        self.assertEqual([text(v) for v in (None, float("nan"), pd.NaT, pd.NA, float("inf"), 0.00001)], ["", "", "", "", "", "0.00001"])
+
+    def test_grouped_tables_keep_their_names_and_month_columns_are_amounts(self):
+        import pandas as pd
+        df = pd.DataFrame({"지점": ["서울", "부산", "서울"], "월": ["1월", "1월", "2월"], "매출": [1000, 2000, 3000]})
+        self.assertEqual(self.mc._table(df.groupby("지점")["매출"].sum()), [["지점", "매출"], ["부산", "2,000"], ["서울", "4,000"]])
+        pivot = df.pivot_table(index="지점", columns="월", values="매출", fill_value=0)
+        self.assertEqual(self.mc._table(pivot), [["지점", "1월", "2월"], ["부산", "2,000", "0"], ["서울", "1,000", "3,000"]])
+        self.assertEqual(self.mc._sides(self.mc._table(pivot)), ["left", "right", "right"])
+        self.assertEqual(self.mc._chart_data(pivot), ("bar", ["부산", "서울"], {"1월": [2000.0, 1000.0], "2월": [0.0, 3000.0]}))
+        rows = self.mc._table(df[df["매출"] > 1000])                              # 골라낸 줄의 번호는 열이 아니다
+        self.assertEqual(rows[0], ["지점", "월", "매출"])
+        for head, value, want in (("기준월", 202601, "202601"), ("월", 12, "12"), ("월", 12000, "12,000"), ("전월", 2000, "2,000"),
+                                  ("2024년", 1500, "1,500"), ("연도", 2026, "2026"), ("입사일", 20260102, "20260102"), ("paid", 1500, "1,500"), ("ID", 1500, "1500")):
+            self.assertEqual(self.mc._table([[head], [value]])[1][0], want, head)
+
+    def test_index_names_that_are_missing_or_taken(self):
+        import pandas as pd
+        two = pd.MultiIndex.from_tuples([("수도권", "강남"), ("수도권", "서초")])
+        self.assertEqual(self.mc._table(pd.DataFrame({"매출": [1, 2]}, index=two))[:2], [["구분", "구분 2", "매출"], ["수도권", "강남", "1"]])
+        self.assertEqual(self.mc._table(pd.DataFrame({"구분": ["가"], "매출": [1]}, index=["서울"])), [["구분 1", "구분", "매출"], ["서울", "가", "1"]])
+        taken = pd.DataFrame({"지점": ["다름"], "매출": [1]}, index=pd.MultiIndex.from_tuples([("영남", "부산")], names=["지역", "지점"]))
+        self.assertEqual(self.mc._table(taken), [["지역", "지점 2", "지점", "매출"], ["영남", "부산", "다름", "1"]])
+        df = pd.DataFrame({"지역": ["수도권", "수도권"], "지점": ["강남", "서초"], "매출": [1, 2]})
+        self.assertEqual(self.mc._chart_data(df.groupby(["지역", "지점"])["매출"].sum())[1], ["수도권 강남", "수도권 서초"])
+        self.assertEqual(self.mc._chart_data(pd.DataFrame({"분기": [1, 2], "매출": [10, 20]}))[1:], (["1", "2"], {"매출": [10.0, 20.0]}))
+
+    def test_total_rows(self):
+        for row in (["합계", "1"], ["월별 합계", ""], ["", "합계"], ["소계", ""], ["부서 계", ""], ["총 합계 (원)", ""], ["Total", ""]):
+            self.assertTrue(self.mc._total(row), row)
+        for row in (["회계", "1"], ["통계", "설계"], ["시스템 설계", ""], ["서울", "120"], ["계약", ""]):
+            self.assertFalse(self.mc._total(row), row)
+        _, said = self.word([[["순위", "지점", "매출"], [1, "강남", 10], [2, "판교", 20], ["", "합계", 30]],
+                             [["부서", "비목", "1월"], ["영업", "인건비", 1], ["", "운영비", 2], ["월별 합계", "", 3]]])
+        self.assertNotIn("[알림]", said)
+
+    def test_every_request_mark_is_counted(self):
+        _, said = self.word(["시행일 [확인 필요: 날짜], 담당 [확인 필요]", [["가", "나"], ["1", "[확인 필요: 금액]"]]])
+        self.assertIn("[확인 필요] 가 3곳", said)
+
+    def test_words_are_not_cut_in_narrow_columns(self):
+        months = [f"{i}월" for i in range(1, 13)]
+        rows = [["부서", "비목", *months, "합계"]] + [["경영지원팀", "인건비", *[21800 + i for i in range(12)], 346280]] * 5 + [["월별 합계", "", *[121800] * 12, 1346280]]
+        doc, said = self.word([rows], landscape=True)
+        self.assertNotIn("[알림]", said)
+        table = doc.tables[0]
+        size = table.cell(1, 0).paragraphs[0].runs[0].font.size.pt
+        for c, column in enumerate(table.columns):
+            for r in range(len(table.rows)):
+                for word in table.cell(r, c).text.split():
+                    self.assertLessEqual(self.mc._width(word, size) + 10.8, column.width.pt, word)
+        _, said = self.word([rows])
+        self.assertIn("landscape=True", said)
+        self.assertNotIn("고칠 것 없음", said)                                     # 알림을 찍고 바로 끝났다고 하지 않는다
+        self.assertIn("고칠 것 없음", self.word("본문")[1])
+
+    def test_a_long_address_does_not_squeeze_the_other_columns(self):
+        doc, said = self.word([[["번호", "자료 이름", "주소", "담당"], [1, "사용 설명서", "https://example.com/" + "a" * 90, "김영업"]]])
+        self.assertNotIn("[알림]", said)
+        cell = doc.tables[0].cell(0, 0)
+        self.assertEqual(cell.paragraphs[0].runs[0].font.size.pt, 10)
+        self.assertGreaterEqual(cell.width.pt, 30.8)
+
+    def test_three_levels_of_lists(self):
+        from docx.shared import Mm
+        doc, _ = self.word("- 하나\n  - 둘\n    - 셋\n\n본문\n  1. 표지\n    가. 색\n  2. 조사")
+        self.assertEqual([p.style.name for p in doc.paragraphs[1:4]], ["List Bullet", "List Bullet 2", "List Bullet 3"])
+        self.assertEqual([round(p.paragraph_format.left_indent.mm) for p in doc.paragraphs[5:8]], [7, 13, 7])
+        doc, _ = self.word("제3조(취득) ① 신청서를 낸다.\n② 결재한다.\n# 절차\n① 접수\n② 검토\n  - 가. 서류")
+        body = doc.paragraphs[1:]
+        self.assertEqual([p.paragraph_format.left_indent and round(p.paragraph_format.left_indent.mm) for p in body], [None, None, None, 7, 7, 13])
+        self.assertEqual(body[-1].text, "가.\t서류")
+
+    def test_two_columns_and_text_beside_a_chart_also_go_on(self):
+        text = "시범 운영의 목적은 출퇴근 부담을 줄이고 집중 업무 시간을 늘리는 데 있었다고 부서마다 답하였다."
+        items = [f"{i} {text}" for i in range(12)]
+        prs, said = self.ppt({"제목": "두 단", "왼쪽": ["**지금**", *items], "오른쪽": ["짧게"]}, {"제목": "차트", "차트": {"이름": ["가"], "값": [1]}, "내용": items},
+                             {"제목": "표", "표": [["가"], ["1"]], "내용": items})
+        self.assertNotIn("[알림]", said)
+        for title in ("두 단", "차트", "표"):
+            body = " ".join(s.text_frame.text for slide in prs.slides if slide.shapes.title.text.startswith(title + " (") for s in slide.shapes if s.has_text_frame)
+            self.assertTrue(all(f"{i} 시범" in body for i in range(12)), title)
+            if title == "두 단":                                                 # 소제목은 다음 장에도 따라간다
+                self.assertGreater(body.count("지금"), 1)
+
+    def test_overlapping_text_is_reported(self):
+        from pptx.util import Inches
+        prs = self.mc.new_ppt()
+        s = prs.slides.add_slide(prs.slide_layouts[1])
+        s.shapes.title.text, body = "제목", s.placeholders[1]
+        body.text_frame.text = "첫 줄\n둘째 줄\n셋째 줄"
+        body.left, body.width, body.height = Inches(1), Inches(5), Inches(4)      # top 을 주지 않으면 0 이 된다
+        prs.save("겹침.pptx")
+        found, said = quiet(self.mc.check, "겹침.pptx")
+        self.assertIn("겹칩니다", said)
+        body.top = Inches(1.6)
+        prs.save("겹침.pptx")
+        found, said = quiet(self.mc.check, "겹침.pptx")
+        self.assertEqual((found, "고칠 것 없음" in said), ([], True))
+
+    def test_tables_made_by_hand_are_measured_and_labels_on_charts_are_fine(self):
+        from pptx.util import Inches, Pt
+        prs = self.mc.new_ppt()
+        s = prs.slides.add_slide(prs.slide_layouts[5])
+        s.shapes.title.text = "표"
+        table = s.shapes.add_table(25, 2, Inches(0.6), Inches(1.6), Inches(12), Inches(5)).table      # 18pt 25줄은 5인치에 들어가지 않는다
+        for row in table.rows:
+            row.cells[0].text, row.cells[1].text = "가", "나"
+        prs.save("표.pptx")
+        self.assertIn("슬라이드 밖으로", quiet(self.mc.check, "표.pptx")[1])
+        deck, _ = self.ppt({"제목": "차트", "차트": {"이름": ["가"], "값": [1]}})
+        box = deck.slides[1].shapes.add_textbox(Inches(9), Inches(1.7), Inches(2), Inches(0.4))
+        box.text_frame.text = "단위: 원"
+        deck.save("차트.pptx")
+        self.assertIn("고칠 것 없음", quiet(self.mc.check, "차트.pptx")[1])
+
+    def test_ordinary_sentences_are_not_taken_for_sample_text(self):
+        for text in ("비밀번호를 입력하세요.", "검색창에 내용을 입력하고 확인을 누릅니다."):
+            self.assertNotIn("[알림]", self.word(text)[1])
+        for text in ("제목을 입력하세요", "클릭하여 제목 추가", "텍스트를 입력하십시오."):
+            self.assertIn("견본 글", self.word(text)[1])
+
+    def test_awkward_text_does_not_stop_it(self):
+        prs, _ = self.ppt({"제목": "가\x0b나 " + "긴 제목 " * 60, "내용": ["하나", None, 3]}, {"제목": "차트", "차트": [["지점", "매출"], ["서울", 1]]},
+                          {"제목": "차트", "차트": {"종류": "막대그래프", "이름": ["가"], "값": [1]}})
+        self.assertEqual(prs.slides[1].placeholders[1].text_frame.text, "하나\n3")
+        self.assertEqual(len([s for slide in prs.slides for s in slide.shapes if s.has_chart]), 2)
+        path, _ = quiet(self.mc.ppt, "표지없이", None, None, [("제목", ["가"])])
+        self.assertTrue(path.is_file())
+        doc, _ = self.word([None, "`코드` 와 [누리집](https://example.com)", 5])
+        self.assertEqual([p.text for p in doc.paragraphs[1:]], ["코드 와 누리집 (https://example.com)", "5"])
 
     def test_skill_examples_run_without_notices(self):
         for skill in ("office-docx", "office-pptx"):
