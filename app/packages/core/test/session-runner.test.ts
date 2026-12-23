@@ -3768,7 +3768,7 @@ describe("SessionRunnerLLM", () => {
 
   scenario("fits serialized compaction history by omitting oldest exchanges", function* (s) {
     const service = yield* SessionCompaction.Service
-    yield* service.transform((editor) => editor.configure({ buffer: 3_000 }))
+    yield* service.transform((editor) => editor.configure({ buffer: 3_000, keep: 15_000 }))
     s.currentModel = testModel("large-history", { context: 1_000_000, output: 32_000 })
     yield* s.llm.push(...Array.from({ length: 16 }, (_, index) => TestLLM.text(`Answer ${index}`, `answer-${index}`)))
     yield* Effect.forEach(
@@ -3868,6 +3868,9 @@ describe("SessionRunnerLLM", () => {
 
   scenario("automatically compacts into a completed summary and retained recent turn", function* (s) {
     const store = yield* SessionStore.Service
+    // The default share of this 4,000-token window is smaller than one of these prompts.
+    const compaction = yield* SessionCompaction.Service
+    yield* compaction.transform((editor) => editor.configure({ keep: 15_000 }))
     yield* s.llm.push(TestLLM.textWithUsage("Earlier answer", "text-first", 3_950))
     yield* s.runPrompt("Earlier question ".repeat(180))
 
@@ -3921,7 +3924,9 @@ describe("SessionRunnerLLM", () => {
 
     expect(s.requests).toHaveLength(2)
     expect(userTexts(s.requests[0])[0]).toContain("<summary>\n## Objective\n- Preserve the task\n</summary>")
-    expect(userTexts(s.requests[0])[0]).toContain("Recent exact request")
+    // The provider counted this conversation at several times its characters, which leaves its window no room for the
+    // text kept from the first compaction. The newest prompt is kept beside the summary instead.
+    expect(userTexts(s.requests[0])[1]).toContain("[1 older exchange omitted]")
     expect(userTexts(s.requests[0]).at(-1)).toBe(SessionCompaction.buildPrompt(true))
     expect((yield* store.context(sessionID))[0]).toMatchObject({
       type: "compaction",
