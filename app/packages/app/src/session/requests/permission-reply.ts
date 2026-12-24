@@ -1,6 +1,7 @@
-import { createEffect, on, untrack } from "solid-js"
+import { createEffect, on, onCleanup, untrack } from "solid-js"
 import type { ActiveComposerAdapter } from "@/composer/adapter"
 import { useLanguage } from "@/runtime/i18n/language"
+import { showToast } from "@/shell/notifications/toast"
 import type { SessionRequestModel } from "./model"
 import { readPermissionAnswer } from "./permission-answer"
 
@@ -27,6 +28,12 @@ export function createPermissionReply(input: {
   let begun = false
   // A message is on its way once the turn it declined has stopped.
   let sending = false
+  // Another conversation is open now. The composer's agent, model and comments are that one's, so a message that still
+  // waits must not go out with them: it stays in this session's composer.
+  let left = false
+  onCleanup(() => {
+    left = true
+  })
 
   // Declining stops the turn, and the server leaves a message that comes before the stop waiting. One for a subagent's
   // request goes to this session, which works on. False when the decline did not go through.
@@ -36,9 +43,18 @@ export function createPermissionReply(input: {
     const busy = () => pending() || (request.sessionID === input.sessionID && input.working())
 
     sending = true
-    while (busy() && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 50))
+    while (!left && busy() && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 50))
 
     sending = false
+
+    if (left) {
+      showToast({
+        title: language.t("multicode.permission.unsent"),
+        description: language.t("multicode.permission.unsent.description"),
+      })
+
+      return false
+    }
 
     return !pending()
   }

@@ -23,6 +23,8 @@ describe("readPermissionAnswer", () => {
       "해줘",
       "해도 돼요",
       "이렇게 해도 돼",
+      "해도 괜찮아요",
+      "진행해도 괜찮아",
       "그렇게 해주세요",
       "네",
       "넵!",
@@ -86,6 +88,9 @@ describe("readPermissionAnswer", () => {
 
   test("never approves a message that says more than yes", () => {
     const messages = [
+      "괜찮아요",
+      "괜찮습니다",
+      "아니 괜찮아",
       "승인?",
       "이거 해도 돼?",
       "승인하면 어떻게 돼",

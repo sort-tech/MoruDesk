@@ -214,8 +214,10 @@ export const dict = {
   "multicode.gateway.key": "API 키",
   "multicode.gateway.key.placeholder": "API 키를 입력하세요",
   "multicode.gateway.key.saved": "저장된 키가 있습니다. 바꿀 때만 새 키를 입력하세요.",
-  "multicode.gateway.key.config": "설정 파일에 키가 있습니다 (예: install.cmd 가 넣은 환경변수 LITELLM_API_KEY). 바꿀 때만 새 키를 입력하세요.",
-  "multicode.gateway.key.hint": "키는 MoruDesk 자격 증명 저장소에 보관되고, 이미지·영상·음성 도구도 같은 키를 쓰도록 전역 설정 파일의 media 도구 항목에도 저장됩니다.",
+  "multicode.gateway.key.config":
+    "설정 파일에 키가 있습니다 (예: install.cmd 가 넣은 환경변수 LITELLM_API_KEY). 바꿀 때만 새 키를 입력하세요.",
+  "multicode.gateway.key.hint":
+    "키는 MoruDesk 자격 증명 저장소에 보관되고, 이미지·영상·음성 도구도 같은 키를 쓰도록 전역 설정 파일의 media 도구 항목에도 저장됩니다.",
   "multicode.gateway.saved": "게이트웨이 설정을 저장했습니다",
   "multicode.gateway.missing": "전역 설정에 {{provider}} 프로바이더가 아직 없습니다. 저장하면 주소가 추가됩니다.",
   "multicode.memory.title": "지침과 기억",
@@ -227,9 +229,11 @@ export const dict = {
   "multicode.memory.instructions.saved": "지침을 저장했습니다",
   "multicode.memory.memories": "기억",
   "multicode.memory.enabled.title": "대화가 바뀌어도 기억하기",
-  "multicode.memory.enabled.description": "대화에서 \"기억해\"라고 하면 여기에 쌓이고, \"이 폴더에서는\"이라고 하면 그 폴더에서만 씁니다. 끄면 사용하지도 저장하지도 않으며, 이미 있는 내용은 그대로 남습니다.",
+  "multicode.memory.enabled.description":
+    '대화에서 "기억해"라고 하면 여기에 쌓이고, "이 폴더에서는"이라고 하면 그 폴더에서만 씁니다. 끄면 사용하지도 저장하지도 않으며, 이미 있는 내용은 그대로 남습니다.',
   "multicode.memory.auto.title": "말하지 않아도 알아서 기억하기",
-  "multicode.memory.auto.description": "하는 일이나 좋아하는 방식처럼 다음에도 쓸 만한 말을 하면 스스로 기억합니다. 그때마다 대화에 \"알아서 기억함\"이라고 표시되고, 바로 취소할 수 있습니다.",
+  "multicode.memory.auto.description":
+    '하는 일이나 좋아하는 방식처럼 다음에도 쓸 만한 말을 하면 스스로 기억합니다. 그때마다 대화에 "알아서 기억함"이라고 표시되고, 바로 취소할 수 있습니다.',
   "multicode.memory.all": "모든 대화",
   "multicode.memory.all.description": "어느 폴더에서 일하든 사용",
   "multicode.memory.detail": "자세한 내용",
@@ -242,11 +246,13 @@ export const dict = {
   "multicode.memory.gone": "이미 바뀌었거나 삭제된 기억입니다.",
   "multicode.memory.changed": "그 사이 다른 곳에서 파일이 바뀌었습니다. 다시 저장하면 지금 쓴 내용으로 바뀝니다.",
   "multicode.memory.base.title": "기본 지침",
-  "multicode.memory.base.description": "MoruDesk 가 관리하며 업데이트할 때마다 새로 바뀌므로 여기서는 볼 수만 있습니다.",
+  "multicode.memory.base.description":
+    "MoruDesk 가 관리하며 업데이트할 때마다 새로 바뀌므로 여기서는 볼 수만 있습니다.",
   "multicode.memory.base.show": "보기",
   "multicode.memory.base.hide": "숨기기",
   "multicode.media.title": "이미지·영상·음성",
-  "multicode.media.description": "게이트웨이의 이미지·영상·음성 모델을 /image, /video, /voice 명령에 연결합니다. 주소와 API 키는 위의 LiteLLM 게이트웨이 것을 같이 씁니다.",
+  "multicode.media.description":
+    "게이트웨이의 이미지·영상·음성 모델을 /image, /video, /voice 명령에 연결합니다. 주소와 API 키는 위의 LiteLLM 게이트웨이 것을 같이 씁니다.",
   "multicode.media.image": "이미지 모델",
   "multicode.media.video": "영상 모델",
   "multicode.media.speech": "음성 모델",
@@ -255,9 +261,11 @@ export const dict = {
   "multicode.media.voice.male": "남성 {{n}}",
   "multicode.media.key.shared": "위의 게이트웨이 API 키를 같이 씁니다.",
   "multicode.media.auto": "자동 (게이트웨이에서 고름)",
-  "multicode.media.key.none": "아직 키가 연결되지 않았습니다. 위의 LiteLLM 게이트웨이에서 API 키를 한 번 저장하면 여기에도 같이 연결됩니다.",
+  "multicode.media.key.none":
+    "아직 키가 연결되지 않았습니다. 위의 LiteLLM 게이트웨이에서 API 키를 한 번 저장하면 여기에도 같이 연결됩니다.",
   "multicode.media.saved": "이미지·영상·음성 설정을 저장했습니다",
-  "multicode.media.missing": "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MoruDesk 설치 스크립트를 실행하면 추가됩니다.",
+  "multicode.media.missing":
+    "이미지·영상·음성 도구(media)가 설치되어 있지 않습니다. MoruDesk 설치 스크립트를 실행하면 추가됩니다.",
   "multicode.composer.image": "이미지 만들기",
   "multicode.permission.requester": "“{{title}}” 서브에이전트가 요청",
   "multicode.permission.open": "열기",
@@ -334,6 +342,9 @@ export const dict = {
   "multicode.permission.runs": "실행할 내용 전체",
   "multicode.permission.savesAll": "이 동작 전부",
   "multicode.permission.typed": "입력창에 “승인”이나 “하지마”라고 답해도 됩니다.",
+  "multicode.permission.unsent": "메시지를 보내지 않았어요",
+  "multicode.permission.unsent.description":
+    "작업이 멈추기 전에 다른 대화로 옮겼어요. 쓴 메시지는 그 대화의 입력창에 남아 있어요.",
   "multicode.permission.placeholder": "“승인” 또는 “하지마”라고 답하거나, 원하는 방법을 적어 주세요",
   "multicode.mode.title": "모드 선택",
   "multicode.mode.manual": "수동",
@@ -342,8 +353,10 @@ export const dict = {
   "multicode.mode.plan": "계획",
   "multicode.mode.heading": "권한 모드",
   "multicode.mode.manual.description": "파일 읽기·검색만 바로 하고, 파일 편집과 명령 실행은 매번 확인을 받습니다",
-  "multicode.mode.acceptEdits.description": "프로젝트 안 파일 만들기·수정은 바로 하고, 파일 삭제와 명령 실행은 확인을 받습니다",
-  "multicode.mode.auto.description": "대부분 바로 실행합니다. 설치·옮기기, git push, 프로젝트 밖 파일과 시키지 않은 삭제는 확인을 받습니다",
+  "multicode.mode.acceptEdits.description":
+    "프로젝트 안 파일 만들기·수정은 바로 하고, 파일 삭제와 명령 실행은 확인을 받습니다",
+  "multicode.mode.auto.description":
+    "대부분 바로 실행합니다. 설치·옮기기, git push, 프로젝트 밖 파일과 시키지 않은 삭제는 확인을 받습니다",
   "multicode.mode.plan.description": "파일을 바꾸지 않고 읽어 보기만 한 뒤 계획을 제시합니다",
   "multicode.effort.default": "기본",
   "multicode.effort.none": "없음",
@@ -372,11 +385,14 @@ export const dict = {
   "multicode.problem.settings": "연결 설정 열기",
   "multicode.connect.notice": "AI 모델이 아직 연결되지 않았습니다. API 키를 넣으면 바로 쓸 수 있습니다.",
   "morudesk.browserControl.title": "내 크롬·Edge 제어",
-  "morudesk.browserControl.off": "AI가 이 PC의 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 합니다. 읽은 페이지의 내용은 모델 서버로 보내집니다.",
-  "morudesk.browserControl.offline": "이 PC에서는 설치에 필요한 사이트에 접속되지 않습니다. 인터넷이 연결되었을 때 설치할 수 있습니다.",
+  "morudesk.browserControl.off":
+    "AI가 이 PC의 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 합니다. 읽은 페이지의 내용은 모델 서버로 보내집니다.",
+  "morudesk.browserControl.offline":
+    "이 PC에서는 설치에 필요한 사이트에 접속되지 않습니다. 인터넷이 연결되었을 때 설치할 수 있습니다.",
   "morudesk.browserControl.extension": "설치되어 있지만 브라우저에 browse 확장이 없습니다.",
   "morudesk.browserControl.installing": "설치하고 있습니다…",
-  "morudesk.browserControl.adding": "브라우저에 열린 페이지에서 browse 확장을 추가해 주세요. (Chrome에 추가 → 확장 프로그램 추가)",
+  "morudesk.browserControl.adding":
+    "브라우저에 열린 페이지에서 browse 확장을 추가해 주세요. (Chrome에 추가 → 확장 프로그램 추가)",
   "morudesk.browserControl.failed": "설치하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.",
   "morudesk.browserControl.install": "설치",
   "morudesk.browserControl.connect": "확장 연결",
@@ -648,7 +664,8 @@ export const dict = {
   "settings.permissions.tool.browse_select.description": "웹페이지의 목록에서 고르기",
   "settings.permissions.tool.browse_drag.description": "웹페이지에서 끌어서 옮기기",
   "settings.permissions.tool.browse_eval.description": "웹페이지에서 스크립트 실행",
-  "settings.permissions.tool.browse_execute.description": "브라우저를 움직이는 스크립트 실행 (열기, 읽기, 클릭, 입력, 제출)",
+  "settings.permissions.tool.browse_execute.description":
+    "브라우저를 움직이는 스크립트 실행 (열기, 읽기, 클릭, 입력, 제출)",
   "settings.permissions.tool.browse_dialog.description": "웹페이지가 띄운 확인 창에 답하기",
   "settings.permissions.tool.browse_upload.description": "이 PC의 파일을 웹페이지에 첨부",
   "settings.permissions.tool.browse_webmcp.description": "웹페이지가 제공하는 도구 사용",
@@ -1375,8 +1392,7 @@ export const dict = {
   "home.sessions.load.failed": "세션을 불러올 수 없습니다",
   "home.sessions.load.timeout": "서버 응답 시간이 초과되었습니다",
   "tips.browse.title": "브라우저 제어",
-  "tips.browse.description":
-    "MoruDesk가 내 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 대신합니다.",
+  "tips.browse.description": "MoruDesk가 내 크롬이나 Edge에서 로그인된 상태 그대로 웹 작업을 대신합니다.",
   "tips.browse.install": "설치 방법",
   "tips.hex.title": "음성으로 입력하기",
   "tips.hex.description":
