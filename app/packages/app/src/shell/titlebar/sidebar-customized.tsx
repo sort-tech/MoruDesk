@@ -562,7 +562,11 @@ export function SidebarCustomized(props: {
   }
 
   function GroupHeader(headerProps: { groupKey: string }) {
-    return <Show when={groupByKey().get(headerProps.groupKey)}>{(group) => <GroupHeaderView group={group()} />}</Show>
+    // A tab opened in a transition has its group only inside that transition. A project update that lands meanwhile
+    // recomputes this header without the group, so it keeps the last one until `plans` drops the header.
+    const group = createMemo<SidebarGroup<Row> | undefined>((last) => groupByKey().get(headerProps.groupKey) ?? last)
+
+    return <Show when={group()}>{(value) => <GroupHeaderView group={value()} />}</Show>
   }
 
   function GroupHeaderView(headerProps: { group: SidebarGroup<Row> }) {
