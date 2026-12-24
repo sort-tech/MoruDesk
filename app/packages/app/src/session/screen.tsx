@@ -42,6 +42,7 @@ import { Icon } from "@opencode/ui/icon"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { createSessionTimelineInteraction } from "./timeline/interaction"
 import { createTimelineSearchController } from "./timeline/search-controller"
+import { SessionPermissionCard } from "./requests/session-permission-card"
 import { TimelineSearchBar } from "./timeline/search-bar"
 import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
 import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
@@ -328,7 +329,11 @@ function SessionScreenContent(props: {
             session={source}
             view={own()}
             screen={props.screen}
-            background={composer.requests.background}
+            // MoruDesk: a command that waits for approval has not started, so there is nothing to move yet.
+            background={{
+              ...composer.requests.background,
+              blocking: () => (composer.requests.permissionRequest() ? [] : composer.requests.background.blocking()),
+            }}
             actions={actions}
             scroll={timeline.scroll}
             onResumeScroll={timeline.actions.resume}
@@ -370,6 +375,25 @@ function SessionScreenContent(props: {
             search={
               <Show when={active()}>
                 <TimelineSearchBar controller={timelineSearch} />
+              </Show>
+            }
+            request={
+              <Show when={active() && composer.requests.permissionRequest()?.id} keyed>
+                {(_id) => (
+                  <Show when={composer.requests.permissionRequest()}>
+                    {(request) => (
+                      <SessionPermissionCard
+                        request={request()}
+                        responding={composer.requests.permissionResponding()}
+                        answerable={!source.data.parentID() && !composer.requests.blocked()}
+                        onDecide={(response) => {
+                          timeline.actions.resume()
+                          composer.requests.decide(response)
+                        }}
+                      />
+                    )}
+                  </Show>
+                )}
               </Show>
             }
           />

@@ -47,6 +47,8 @@ import { eventually } from "./lib/eventually"
 import { registerToolPlugin } from "./lib/tool"
 
 const e2e = testEffect(Layer.empty)
+// Commands run from Code Mode programs only with this flag.
+const codeModeE2E = testEffect(Layer.succeed(Flag.Overrides, "full_codemode"))
 
 const pluginSupervisor = makeLocationNode({
   name: "test/session-permission-decline-plugins",
@@ -243,6 +245,26 @@ describe("declining a permission", () => {
       yield* h.sessions.wait(h.parent.id)
 
       expect(yield* h.llm.requests()).toHaveLength(1)
+    }),
+  )
+
+  // MoruDesk: the model runs commands from a Code Mode program, whose errors it can catch and read.
+  codeModeE2E.live("ends a program that would catch the decline and go on", () =>
+    Effect.gen(function* () {
+      const h = yield* harness()
+      const code = `try { await tools.shell({ command: "printf declined" }) } catch {}
+return await tools.shell({ command: "printf again" })`
+      yield* h.llm.push(TestLLM.toolCall("call-decline", "execute", { code }))
+      yield* decline(h)
+
+      expect(yield* h.llm.requests()).toHaveLength(1)
+      expect(yield* row(h)).toMatchObject({ suspended: null, outcome: "interrupted" })
+      const permission = yield* Permission.Service.pipe(Effect.provide(h.services))
+      expect(yield* permission.forSession(h.parent.id)).toEqual([])
+      // What the user says instead starts the next turn.
+      yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Do this instead" })
+      yield* h.sessions.wait(h.parent.id)
+      expect(yield* h.llm.requests()).toHaveLength(2)
     }),
   )
 })

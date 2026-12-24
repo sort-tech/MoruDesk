@@ -1298,6 +1298,50 @@ test("keeps one dropzone while a file drag crosses the composer, and none for a 
   await expect(dropzone).toHaveAttribute("data-visible", "true")
 })
 
+test("the add menu says what each entry does, files first, and opens it", async ({ page }) => {
+  const { editor } = await openSession(page, { name: "ComposerAddMenu" })
+  const composer = page.locator('[data-component="composer"]')
+  const add = composer.getByRole("button", { name: "Add images and files" })
+  const items = page.getByRole("menuitem")
+
+  await add.click()
+  await expect(items).toHaveText([
+    /^Images and files.*from this computer/,
+    /^Context.*a file here or a past session.*@$/,
+    /^Commands.*a saved task or an app feature.*\/$/,
+    /^Shell command.*without the AI.*!$/,
+  ])
+  await items.filter({ hasText: "Commands" }).click()
+  await expect(page.locator('[data-suggestion-id="model.choose"]')).toBeVisible()
+  await page.keyboard.press("Escape")
+  await editor.fill("")
+
+  await add.click()
+  await items.filter({ hasText: "Context" }).click()
+  await expect(editor).toHaveText("@")
+  await page.keyboard.press("Escape")
+  await editor.fill("")
+
+  await add.click()
+  const chooser = page.waitForEvent("filechooser")
+  await items.filter({ hasText: "Images and files" }).click()
+  await chooser
+
+  await add.click()
+  await items.filter({ hasText: "Shell command" }).click()
+  await expect(composer.getByText("Enter shell command…")).toBeVisible()
+  await expect(editor).toBeFocused()
+  await editor.press("Escape")
+
+  // The same by keyboard, where the menu itself returns the focus.
+  await add.press("Enter")
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await expect(composer.getByText("Enter shell command…")).toBeVisible()
+  await expect(editor).toBeFocused()
+})
+
 test("keeps a narrow session composer contained when invoking a built-in", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 600 })
   const { editor } = await openSession(page, { name: "ComposerCommand", provider: NO_PROVIDER })

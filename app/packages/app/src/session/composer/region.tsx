@@ -354,6 +354,17 @@ export function createActiveSessionRegion(input: {
 
       if (input.timeline.follow.following() || !(scroll.overflow && scroll.jump)) input.timeline.actions.resume()
     },
+    // MoruDesk: whether the permission request at the end of the conversation was on screen. Goes there if not.
+    // Its buttons are its last line, so with them clear of the composer the reader has reached all of it.
+    showRequest: () => {
+      const buttons = document.querySelector('[data-slot="permission-footer-actions"]')?.getBoundingClientRect()
+      const composer = promptRef?.getBoundingClientRect()
+
+      if (buttons && composer && buttons.height > 0 && buttons.top >= 0 && buttons.bottom <= composer.top) return true
+      input.timeline.actions.resume()
+
+      return false
+    },
     openParent,
     focusPrompt: () => focusPrompt(),
     setPromptRef: (element: HTMLDivElement) => {

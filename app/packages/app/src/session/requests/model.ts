@@ -158,12 +158,14 @@ export function createSessionRequestModel() {
     )
   })
 
+  // MoruDesk: a permission request is a card in the conversation that the composer can answer, so unlike the docks it
+  // leaves the composer in place.
   const blocked = createMemo(() => {
     const id = params.id
 
     if (!id) return false
 
-    return !!permissionRequest() || !!questionRequest() || !!elicitationRequest() || !!websearch.request()
+    return !!questionRequest() || !!elicitationRequest() || !!websearch.request()
   })
 
   const primary = () => {

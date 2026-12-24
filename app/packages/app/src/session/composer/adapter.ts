@@ -15,6 +15,7 @@ export function createActiveComposerAdapter(input: {
   setEditor: (element: HTMLDivElement) => void
   background: NonNullable<ComposerSession["background"]>
   takeBack: () => Promise<void>
+  answer: ActiveComposerAdapter["answer"]
 }) {
   const id = input.sessionID
 
@@ -43,6 +44,7 @@ export function createActiveComposerAdapter(input: {
         : undefined,
     submitted: input.submitted,
     setEditor: input.setEditor,
+    answer: input.answer,
     session: () => ({
       id,
       directory: location().directory,

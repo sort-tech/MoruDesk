@@ -26,6 +26,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
 import { children, Show, type ComponentProps, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useLanguage } from "@/runtime/i18n/language"
+import { SessionPermissionCard } from "@/session/requests/session-permission-card"
 import type { WebSearchRequestModel } from "./requests/websearch"
 
 const modelReady = Object.assign(() => true, { promise: undefined }) satisfies ModelSelection["ready"]
@@ -248,13 +249,7 @@ function SessionSurfaceState(props: SessionPreviewProps & { onReset: () => void 
           setState("activity", `Web search selection (local only): ${value}`)
         },
       } satisfies WebSearchRequestModel,
-      permissionRequest: () => (state.request?.type === "permission" ? state.request.value : undefined),
-      permissionResponding: () => false,
-      decide: (response) => {
-        setState("request", undefined)
-        setState("activity", `Permission response: ${response}`)
-      },
-      blocked: () => state.request !== undefined,
+      blocked: () => state.request !== undefined && state.request.type !== "permission",
     },
     centered: () => true,
     onResponseSubmit: () => {
@@ -299,6 +294,21 @@ function SessionSurfaceState(props: SessionPreviewProps & { onReset: () => void 
                         shellToolDefaultOpen
                         class="mx-auto w-full max-w-[840px]"
                       />
+                      <Show when={state.request?.type === "permission" && state.request.value}>
+                        {(request) => (
+                          <div class="mx-auto w-full max-w-[840px] px-4 md:px-6">
+                            <SessionPermissionCard
+                              request={request()}
+                              responding={false}
+                              answerable={!props.child}
+                              onDecide={(response) => {
+                                setState("request", undefined)
+                                setState("activity", `Permission response: ${response}`)
+                              }}
+                            />
+                          </div>
+                        )}
+                      </Show>
                     </div>
                   </div>
                   <SessionComposerRegion

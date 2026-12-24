@@ -794,6 +794,18 @@ export function createTimelineVirtualizer(input: Input) {
     return true
   }
 
+  // MoruDesk: a request that opens in the tail grows it with no row resizing, so a view at the end follows it here.
+  createEffect(
+    on(
+      tailSize,
+      () =>
+        queueMicrotask(() => {
+          if (virtualContent?.isConnected && !untrack(coldHidden)) pinColdBottom()
+        }),
+      { defer: true },
+    ),
+  )
+
   const pendingMeasurements = () => {
     const items = virtualizer.getVirtualItems()
 
