@@ -165,7 +165,7 @@ export function deployConfig(source: string, target: string, now = new Date()): 
   }
 
   if (separating && existsSync(user)) {
-    const text = readFileSync(user, "utf8")
+    const text = decodeText(readFileSync(user))
     const own = ownInstructions(text, contents.get(INSTRUCTIONS)!.toString("utf8"))
 
     if (
@@ -192,6 +192,19 @@ export function deployConfig(source: string, target: string, now = new Date()): 
   }
 
   return plan.actions
+}
+
+// Notepad may have saved it as CP949 ("euc-kr" here) or UTF-16. As in util/src/text-encoding.ts, which the main process
+// cannot import.
+function decodeText(bytes: Buffer) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes)
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes)
+  for (const encoding of ["utf-8", "euc-kr"]) {
+    try {
+      return new TextDecoder(encoding, { fatal: true }).decode(bytes)
+    } catch {}
+  }
+  return bytes.toString("utf8")
 }
 
 type Json = Record<string, unknown>

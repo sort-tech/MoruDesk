@@ -4,6 +4,7 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import { containsDirectory } from "@opencode/util/path"
+import { TextEncoding } from "@opencode/util/text-encoding"
 import path from "path"
 import { Effect, FiberMap, PlatformError, PubSub, Result, Semaphore, Stream } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -16,8 +17,6 @@ import { MoruDeskInstructions } from "../../instructions/morudesk.js"
 import { Location } from "../../location.js"
 import { Memory } from "../../memory.js"
 import { SessionInstructions } from "../../session/instructions.js"
-
-const decoder = new TextDecoder()
 
 type Loaded =
   | { readonly type: "available"; readonly files: InstructionDiscovery.File[] }
@@ -316,7 +315,7 @@ const readHostFile = Effect.fn("ConfigInstructionPlugin.readHostFile")(function*
   )
   if (Result.isFailure(bytes)) return isMissingOrDenied(bytes.failure) ? undefined : Instructions.unavailable
   if (bytes.success.byteLength > SessionInstructions.MAX_BYTES) return undefined
-  return new InstructionDiscovery.File({ path: filepath, content: decoder.decode(bytes.success) })
+  return new InstructionDiscovery.File({ path: filepath, content: TextEncoding.decode(bytes.success).text })
 })
 
 function isMissingOrDenied(error: PlatformError.PlatformError) {

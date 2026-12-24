@@ -5,6 +5,7 @@ import { Context, Effect, Layer, Option, Ref, Result, Schema } from "effect"
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { FSUtil } from "@opencode/util/fs-util"
 import { comparablePathKey, containsDirectory, sameDirectory } from "@opencode/util/path"
+import { TextEncoding } from "@opencode/util/text-encoding"
 import { Bus } from "../bus.js"
 import { Database } from "../database/database.js"
 import { Environment } from "../environment/index.js"
@@ -21,7 +22,6 @@ import { SessionSchema } from "./schema.js"
 
 // Guidance belongs in context; a file this large is not guidance, so it is skipped instead of crowding out history.
 export const MAX_BYTES = 512 * 1024
-const decoder = new TextDecoder()
 
 const InjectedMetadata = Schema.Struct({
   instruction: Schema.Struct({ paths: Schema.Array(Schema.String) }),
@@ -70,7 +70,7 @@ export const readFile = (
           if (file.success.info.size > MAX_BYTES || file.success.bytes.byteLength > MAX_BYTES) return undefined
           return new InstructionDiscovery.File({
             path: displayPath,
-            content: decoder.decode(file.success.bytes),
+            content: TextEncoding.decode(file.success.bytes).text,
           })
         }),
       )

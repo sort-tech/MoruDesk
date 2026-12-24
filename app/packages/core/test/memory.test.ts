@@ -75,6 +75,46 @@ describe("Memory", () => {
     }),
   )
 
+  it.live("reads a file saved as CP949 or UTF-16, and keeps every line when it writes it", () =>
+    Effect.gen(function* () {
+      const file = Memory.file((yield* Global.Service).config, null)
+      const put = (bytes: Uint8Array) => Effect.promise(() => fs.writeFile(file, bytes))
+      const utf16 = (value: string, mark = "\uFEFF") => Buffer.from(mark + value, "utf16le")
+      // "- 서울 보고\r\n" as CP949, which Bun cannot write.
+      const cp949 = Uint8Array.of(0x2d, 0x20, 0xbc, 0xad, 0xbf, 0xef, 0x20, 0xba, 0xb8, 0xb0, 0xed, 0x0d, 0x0a)
+      const all = [cp949, utf16("- 서울 보고\r\n"), utf16("- 서울 보고\r\n").swap16(), utf16("- 서울 보고\r\n", "")]
+      for (const bytes of all) {
+        yield* put(bytes)
+        expect(yield* Memory.list(null)).toEqual([{ text: "서울 보고" }])
+        expect(yield* Memory.change({ directory: null, to: "짧게" })).toBe("saved")
+        expect(yield* text(null)).toBe("- 서울 보고\n- 짧게\n")
+      }
+
+      // Bytes of no encoding stay in a copy.
+      const broken = Uint8Array.of(...cp949, 0xff, 0xff, 0x0a)
+      yield* put(broken)
+      yield* Memory.change({ directory: null, to: "짧게" })
+      expect(new Uint8Array(yield* Effect.promise(() => fs.readFile(`${file}.bak`)))).toEqual(broken)
+    }),
+  )
+
+  it.live("changes a line with other spaces, and leaves a file it cannot read", () =>
+    Effect.gen(function* () {
+      const file = Memory.file((yield* Global.Service).config, null)
+      yield* Effect.promise(() => fs.writeFile(file, "- 회의는  화요일\n- 짧게\n"))
+      const [line] = yield* Memory.list(null)
+      expect(yield* Memory.change({ directory: null, from: line!.text })).toBe("deleted")
+      expect(yield* text(null)).toBe("- 짧게\n")
+
+      if (process.platform === "win32" || process.getuid?.() === 0) return
+      yield* Effect.promise(() => fs.chmod(file, 0o200))
+      expect(yield* Memory.list(null)).toEqual([])
+      expect((yield* Effect.exit(Memory.change({ directory: null, to: "새 기억" })))._tag).toBe("Failure")
+      yield* Effect.promise(() => fs.chmod(file, 0o600))
+      expect(yield* text(null)).toBe("- 짧게\n")
+    }),
+  )
+
   it.live("loses nothing when changes come at once", () =>
     Effect.gen(function* () {
       yield* Effect.forEach(

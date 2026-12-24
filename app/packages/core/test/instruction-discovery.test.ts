@@ -571,7 +571,8 @@ describe("ConfigInstructionPlugin.Plugin", () => {
             await fs.mkdir(path.join(global, "memory"), { recursive: true })
             await fs.mkdir(project, { recursive: true })
             await fs.writeFile(base, "base")
-            await fs.writeFile(path.join(global, "memory.md"), "- shared")
+            // As Notepad saves it when asked for "Unicode".
+            await fs.writeFile(path.join(global, "memory.md"), Buffer.from("\uFEFF- shared", "utf16le"))
             await fs.writeFile(folder, `<!-- folder: ${project} -->\n- mine <!-- more: 1a2b3c4d -->\n`)
             await fs.writeFile(other, `<!-- folder: ${path.join(tmp.path, "other")} -->\n- not mine\n`)
           })

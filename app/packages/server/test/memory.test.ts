@@ -51,6 +51,12 @@ it.live("shows and changes instructions and memories, and turns memory off", () 
     expect((yield* write("표로 쓴다\n", " ")).status).toBe(204)
     expect(yield* Effect.promise(() => fs.readdir(global))).not.toContain("AGENTS.md")
 
+    // Saved by Notepad as UTF-16.
+    yield* Effect.promise(() => fs.writeFile(path.join(global, "AGENTS.md"), Buffer.from("\uFEFF존댓말로", "utf16le")))
+    expect((yield* get).instructions.content).toBe("존댓말로")
+    expect((yield* write("존댓말로", "존댓말로 짧게")).status).toBe(204)
+    expect(yield* Effect.promise(() => fs.readFile(path.join(global, "AGENTS.md"), "utf8"))).toBe("존댓말로 짧게\n")
+
     expect((yield* send("PATCH", "config", { memory_auto: false })).status).toBe(204)
     expect(yield* get).toMatchObject({ enabled: true, auto: false })
     expect((yield* send("PATCH", "config", { memory: false })).status).toBe(204)

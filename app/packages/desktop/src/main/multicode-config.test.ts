@@ -145,6 +145,22 @@ test("split: an edited AGENTS.md keeps only the user's lines, with a copy of the
   )
 })
 
+test("split: an AGENTS.md that Notepad saved as CP949 or UTF-16 keeps the user's Korean", () => {
+  const files = [
+    // "- 기억\n- 서울 보고\n" as CP949, which Node cannot write.
+    Buffer.from("2d20b1e2beef0a2d20bcadbfef20bab8b0ed0a", "hex"),
+    Buffer.from("\uFEFF- 기억\n- 서울 보고\n", "utf16le"),
+  ]
+
+  for (const bytes of files) {
+    const target = before("- 기억\n", "")
+    writeFileSync(path.join(target, USER_INSTRUCTIONS), bytes)
+    deployConfig(folder({ [USER_INSTRUCTIONS]: "- 기억\n" }), target, now)
+    expect(read(target, USER_INSTRUCTIONS)).toBe("- 서울 보고\n")
+    expect(readFileSync(path.join(target, copies, USER_INSTRUCTIONS)).equals(bytes)).toBe(true)
+  }
+})
+
 test("split: with no manifest, shipped instructions go and the user's own stay as they are", () => {
   const bundle = folder({ [USER_INSTRUCTIONS]: "new base" })
   const shipped = folder({ [USER_INSTRUCTIONS]: SHIPPED.replaceAll("\n", "\r\n") })

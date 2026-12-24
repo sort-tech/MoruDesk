@@ -17,6 +17,12 @@ export const MemoryHandler = HttpApiBuilder.group(Api, "server.memory", (handler
     const base = path.join(global.config, MoruDeskInstructions.BASE_FILE)
     const lock = Semaphore.makeUnsafe(1)
     const files = Effect.provide(yield* Effect.context<FSUtil.Service | Global.Service>())
+    const read = (target: string) =>
+      Memory.load(target).pipe(
+        files,
+        Effect.catchIf(FSUtil.isAccessDenied, () => Effect.undefined),
+        Effect.orDie,
+      )
 
     return handlers
       .handle(
@@ -24,14 +30,14 @@ export const MemoryHandler = HttpApiBuilder.group(Api, "server.memory", (handler
         Effect.fnUntraced(function* () {
           const config = yield* Config.Service
           const entries = yield* config.entries()
-          const own = yield* fs.readFileStringSafe(base).pipe(Effect.orDie)
+          const own = (yield* read(base))?.text
           return {
             enabled: Memory.enabled(entries),
             auto: Memory.auto(entries),
             base: own === undefined ? null : { path: base, content: own },
             instructions: {
               path: instructions,
-              content: (yield* fs.readFileStringSafe(instructions).pipe(Effect.orDie)) ?? "",
+              content: (yield* read(instructions))?.text ?? "",
             },
             groups: yield* Memory.groups().pipe(files, Effect.orDie),
           }
@@ -49,15 +55,17 @@ export const MemoryHandler = HttpApiBuilder.group(Api, "server.memory", (handler
       .handle("memory.instructions", (ctx) =>
         lock.withPermit(
           Effect.gen(function* () {
-            const current = (yield* fs.readFileStringSafe(instructions).pipe(Effect.orDie)) ?? ""
-            if (current !== ctx.payload.previous)
+            const current = yield* Memory.load(instructions).pipe(files, Effect.orDie)
+            if ((current?.text ?? "") !== ctx.payload.previous)
               return yield* new ConflictError({
                 resource: "instructions",
                 message: "The instructions changed since they were opened.",
               })
             const content = ctx.payload.content.trim()
             yield* (
-              content === "" ? fs.remove(instructions, { force: true }) : fs.writeWithDirs(instructions, content + "\n")
+              content === ""
+                ? fs.remove(instructions, { force: true })
+                : Memory.save(instructions, current, content + "\n").pipe(files)
             ).pipe(Effect.orDie)
             return HttpApiSchema.NoContent.make()
           }),

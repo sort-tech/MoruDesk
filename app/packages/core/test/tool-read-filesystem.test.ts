@@ -9,6 +9,7 @@ import { ReadToolFileSystem } from "@opencode/core/tool/read-filesystem"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { LayerNodePlatform } from "@opencode/util/effect/app-node-platform"
 import { LayerNode } from "@opencode/util/effect/layer-node"
+import { TextEncoding } from "@opencode/util/text-encoding"
 import { Effect, FileSystem } from "effect"
 import { ChildProcessSpawner } from "effect/process"
 import { testEffect } from "./lib/effect"
@@ -411,9 +412,9 @@ describe("ReadToolFileSystem", () => {
 
   test("keeps UTF-8 when the start is UTF-8 but the read cut a character", () => {
     const bytes = new TextEncoder().encode("서울")
-    expect(ReadToolFileSystem.textEncoding(bytes.subarray(0, 4), false)).toBe("utf-8")
-    expect(ReadToolFileSystem.textEncoding(Uint8Array.from(encodeCp949("서울")), true)).toBe("euc-kr")
-    expect(ReadToolFileSystem.textEncoding(Uint8Array.of(0x68, 0x69, 0x80), true)).toBe("utf-8")
+    expect(TextEncoding.detect(bytes.subarray(0, 4), false)).toBe("utf-8")
+    expect(TextEncoding.detect(Uint8Array.from(encodeCp949("서울")), true)).toBe("euc-kr")
+    expect(TextEncoding.detect(Uint8Array.of(0x68, 0x69, 0x80), true)).toBe("utf-8")
   })
 
   it.effect("reads text despite a binary-associated extension", () =>
