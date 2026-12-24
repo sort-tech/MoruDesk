@@ -179,11 +179,20 @@ export function createSessionRequestModel() {
   })
 
   // MoruDesk: opening a session reads only its direct children, so a deeper one that is not running, because it is
-  // queued or waits for its own subagents, is known from its job alone.
+  // queued, waits for its own subagents or left a command in the background, is known from its job alone. It joins the
+  // tree once those above it are read too.
   createEffect(() =>
     runningJobs().forEach((job) => {
-      if (job.kind !== "subagent" || data.session.get(job.childSessionID)) return
-      void data.session.sync(job.childSessionID).catch(() => undefined)
+      const seen = new Set<string>()
+      let id: string | undefined = job.kind === "subagent" ? job.childSessionID : job.sessionID
+
+      while (id && !seen.has(id)) {
+        seen.add(id)
+        const session = data.session.get(id)
+
+        if (!session) void data.session.sync(id).catch(() => undefined)
+        id = session?.parentID
+      }
     }),
   )
 

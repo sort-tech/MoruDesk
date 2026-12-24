@@ -624,7 +624,7 @@ export function ActiveSessionComposerRegion(props: {
     }
   }
 
-  const statusOf = useSubagentStatus(props.session.identity.sessionID)
+  const statusOf = useSubagentStatus()
 
   const subagentStatus = createMemo(() => {
     const id = props.session.identity.sessionID()

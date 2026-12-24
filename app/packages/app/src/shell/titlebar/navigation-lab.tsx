@@ -108,7 +108,7 @@ export function NavigationLab(props: { preset: Preset; width: number }) {
 
   const tabs: Tab[] = [...open.map((item): Tab => ({ type: "session", server, sessionId: item.id })), draft]
 
-  const view: Omit<SidebarViewState, "filters"> = {
+  const view: Pick<SidebarViewState, "grouping" | "ordering" | "show" | "collapsed"> = {
     grouping: "project",
     ordering: "manual",
     show: { recent: true, subagents: false, serverLabels: true },

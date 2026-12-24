@@ -10,7 +10,7 @@ import { useSubagentStatus } from "@/session/use-subagent-status"
 export function SessionWorkingIndicator(props: { sessionID?: string }) {
   const language = useLanguage()
   const server = useServer()
-  const status = useSubagentStatus(() => props.sessionID)
+  const status = useSubagentStatus()
   const [elements, setElements] = createStore<{ indicator?: HTMLSpanElement }>({})
 
   const presence = createAnimatedPresence(

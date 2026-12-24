@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { JobInfo } from "@opencode/client/promise"
-import { liveSubagentStatuses, subagentTitle } from "./subagent-status"
+import type { JobInfo, SessionMessageInfo } from "@opencode/client/promise"
+import { liveSubagentStatuses, subagentActivity, subagentTitle } from "./subagent-status"
 
 const parents = new Map([
   ["busan", "main"],
@@ -72,6 +72,15 @@ describe("liveSubagentStatuses", () => {
     ).toEqual({ main: "attentionBelow", busan: "attentionBelow", seoul: "running", haeundae: "attention" })
   })
 
+  // A command that waits long for approval moves to the background, and the turn that started it ends.
+  test("an answer the user owes shows after the turn that asked for it is over", () => {
+    expect(statuses({ jobs: [shell("haeundae")], asking: ["haeundae"] })).toEqual({
+      main: "attentionBelow",
+      busan: "attentionBelow",
+      haeundae: "attention",
+    })
+  })
+
   // Its last report below has settled and its own next turn has not started yet.
   test("never reads as done while its job goes on", () => {
     expect(statuses({ jobs: [subagent("busan")] }).busan).toBe("running")
@@ -95,4 +104,52 @@ test("only a subagent is called by its title", () => {
   expect(subagentTitle({ title: "부산 조사", parentID: "main" })).toBe("부산 조사")
   expect(subagentTitle({ title: "지점별 매출 조사" })).toBeUndefined()
   expect(subagentTitle(undefined)).toBeUndefined()
+})
+
+describe("subagentActivity", () => {
+  type Content = Extract<SessionMessageInfo, { type: "assistant" }>["content"]
+
+  const reply = (content: Content): SessionMessageInfo => ({
+    id: "msg_1",
+    type: "assistant",
+    agent: "general",
+    model: { id: "model", providerID: "provider" },
+    content,
+    time: { created: 0 },
+  })
+
+  const tool = (name: string, state: Extract<Content[number], { type: "tool" }>["state"]): Content[number] => ({
+    type: "tool",
+    id: "call_1",
+    name,
+    state,
+    time: { created: 0 },
+  })
+
+  test("names the last tool and what it is about", () => {
+    const input = { command: "bun test\nbun lint" }
+    expect(
+      subagentActivity([
+        reply([{ type: "text", text: "Checking" }, tool("shell", { status: "running", input, metadata: {} })]),
+      ]),
+    ).toEqual({ tool: "shell", about: "bun test" })
+  })
+
+  test("a call still being written has only its name", () => {
+    expect(subagentActivity([reply([tool("read", { status: "streaming", input: '{"pa' })])])).toEqual({
+      tool: "read",
+      about: undefined,
+    })
+  })
+
+  test("otherwise quotes the last line it wrote, without its marks", () => {
+    expect(subagentActivity([reply([{ type: "text", text: "Intro\n\n- **Done**: `a.ts` fixed\n---\n" }])])).toEqual({
+      text: "Done: a.ts fixed",
+    })
+  })
+
+  test("nothing before the first reply", () => {
+    expect(subagentActivity([])).toBeUndefined()
+    expect(subagentActivity([reply([])])).toBeUndefined()
+  })
 })

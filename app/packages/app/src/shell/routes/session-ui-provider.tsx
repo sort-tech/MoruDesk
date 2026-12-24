@@ -242,7 +242,7 @@ export function SessionUIProvider(
     }
   })
 
-  const subagentStatus = useSubagentStatus(() => params.id)
+  const subagentStatus = useSubagentStatus()
 
   // MoruDesk: what a subagent's card says besides that it works or has finished.
   const subagentNote = (id: string) => {

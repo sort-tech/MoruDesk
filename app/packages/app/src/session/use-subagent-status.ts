@@ -1,38 +1,47 @@
 import { createMemo } from "solid-js"
 import { useServer } from "@/runtime/server/current"
+import type { ServerCtx } from "@/runtime/server/runtime"
 import { needsUser } from "@/session/requests/auto-approve-machine"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { liveSubagentStatuses, type SubagentStatus } from "./subagent-status"
 
-// MoruDesk: reads the status of any subagent in the conversation the given session belongs to.
-export function useSubagentStatus(sessionID: () => string | undefined) {
+// MoruDesk: reads the status of any subagent on the current server.
+export function useSubagentStatus() {
   const server = useServer()
-  const settings = useSettings()
 
-  const live = createMemo(() => {
-    const id = sessionID()
-    const data = server.ctx.data
-    const running = data.session.active().filter((id) => data.session.status(id) === "running")
+  return createSubagentStatus(server.ctx, useSettings())
+}
 
-    return liveSubagentStatuses({
-      jobs: id ? data.job.list(data.session.root(id)) : [],
-      running,
-      asking: running.filter((id) => {
-        if (data.session.form.list(id)?.length) return true
+/** The same for a server that need not be the current one, as in the side bar. */
+export function createSubagentStatus(ctx: ServerCtx, settings: ReturnType<typeof useSettings>) {
+  const data = ctx.data
 
-        const enabled = settings.permissions.autoApproves(
-          projectSettingsKey(server.ctx.sdk.scope, data.session.get(id)?.projectID),
-        )
+  const live = createMemo(
+    () => {
+      const running = data.session.active()
+      const jobs = data.job.list()
 
-        return data.session.permission
-          .list(id)
-          ?.some((item) =>
-            needsUser(server.ctx.autoApprove.state(item.id), enabled && item.metadata?.required !== true),
+      return liveSubagentStatuses({
+        jobs,
+        running,
+        // A command that waits long for approval moves to the background, and its session's turn ends without an answer.
+        asking: [...new Set([...running, ...jobs.map((job) => job.sessionID)])].filter((id) => {
+          if (data.session.form.list(id)?.length) return true
+
+          const enabled = settings.permissions.autoApproves(
+            projectSettingsKey(ctx.sdk.scope, data.session.get(id)?.projectID),
           )
-      }),
-      parent: (id) => data.session.get(id)?.parentID,
-    })
-  })
 
-  return (id: string): SubagentStatus | undefined => live().get(id) ?? server.ctx.data.session.get(id)?.outcome
+          return data.session.permission
+            .list(id)
+            ?.some((item) => needsUser(ctx.autoApprove.state(item.id), enabled && item.metadata?.required !== true))
+        }),
+        parent: (id) => data.session.get(id)?.parentID,
+      })
+    },
+    undefined,
+    { equals: (a, b) => a.size === b.size && [...a].every(([id, status]) => b.get(id) === status) },
+  )
+
+  return (id: string): SubagentStatus | undefined => live().get(id) ?? data.session.get(id)?.outcome
 }

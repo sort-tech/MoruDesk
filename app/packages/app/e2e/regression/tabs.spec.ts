@@ -1553,7 +1553,7 @@ test("inactive tabs stay busy while work waits in their inbox, and pulse on a ne
   await expect(tab(a.id).locator('[data-slot="tab-prompt-pulse"]')).toHaveCount(0)
 })
 
-test("switching between busy sessions keeps the busy indicators and the subagent panel at rest", async ({ page }) => {
+test("switching between busy sessions keeps the busy indicators and the subagent rows at rest", async ({ page }) => {
   const children = [
     { id: "ses_tab_a_child", title: "Map the orchard", parentID: a.id },
     { id: "ses_tab_b_child", title: "Chart the harbor", parentID: b.id },
@@ -1570,22 +1570,22 @@ test("switching between busy sessions keeps the busy indicators and the subagent
 
   const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
   const indicators = sidebar.locator('[data-component="activity-ring"]')
-  const panel = page.locator('[data-component="subagent-panel"]')
+  const rows = sidebar.locator('[data-slot="sidebar-tree-row"]')
   await expect(indicators).toHaveCount(2)
-  await expect(panel).toContainText("1 running")
-  await expect(panel).toHaveCSS("opacity", "1")
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: "Running" })).toHaveCount(2)
 
-  // Record any panel animation or any moment without a panel, and mark the indicators to compare them later. The rows'
-  // spinners always run their own phase-synced loop, so only an animation of the panel itself counts.
+  // Record any animation of a row or any moment without both, and mark the indicators to compare them later. The rows'
+  // spinners always run their own phase-synced loop, so only an animation of the row itself counts.
   await page.evaluate(() => {
     const record = document.documentElement
     document.addEventListener("animationstart", (event) => {
-      if (event.target instanceof Element && event.target.matches('[data-component="subagent-panel"]'))
-        record.setAttribute("data-test-panel-animated", "")
+      if (event.target instanceof Element && event.target.matches('[data-slot="sidebar-tree-row"]'))
+        record.setAttribute("data-test-row-animated", "")
     })
     new MutationObserver(() => {
-      if (!document.querySelector('[data-component="subagent-panel"]'))
-        record.setAttribute("data-test-panel-missing", "")
+      if (document.querySelectorAll('[data-slot="sidebar-tree-row"]').length !== 2)
+        record.setAttribute("data-test-row-missing", "")
     }).observe(document.body, { childList: true, subtree: true })
     document
       .querySelectorAll('[data-slot="vertical-tabs-sidebar"] [data-component="activity-ring"]')
@@ -1594,13 +1594,11 @@ test("switching between busy sessions keeps the busy indicators and the subagent
 
   await sidebar.locator(`[data-titlebar-tab-link][href="${sessionHref(b.id)}"]`).click()
   await expectSessionTitle(page, b.title)
-  await expect(panel).toHaveCount(1)
-  await expect(panel).toContainText("1 running")
-  await expect(panel).toContainText(children[1]!.title)
+  for (const child of children) await expect(rows.filter({ hasText: child.title })).toContainText("Running")
 
   await expect(indicators.and(page.locator("[data-test-before-switch]"))).toHaveCount(2)
-  await expect(page.locator("html")).not.toHaveAttribute("data-test-panel-missing")
-  await expect(page.locator("html")).not.toHaveAttribute("data-test-panel-animated")
+  await expect(page.locator("html")).not.toHaveAttribute("data-test-row-missing")
+  await expect(page.locator("html")).not.toHaveAttribute("data-test-row-animated")
 })
 
 test("selecting a tab with waiting work waits for its transcript instead of showing only the inbox", async ({

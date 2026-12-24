@@ -2,7 +2,6 @@ import { Button } from "@opencode/ui/button"
 import { Icon } from "@opencode/ui/icon"
 import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
-import { createMediaQuery } from "@solid-primitives/media"
 import { Schema } from "effect"
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
@@ -13,8 +12,8 @@ import { useServer } from "@/runtime/server/current"
 import { subagentFinished, subagentStatusKey, type SubagentStatus } from "@/session/subagent-status"
 import { sessionTitle } from "@/session/title"
 import { useSettings } from "@/settings/model"
-import { errorMessage } from "@/shell/layout/helpers"
-import { showToast } from "@/shell/notifications/toast"
+import { createSubagentStop } from "@/session/stop-subagent"
+import { sidebarTreeShown } from "@/shell/titlebar/sidebar-tree"
 import { formatElapsed } from "./activity-chips"
 import { Grow } from "./spring-height"
 import { SubagentStatusIcon } from "./subagent-bar"
@@ -30,8 +29,8 @@ const CONFIRM_MS = 3_000
 
 const PanelState = Persistence.struct({ open: Persistence.optional(Schema.Boolean) })
 
-// MoruDesk: the conversation's subagents above the composer, on the main screen and on every subagent's, so each is one
-// press away from the others. Rows follow `subagentPanelRows`.
+// MoruDesk: the conversation's subagents above the composer, on the main screen and on every subagent's, where the side
+// bar does not show them. One line until it is opened. Rows follow `subagentPanelRows`.
 export function SubagentPanel(props: {
   sessionID: string
   statusOf: (sessionID: string) => SubagentStatus | undefined
@@ -42,18 +41,17 @@ export function SubagentPanel(props: {
   const server = useServer()
   const settings = useSettings()
   const data = server.ctx.data
-  const narrow = createMediaQuery("(max-width: 767px)")
   const [saved, setSaved] = persisted(Persist.global("session.subagents"), PanelState, {})
   const [now, setNow] = createSignal(Date.now())
   const [dismissed, setDismissed] = createStore<Record<string, number | undefined>>({})
-  const [stopping, setStopping] = createStore<Record<string, true | undefined>>({})
+  const { stop, stopping } = createSubagentStop()
   const [confirming, setConfirming] = createSignal(false)
   const [focused, setFocused] = createSignal<string>()
   const [view, setView] = createStore<{ rows: SubagentPanelRow[] }>({ rows: [] })
   let list: HTMLDivElement | undefined
 
   const root = createMemo(() => data.session.root(props.sessionID))
-  const open = () => saved.open ?? !narrow()
+  const open = () => saved.open ?? false
 
   const sessions = createMemo(() =>
     data.session.family(root()).flatMap((id) => {
@@ -80,7 +78,7 @@ export function SubagentPanel(props: {
     }),
   )
 
-  const visible = () => settings.general.backgroundActivity() !== "off" && listed().length > 0
+  const visible = () => !sidebarTreeShown() && settings.general.backgroundActivity() !== "off" && listed().length > 0
 
   const around = createMemo(() => {
     const shown = new Set(listed().map((info) => info.id))
@@ -150,26 +148,8 @@ export function SubagentPanel(props: {
     return formatElapsed(now() - started, language.t)
   }
 
-  const stop = async (sessionID: string) => {
-    if (stopping[sessionID]) return
-    setStopping(sessionID, true)
-
-    // Cancelling its job also stops everything below it, and drops one that has yet to start.
-    await (
-      jobs().has(sessionID)
-        ? server.ctx.sdk.api.experimental.job.cancel({ id: sessionID })
-        : server.ctx.sdk.api.session.interrupt({ sessionID })
-    ).catch((error) =>
-      showToast({
-        title: language.t("common.requestFailed"),
-        description: errorMessage(error, language.t("common.requestFailed")),
-      }),
-    )
-    setStopping(sessionID, undefined)
-  }
-
   const remove = (sessionID: string) => {
-    if (!subagentFinished(props.statusOf(sessionID))) return void stop(sessionID)
+    if (!subagentFinished(props.statusOf(sessionID))) return void stop(server.ctx, sessionID)
     const time = data.session.get(sessionID)?.time
 
     setDismissed(sessionID, time?.idle ?? time?.updated)
@@ -180,7 +160,7 @@ export function SubagentPanel(props: {
     setConfirming(false)
     sessions()
       .filter((info) => info.parentID === root() && !subagentFinished(props.statusOf(info.id)))
-      .forEach((info) => void stop(info.id))
+      .forEach((info) => void stop(server.ctx, info.id))
   }
 
   const move = (step: number) => {
@@ -348,8 +328,8 @@ export function SubagentPanel(props: {
                         variant="ghost-muted"
                         tabIndex={-1}
                         class="opacity-0 group-hover/subagent:opacity-100 group-focus-within/subagent:opacity-100 [@media(hover:none)]:opacity-100"
-                        icon={stopping[row.id] ? <Loader /> : <Icon name="close" />}
-                        aria-disabled={stopping[row.id]}
+                        icon={stopping(row.id) ? <Loader /> : <Icon name="close" />}
+                        aria-disabled={stopping(row.id)}
                         aria-label={language.t(
                           subagentFinished(status()) ? "multicode.subagent.remove" : "session.running.stop.subagent",
                         )}

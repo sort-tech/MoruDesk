@@ -646,6 +646,14 @@ export function TabNavItem(
             />
             <Menu.Portal>
               <Menu.Content class="min-w-[140px]" onClick={(event: MouseEvent) => event.stopPropagation()}>
+                <Show when={actions && props.menuItems?.()}>
+                  {(items) => (
+                    <>
+                      {items()}
+                      <Menu.Separator />
+                    </>
+                  )}
+                </Show>
                 <Show when={pins && pinRef()}>
                   <Menu.Item onSelect={togglePin}>
                     {language.t(pinned() ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
@@ -725,10 +733,10 @@ export function TabNavItem(
             props.menu(() => startRename("menu"))
           ) : (
             <>
-              <Show when={props.menuItems}>
+              <Show when={props.menuItems?.()}>
                 {(items) => (
                   <>
-                    {items()()}
+                    {items()}
                     <Menu.Separator />
                   </>
                 )}

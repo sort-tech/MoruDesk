@@ -502,6 +502,9 @@ export const dict = {
   "multicode.subagent.count.queued": "{{count}} queued",
   "multicode.subagent.stopAll": "Stop all",
   "multicode.subagent.stopAllConfirm": "Stop all {{count}}?",
+  "multicode.subagent.unfold": "Show subagents",
+  "multicode.subagent.fold": "Hide subagents",
+  "multicode.subagent.stopBelow": "Stop {{count}} subagents",
   "multicode.subagent.remove": "Remove from the list",
   "multicode.permission.deleting": "This deletes files. You did not ask for it, so please confirm.",
   "multicode.permission.browse":

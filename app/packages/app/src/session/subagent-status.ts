@@ -1,4 +1,5 @@
-import type { JobInfo, SessionInfo } from "@opencode/client/promise"
+import type { JobInfo, JsonValue, SessionInfo, SessionMessageInfo } from "@opencode/client/promise"
+import { Predicate } from "effect"
 import { sessionTitle } from "@/session/title"
 
 // MoruDesk: what a subagent is doing, decided here once so its card, its own screen and the header never disagree.
@@ -67,4 +68,41 @@ export function subagentStatusKey(status: SubagentStatus) {
 /** The name to call a session by when it is a subagent itself; undefined for the main session. */
 export function subagentTitle(session: Pick<SessionInfo, "title" | "parentID"> | undefined) {
   return session?.parentID ? sessionTitle(session.title) : undefined
+}
+
+/** What the last reply is at: the tool it called last and what that is about, or the last line it wrote. */
+export type SubagentActivity = { readonly tool: string; readonly about: string | undefined } | { readonly text: string }
+
+export function subagentActivity(messages: readonly SessionMessageInfo[]): SubagentActivity | undefined {
+  const reply = messages.findLast((message) => message.type === "assistant")
+
+  for (const part of reply?.content.toReversed() ?? []) {
+    if (part.type === "tool") return { tool: part.name, about: about(part.state.input) }
+
+    if (part.type !== "text") continue
+
+    const text = part.text
+      .split("\n")
+      // Without the marks that only make sense drawn: headings, lists, quotes, bold and code.
+      .map((line) =>
+        line
+          .replace(/^[\s#>*-]+/, "")
+          .replace(/\*\*|`/g, "")
+          .trim(),
+      )
+      .findLast((line) => /[\p{L}\p{N}]/u.test(line))
+
+    if (text) return { text }
+  }
+}
+
+// The input that says most about a call, by the names the tools use. One still streaming is only text.
+function about(input: string | Readonly<Record<string, JsonValue>>) {
+  if (Predicate.isString(input)) return
+
+  return ["description", "command", "path", "filePath", "pattern", "query", "url"]
+    .map((name) => input[name])
+    .find((value) => Predicate.isString(value) && value.trim().length > 0)
+    ?.toString()
+    .split("\n")[0]
 }

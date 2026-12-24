@@ -1168,15 +1168,23 @@ test.describe("background work", () => {
       sessions: [session(), session({ id: childID, parentID: sessionID, title: "Stale task", agent: "explore" })],
     })
 
+    const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+    const row = sidebar.locator('[data-slot="sidebar-tree-row"]').filter({ hasText: "Stale task" })
     const panel = page.locator('[data-component="subagent-panel"]')
 
     await expect(
       page.locator('[data-timeline-part-id="call_stale"]').getByText("Stale task", { exact: true }),
     ).toBeVisible()
-    await expect(panel).toHaveCount(0)
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText("Running")
     await timeline.transport.send(status("busy", 1, childID))
+    await expect(row).toContainText("Running")
+    await expect(panel).toHaveCount(0)
+
+    // Without the side bar, the list above the composer takes over, folded to one line.
+    await sidebar.getByRole("button", { name: "Toggle sidebar", exact: true }).click()
     await expect(panel).toContainText("1 running")
-    await expect(panel.getByRole("button", { name: "Stale task", exact: true })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "Stale task", exact: true })).toHaveCount(0)
     await timeline.transport.send(status("idle", 1, childID))
     await expect(panel).toHaveCount(0)
   })
@@ -1353,7 +1361,7 @@ test.describe("background work", () => {
     await page.keyboard.press("Escape")
     await expect(list).toHaveCount(0)
 
-    const subagent = page.locator('[data-component="subagent-panel"]').locator(`[data-subagent="${backgroundID}"]`)
+    const subagent = page.locator(`[data-slot="sidebar-tree-row"][data-session-row$="${backgroundID}"]`)
 
     await subagent.hover()
     await subagent.getByRole("button", { name: "Interrupt subagent", exact: true }).click()
@@ -1464,10 +1472,7 @@ test.describe("background work", () => {
 
     const header = page.locator("[data-session-title]")
 
-    await page
-      .locator('[data-component="subagent-panel"]')
-      .getByRole("button", { name: "Only running task", exact: true })
-      .click()
+    await page.locator('[data-slot="sidebar-tree-row"]').getByText("Only running task", { exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/session/${childID}$`))
     await expect(header.getByRole("heading")).toHaveText("Only running task")
 

@@ -368,7 +368,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
             ) => (
               <TitlebarTabStrip
                 orientation="vertical"
-                highlightActive={highlightActive?.()}
+                highlightActive={highlightActive?.() ?? grouped?.highlightActive?.()}
                 sections={grouped?.sections}
                 tabFooter={grouped?.tabFooter}
                 tabLabel={grouped?.tabLabel}
@@ -379,7 +379,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                 currentTab={currentTab()}
                 onNavigate={(tab, el) => {
                   onNavigate?.()
-                  tabs.select(tab)
+                  tabs.select(grouped?.target?.(tab) ?? tab)
                   el?.scrollIntoView({ behavior: "instant", block: "nearest" })
                 }}
                 onClose={(tab) => {

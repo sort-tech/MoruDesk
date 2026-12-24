@@ -2432,7 +2432,9 @@ export function createData(config: CreateDataInput) {
     job: {
       // Running jobs owned by the session or any session below it: a synced tree's listed members, plus jobs whose
       // owner loaded session info places below it.
-      list(sessionID: string) {
+      // MoruDesk: without a session, every running job this client knows of.
+      list(sessionID?: string) {
+        if (sessionID === undefined) return Object.values(store.job)
         const members = store.jobTree[sessionID]
         return Object.values(store.job).filter((job) => members?.[job.id] || jobWithin(job, sessionID))
       },

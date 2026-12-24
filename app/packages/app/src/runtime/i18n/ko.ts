@@ -256,6 +256,9 @@ export const dict = {
   "multicode.subagent.count.queued": "대기 {{count}}",
   "multicode.subagent.stopAll": "모두 중단",
   "multicode.subagent.stopAllConfirm": "{{count}}개 모두 중단?",
+  "multicode.subagent.unfold": "하위 펼치기",
+  "multicode.subagent.fold": "하위 접기",
+  "multicode.subagent.stopBelow": "하위 {{count}}개 모두 중단",
   "multicode.subagent.remove": "목록에서 지우기",
   "multicode.permission.deleting": "파일을 지우는 작업입니다. 직접 시키신 삭제가 아니라서 확인을 받습니다.",
   "multicode.permission.browse":

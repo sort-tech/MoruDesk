@@ -43,8 +43,14 @@ export function ProjectSessionRow(props: {
   label?: string
   /** Extra nesting steps of 14px, for subagent sessions and nested groups. */
   depth?: number
-  /** MultiCode: no leading slot, so the title starts where the project name above it does. */
+  /** MultiCode: under a project's name, which its title lines up with. */
   flush?: boolean
+  /** MoruDesk: a second line, such as what a subagent is doing. */
+  detail?: string
+  /** MoruDesk: replaces the running and unread marks at the end. */
+  mark?: JSX.Element
+  /** MoruDesk: the second line asks for the user. */
+  attention?: boolean
   /** Shows the project avatar in the leading slot, where no project header names it. */
   project?: Project
   /** Marks a session whose notifications are muted, in place of its unread dot. */
@@ -140,21 +146,17 @@ export function ProjectSessionRow(props: {
         type="button"
         data-titlebar-tab-action
         data-state={props.active ? "pressed" : undefined}
-        class="relative flex h-7 w-full shrink-0 items-center gap-2 rounded-[6px] pe-2 text-start text-[13px] leading-[var(--line-height-compact)] font-medium"
+        class="relative flex w-full shrink-0 items-center gap-2 rounded-[6px] ps-8 pe-2 text-start text-[13px] leading-[var(--line-height-compact)] font-medium"
         classList={{
           "text-v2-text-text-base": props.active,
           "text-v2-text-text-faint": !props.active && !props.flush,
           "text-v2-text-text-muted": !props.active && props.flush,
-          "ps-8": !props.flush,
-          "ps-2": props.flush,
+          "h-7": !props.detail,
+          "h-11": !!props.detail,
         }}
         aria-current={props.active ? "page" : undefined}
         title={sessionLabel(props.session)}
-        style={
-          props.depth
-            ? { "padding-inline-start": `calc(${props.flush ? "0.5rem" : "2rem"} + ${props.depth * 14}px)` }
-            : undefined
-        }
+        style={props.depth ? { "padding-inline-start": `calc(2rem + ${props.depth * 14}px)` } : undefined}
         onClick={props.onOpen}
       >
         <Show when={props.project && !props.openTab ? props.project : undefined}>
@@ -174,8 +176,25 @@ export function ProjectSessionRow(props: {
             <span class="size-1 rounded-full bg-v2-icon-icon-faint" />
           </span>
         </Show>
-        <span class="min-w-0 flex-1 truncate" dir="auto">
-          {sessionLabel(props.session)}
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="truncate" dir="auto">
+            {sessionLabel(props.session)}
+          </span>
+          <Show when={props.detail}>
+            {(detail) => (
+              <span
+                data-slot="session-row-detail"
+                class="truncate text-[12px] leading-4 [font-weight:400]"
+                classList={{
+                  "text-v2-text-text-faint": !props.attention,
+                  "text-[var(--v2-state-fg-warning)]": props.attention,
+                }}
+                dir="auto"
+              >
+                {detail()}
+              </span>
+            )}
+          </Show>
         </span>
         <Show when={props.label}>
           {(label) => (
@@ -184,15 +203,17 @@ export function ProjectSessionRow(props: {
             </span>
           )}
         </Show>
-        <span class="flex size-4 shrink-0 items-center justify-center">
+        <span data-slot="session-row-status" class="flex size-4 shrink-0 items-center justify-center">
           <Show
-            when={status.loading()}
+            when={!props.mark && status.loading()}
             fallback={
-              <Show when={!props.muted} fallback={<MutedIcon class="text-v2-icon-icon-faint" />}>
-                <Show when={status.unread() && !props.active}>
-                  <span class="size-1.5 rounded-full bg-v2-text-text-base" />
+              props.mark ?? (
+                <Show when={!props.muted} fallback={<MutedIcon class="text-v2-icon-icon-faint" />}>
+                  <Show when={status.unread() && !props.active}>
+                    <span class="size-1.5 rounded-full bg-v2-text-text-base" />
+                  </Show>
                 </Show>
-              </Show>
+              )
             }
           >
             <ActivityRing width={14} height={14} />
@@ -205,10 +226,10 @@ export function ProjectSessionRow(props: {
             if (dialog.active) event.preventDefault()
           }}
         >
-          <Show when={props.menuItems}>
+          <Show when={props.menuItems?.()}>
             {(items) => (
               <>
-                {items()()}
+                {items()}
                 <Menu.Separator />
               </>
             )}
