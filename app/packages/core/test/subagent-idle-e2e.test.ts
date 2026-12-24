@@ -1125,6 +1125,38 @@ describe("many subagents of one conversation", () => {
   )
 
   e2e.live(
+    "one whose request is answered at once keeps its place",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ config: { experimental: { subagent_concurrency: 1 } } })
+        const names = ["task-a", "task-b"]
+        const plan = tasks(Object.fromEntries(names.map((name) => [name, [when(TestLLM.text(`${name} done`, name))]])))
+        yield* h.llm.serve(plan.serve)
+        const children = yield* launch(h, names)
+        expect(yield* plan.settled(1)).toEqual(["task-a"])
+        const bus = Context.get(h.context, Bus.Service)
+        const requestID = Permission.ID.create()
+        yield* bus.publish(Permission.Event.Asked, {
+          id: requestID,
+          sessionID: children[0]!.id,
+          action: "shell",
+          resources: ["ls"],
+        })
+        yield* bus.publish(Permission.Event.Replied, { sessionID: children[0]!.id, requestID, reply: "once" })
+        // Past the wait after which an unanswered request gives up the place.
+        yield* Effect.sleep("4 seconds")
+        expect(yield* queued(h)).toEqual([children[1]!.id])
+        expect(yield* plan.settled(1)).toEqual(["task-a"])
+
+        yield* plan.release("task-a")
+        expect(yield* plan.settled(2)).toEqual(["task-a", "task-b"])
+        yield* plan.release("task-b")
+        yield* waitForReports(h, h.parent.id, 2)
+      }),
+    30_000,
+  )
+
+  e2e.live(
     "refuses more than twenty",
     () =>
       Effect.gen(function* () {
@@ -1243,6 +1275,140 @@ describe("many subagents of one conversation", () => {
           (yield* deliveredReports(h, h.parent.id)).every((report) => !report.text.includes("still running")),
         ).toBe(true)
         expect(yield* deliveredReports(h, child!.id)).toEqual([])
+        expect(yield* h.sessions.active).toEqual(new Set())
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "one that is stopped stays stopped, with a report of its own still to read",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [
+            nested("call-x", "task-x"),
+            nested("call-y", "task-y"),
+            when(TestLLM.text("a goes on", "a-1")),
+            TestLLM.text("a woke again", "a-2"),
+          ],
+          "task-x": [when(TestLLM.text("x done", "x"))],
+          "task-y": [when(TestLLM.text("y done", "y"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        yield* plan.release("task-x")
+        yield* h.sessions
+          .inbox(child!.id)
+          .pipe(Effect.repeat({ until: (items) => items.length > 0, times: 200, schedule: Schedule.spaced(20) }))
+
+        // As the composer's Stop button does.
+        yield* h.sessions.interrupt(child!.id, { byUser: true, resume: true })
+        yield* waitForReports(h, h.parent.id, 1)
+        yield* Effect.forEach(["task-a", "task-y"], plan.release)
+        expect(yield* plan.settled(5)).toHaveLength(5)
+        expect((yield* deliveredReports(h, h.parent.id)).map((report) => report.metadata)).toMatchObject([
+          { childID: child!.id, state: "cancelled" },
+        ])
+        expect(yield* h.sessions.active).toEqual(new Set())
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "a stop on the main conversation holds after the user talked to a subagent, and a message to it goes on",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({ "task-a": [TestLLM.text("first answer", "a-1"), TestLLM.text("second answer", "a-2")] })
+        const release = yield* Deferred.make<void>()
+        let hold = false
+        yield* h.llm.serve((request) =>
+          hold && request.model.id === "build" ? when(TestLLM.text("long work", "long"))(release) : plan.serve(request),
+        )
+        const [child] = yield* launch(h, ["task-a"])
+        yield* waitForReports(h, h.parent.id, 1)
+        const parentRequests = h.llm
+          .requests()
+          .pipe(Effect.map((requests) => requests.filter((request) => request.model.id === "build").length))
+        const working = Effect.fnUntraced(function* (count: number) {
+          yield* parentRequests.pipe(
+            Effect.repeat({ until: (length) => length >= count, times: 200, schedule: Schedule.spaced(20) }),
+          )
+          yield* Effect.sleep(150)
+          expect(yield* parentRequests).toBe(count)
+        })
+        const before = yield* parentRequests
+        hold = true
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Do the long work" })
+        yield* working(before + 1)
+        yield* h.sessions.prompt({ sessionID: child!.id, text: "Leave Busan out", fromUser: true })
+        yield* plan.settled(2)
+        const unread = Effect.map(h.sessions.inbox(h.parent.id), (items) => items.map((item) => item.type))
+        expect(yield* unread).toEqual(["user", "synthetic"])
+
+        yield* h.sessions.interrupt(h.parent.id, { byUser: true, resume: true })
+        yield* h.sessions.wait(h.parent.id)
+        yield* working(before + 1)
+        expect(yield* unread).toEqual(["user", "synthetic"])
+        expect(yield* h.sessions.active).toEqual(new Set())
+
+        // A message sent to the main conversation before the stop still starts it.
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Work on" })
+        yield* working(before + 2)
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Do this instead", delivery: "steer" })
+        yield* h.sessions.interrupt(h.parent.id, { byUser: true, resume: true })
+        yield* working(before + 3)
+        yield* Deferred.succeed(release, undefined)
+        yield* h.sessions.wait(h.parent.id)
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "one whose request the user declines stops what it started, and its parent hears of it once",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        yield* Agent.Service.use((agents) =>
+          agents.transform((editor) =>
+            editor.update(Agent.ID.make("reviewer"), (agent) => {
+              agent.permissions.push({ action: "shell", resource: "*", effect: "ask" })
+            }),
+          ),
+        ).pipe(Effect.provide(h.locations.get(h.location)))
+        const plan = tasks({
+          "task-a": [
+            nested("call-x", "task-x"),
+            TestLLM.toolCall("call-shell", ShellTool.name, { command: "echo hi" }),
+            TestLLM.text("a woke again", "a-2"),
+          ],
+          "task-x": [nested("call-w", "task-w"), TestLLM.text("waits", "x-1"), TestLLM.text("x done", "x-2")],
+          "task-w": [when(TestLLM.text("w done", "w"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        yield* Permission.Service.use((permission) =>
+          Effect.gen(function* () {
+            const [request] = yield* permission
+              .forSession(child!.id)
+              .pipe(Effect.repeat({ until: (items) => items.length > 0, times: 200, schedule: Schedule.spaced(20) }))
+            yield* permission.reply({ requestID: request!.id, reply: "reject" })
+          }),
+        ).pipe(Effect.provide(h.locations.get(h.location)))
+        yield* waitForReports(h, h.parent.id, 1)
+        yield* plan.release("task-w")
+        expect(yield* plan.settled(5)).toHaveLength(5)
+        const reports = yield* deliveredReports(h, h.parent.id)
+        expect(reports.map((report) => report.metadata)).toMatchObject([{ childID: child!.id, state: "cancelled" }])
+        expect(reports[0]!.text).toContain("the user declined what it asked to do")
+        expect(reports[0]!.text).not.toContain("still running")
+        expect(yield* deliveredReports(h, child!.id)).toEqual([])
+        expect(yield* h.sessions.inbox(child!.id)).toEqual([])
         expect(yield* h.sessions.active).toEqual(new Set())
         expect(yield* h.jobs.pendingBackground).toEqual([])
       }),

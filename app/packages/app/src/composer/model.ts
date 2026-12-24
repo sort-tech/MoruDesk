@@ -746,15 +746,21 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   command.register("composer-editor", () => [
-    // MoruDesk: the side bar's "이미지 만들기" starts the gateway's image command here; off when the server has none.
-    {
-      id: IMAGE_COMMAND,
-      title: language.t("multicode.composer.image"),
-      category: language.t("command.category.session"),
-      hidden: true,
-      disabled: !(serverCommands() ?? []).some((item) => item.name === "image"),
-      onSelect: () => controller.startCommand("image"),
-    },
+    // MoruDesk: the side bar's "이미지 만들기" starts the gateway's image command here; off when the server has none. A
+    // subagent takes no commands, which says nothing about the server: with none registered, the button stays and
+    // starts a new session.
+    ...(subagent()
+      ? []
+      : [
+          {
+            id: IMAGE_COMMAND,
+            title: language.t("multicode.composer.image"),
+            category: language.t("command.category.session"),
+            hidden: true,
+            disabled: !(serverCommands() ?? []).some((item) => item.name === "image"),
+            onSelect: () => controller.startCommand("image"),
+          },
+        ]),
     {
       id: "file.attach",
       title: language.t("prompt.action.attachFile"),

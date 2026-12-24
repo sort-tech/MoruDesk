@@ -12,7 +12,18 @@ export function useSubagentStatus() {
   return createSubagentStatus(server.ctx, useSettings())
 }
 
-/** The same for a server that need not be the current one, as in the side bar. */
+/** The requests of a session that wait for the user, leaving out what the app answers itself. */
+export function pendingApprovals(ctx: ServerCtx, settings: ReturnType<typeof useSettings>, sessionID: string) {
+  const enabled = settings.permissions.autoApproves(
+    projectSettingsKey(ctx.sdk.scope, ctx.data.session.get(sessionID)?.projectID),
+  )
+
+  return (ctx.data.session.permission.list(sessionID) ?? []).filter((item) =>
+    needsUser(ctx.autoApprove.state(item.id), enabled && item.metadata?.required !== true),
+  )
+}
+
+/** The status of any subagent on a server that need not be the current one, as in the side bar. */
 export function createSubagentStatus(ctx: ServerCtx, settings: ReturnType<typeof useSettings>) {
   const data = ctx.data
 
@@ -28,13 +39,7 @@ export function createSubagentStatus(ctx: ServerCtx, settings: ReturnType<typeof
         asking: [...new Set([...running, ...jobs.map((job) => job.sessionID)])].filter((id) => {
           if (data.session.form.list(id)?.length) return true
 
-          const enabled = settings.permissions.autoApproves(
-            projectSettingsKey(ctx.sdk.scope, data.session.get(id)?.projectID),
-          )
-
-          return data.session.permission
-            .list(id)
-            ?.some((item) => needsUser(ctx.autoApprove.state(item.id), enabled && item.metadata?.required !== true))
+          return pendingApprovals(ctx, settings, id).length > 0
         }),
         parent: (id) => data.session.get(id)?.parentID,
       })

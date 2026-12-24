@@ -2368,11 +2368,12 @@ async function expectHeaderClearOfToggle(page: Page, toggle: Locator) {
         getComputedStyle(row).direction === "rtl"
           ? chatBounds.left - panelBounds.right
           : panelBounds.left - chatBounds.right,
-      panels: chatBounds.width + panelBounds.width + parseFloat(getComputedStyle(row).columnGap),
+      panels: chatBounds.width + panelBounds.width + (parseFloat(getComputedStyle(row).columnGap) || 0),
     }
   })
 
-  expect(geometry.gap).toBeCloseTo(8, 1)
+  // The chat and the panel share one frame, divided by a line.
+  expect(geometry.gap).toBeCloseTo(0, 1)
   expect(Math.abs(geometry.row - geometry.panels)).toBeLessThanOrEqual(1)
 
   const clip = (await toggle.boundingBox())!

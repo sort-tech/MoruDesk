@@ -828,33 +828,34 @@ export function SidebarCustomized(props: {
     return row ? { type: "row", key: row.key } : undefined
   }
 
+  /** The rows a group lists below its open tabs. */
+  const footerOf = (groupKey: string) => {
+    const group = groupByKey().get(groupKey)
+
+    if (!group) return { keys: [], more: false, limit: 0, step: 0 }
+
+    const footerRows = group.rows.filter((row) => !anchorOf(row, rowByKey()).open)
+
+    const topLevel = footerRows.filter((row) => anchorOf(row, rowByKey()) === row)
+
+    const step = group.kind === "all" ? RECENT_STEP_UNGROUPED : RECENT_STEP
+
+    const limit = local.limits[group.key] ?? step
+
+    const shown = new Set(topLevel.slice(0, limit))
+
+    return {
+      keys: footerRows.filter((row) => shown.has(anchorOf(row, rowByKey()))).map((row) => row.key),
+      more: topLevel.length > limit,
+      limit,
+      step,
+    }
+  }
+
   function GroupFooter(footerProps: { groupKey: string }) {
-    const footer = createMemo(
-      () => {
-        const group = groupByKey().get(footerProps.groupKey)
-
-        if (!group) return { keys: [], more: false, limit: 0, step: 0 }
-
-        const footerRows = group.rows.filter((row) => !anchorOf(row, rowByKey()).open)
-
-        const topLevel = footerRows.filter((row) => anchorOf(row, rowByKey()) === row)
-
-        const step = group.kind === "all" ? RECENT_STEP_UNGROUPED : RECENT_STEP
-
-        const limit = local.limits[group.key] ?? step
-
-        const shown = new Set(topLevel.slice(0, limit))
-
-        return {
-          keys: footerRows.filter((row) => shown.has(anchorOf(row, rowByKey()))).map((row) => row.key),
-          more: topLevel.length > limit,
-          limit,
-          step,
-        }
-      },
-      undefined,
-      { equals: (a, b) => sameList(a.keys, b.keys) && a.more === b.more && a.limit === b.limit && a.step === b.step },
-    )
+    const footer = createMemo(() => footerOf(footerProps.groupKey), undefined, {
+      equals: (a, b) => sameList(a.keys, b.keys) && a.more === b.more && a.limit === b.limit && a.step === b.step,
+    })
 
     return (
       <>
@@ -985,11 +986,18 @@ export function SidebarCustomized(props: {
     const current = props.currentTab
     const key = current && tabKey(current)
 
+    // A session opened from the list without a tab of its own keeps its row there.
+    const row = current?.type === "session" ? sessionRowKey(current.server, current.sessionId) : undefined
+
     setSidebarTreeShown(
       view.subagentTree &&
         settings.appearance.sidebarOpen() &&
         ((!!current && pins.holds(current)) ||
-          plans().some((plan) => plan.footer?.type === "group" && plan.tabs.some((tab) => tabKey(tab) === key))),
+          plans().some(
+            (plan) =>
+              plan.footer?.type === "group" &&
+              (plan.tabs.some((tab) => tabKey(tab) === key) || (!!row && footerOf(plan.footer.key).keys.includes(row))),
+          )),
     )
   })
   onCleanup(() => setSidebarTreeShown(false))

@@ -8,7 +8,7 @@ import { useProviders } from "@/providers/catalog/providers"
 import { LocalProvider } from "@/providers/models/selection"
 import type { ServerConnection } from "@/runtime/server/registry"
 import { sessionHref } from "@/shell/routes/session"
-import { useData } from "@/runtime/server/current"
+import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { formatServerError, isSessionNotFoundError } from "@/runtime/server/errors"
 import { findSessionTab, useTabs } from "@/shell/tabs/tabs"
@@ -21,7 +21,7 @@ import { createTurnDiffCache } from "@/session/timeline/turn-diffs"
 import { SessionReferenceMenu, type SessionReferenceMenuTarget } from "@/session/session-reference-menu"
 import { useSettings } from "@/settings/model"
 import { subagentStatusKey, subagentWorking } from "@/session/subagent-status"
-import { useSubagentStatus } from "@/session/use-subagent-status"
+import { pendingApprovals, useSubagentStatus } from "@/session/use-subagent-status"
 import {
   INITIAL_SESSION_UI_NAVIGATE_STATE,
   transitionSessionUINavigate,
@@ -261,6 +261,14 @@ export function SessionUIProvider(
   })
 
   const subagentStatus = useSubagentStatus()
+  const server = useServer()
+
+  // MoruDesk: the calls that wait for the user's approval, so their line does not say they were made.
+  const approvals = createMemo(() => {
+    const id = params.id
+
+    return new Set(id ? pendingApprovals(server.ctx, settings, id).flatMap((item) => item.source?.id ?? []) : [])
+  })
 
   // MoruDesk: what a subagent's card says besides that it works or has finished.
   const subagentNote = (id: string) => {
@@ -296,6 +304,7 @@ export function SessionUIProvider(
         agents={settings.visibility.customAgents()}
         flags={data.location.flags.list({ directory: directory() })}
         subagentNote={subagentNote}
+        awaitsApproval={(id) => approvals().has(id)}
         shellRunning={(id) => !!data.shell.get(id)}
         shellOutput={(input) => serverSDK.api.shell.output(input)}
         readMedia={(uri, mime, signal) => serverSDK.media.load(uri, mime, signal)}

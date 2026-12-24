@@ -1199,6 +1199,35 @@ test.describe("background work", () => {
     await expect(panel).toHaveCount(0)
   })
 
+  test("leaves out the list above the composer for a session opened from the side bar without a tab", async ({
+    page,
+  }) => {
+    const parentID = "ses_other_parent"
+    const childID = "ses_other_child"
+
+    await setupTimeline(page, {
+      sessionMessages: [user],
+      sessions: [
+        session(),
+        session({ id: parentID, title: "Other session" }),
+        session({ id: childID, parentID, title: "Other task", agent: "explore" }),
+      ],
+      sessionStatus: { [childID]: { type: "busy" } },
+    })
+
+    const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+    const row = sidebar.locator('[data-slot="sidebar-tree-row"]').filter({ hasText: "Other task" })
+    const panel = page.locator('[data-component="subagent-panel"]')
+
+    await sidebar.getByRole("button", { name: "Other session", exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(parentID))
+    await expect(row).toContainText("Running")
+    await expect(panel).toHaveCount(0)
+
+    await sidebar.getByRole("button", { name: "Toggle sidebar", exact: true }).click()
+    await expect(panel).toContainText("1 running")
+  })
+
   test("shows the shortcut for a blocking shell and lists background work above the composer", async ({ page }) => {
     const backgroundID = "ses_background_existing"
 

@@ -460,22 +460,27 @@ export const dict = {
   "multicode.gateway.key": "API key",
   "multicode.gateway.key.placeholder": "Enter the API key",
   "multicode.gateway.key.saved": "A key is saved. Type a new one only to change it.",
-  "multicode.gateway.key.config": "The settings file gives a key (for example the LITELLM_API_KEY environment variable from install.cmd). Type a new one only to change it.",
-  "multicode.gateway.key.hint": "The key is kept in MoruDesk's credential store, and also in the media tool entry of the global config file so the image, video and speech tools use the same key.",
+  "multicode.gateway.key.config":
+    "The settings file gives a key (for example the LITELLM_API_KEY environment variable from install.cmd). Type a new one only to change it.",
+  "multicode.gateway.key.hint":
+    "The key is kept in MoruDesk's credential store, and also in the media tool entry of the global config file so the image, video and speech tools use the same key.",
   "multicode.gateway.saved": "Gateway settings saved",
   "multicode.gateway.missing": "No {{provider}} provider in the global config yet. Saving adds its address.",
   "multicode.memory.title": "Instructions & memory",
   "multicode.memory.description": "What the assistant knows at the start of every conversation.",
   "multicode.memory.failed": "Couldn't load instructions and memories.",
   "multicode.memory.instructions.title": "My instructions",
-  "multicode.memory.instructions.description": "Rules for every conversation. They come before MoruDesk's own instructions.",
+  "multicode.memory.instructions.description":
+    "Rules for every conversation. They come before MoruDesk's own instructions.",
   "multicode.memory.instructions.placeholder": "For example: Write reports as tables and keep answers short.",
   "multicode.memory.instructions.saved": "Instructions saved",
   "multicode.memory.memories": "Memory",
   "multicode.memory.enabled.title": "Remember between conversations",
-  "multicode.memory.enabled.description": "Say \"remember this\" in a conversation and it is kept here, or say \"in this folder\" to use it only there. While off, nothing is used or saved, and what is here stays.",
+  "multicode.memory.enabled.description":
+    'Say "remember this" in a conversation and it is kept here, or say "in this folder" to use it only there. While off, nothing is used or saved, and what is here stays.',
   "multicode.memory.auto.title": "Remember without being asked",
-  "multicode.memory.auto.description": "When you mention something useful later, such as your job or how you like things done, it is remembered. The conversation shows \"Remembered on its own\" each time, and you can undo it there.",
+  "multicode.memory.auto.description":
+    'When you mention something useful later, such as your job or how you like things done, it is remembered. The conversation shows "Remembered on its own" each time, and you can undo it there.',
   "multicode.memory.all": "Every conversation",
   "multicode.memory.all.description": "Used wherever you work",
   "multicode.memory.detail": "Details",
@@ -486,13 +491,16 @@ export const dict = {
   "multicode.memory.deleted": "Memory deleted",
   "multicode.memory.undo": "Undo",
   "multicode.memory.gone": "This memory was already changed or deleted.",
-  "multicode.memory.changed": "The file was changed elsewhere in the meantime. Save again to replace it with what you wrote.",
+  "multicode.memory.changed":
+    "The file was changed elsewhere in the meantime. Save again to replace it with what you wrote.",
   "multicode.memory.base.title": "Built-in instructions",
-  "multicode.memory.base.description": "MoruDesk manages these and replaces them on every update, so they can only be read here.",
+  "multicode.memory.base.description":
+    "MoruDesk manages these and replaces them on every update, so they can only be read here.",
   "multicode.memory.base.show": "Show",
   "multicode.memory.base.hide": "Hide",
   "multicode.media.title": "Images, video and speech",
-  "multicode.media.description": "Connects the gateway's image, video and speech models to /image, /video and /voice. They use the gateway address and API key above.",
+  "multicode.media.description":
+    "Connects the gateway's image, video and speech models to /image, /video and /voice. They use the gateway address and API key above.",
   "multicode.media.image": "Image model",
   "multicode.media.video": "Video model",
   "multicode.media.speech": "Speech model",
@@ -501,7 +509,8 @@ export const dict = {
   "multicode.media.voice.male": "Male {{n}}",
   "multicode.media.key.shared": "Uses the gateway API key above.",
   "multicode.media.auto": "Automatic (picked from the gateway)",
-  "multicode.media.key.none": "No key is connected yet. Save the API key in the LiteLLM gateway section above once and it is used here too.",
+  "multicode.media.key.none":
+    "No key is connected yet. Save the API key in the LiteLLM gateway section above once and it is used here too.",
   "multicode.media.saved": "Image, video and speech settings saved",
   "multicode.media.missing": "The media tools are not installed. Run the MoruDesk install script to add them.",
   "multicode.composer.image": "Create image",
@@ -580,6 +589,9 @@ export const dict = {
   "multicode.permission.runs": "Everything that runs",
   "multicode.permission.savesAll": "Every use of this",
   "multicode.permission.typed": "You can also type “yes” or “no” below.",
+  "multicode.permission.unsent": "Your message was not sent",
+  "multicode.permission.unsent.description":
+    "You opened another conversation before the work stopped. The message is still in that conversation’s composer.",
   "multicode.permission.placeholder": "Answer “yes” or “no”, or say what to do instead",
   "multicode.mode.title": "Choose mode",
   "multicode.mode.manual": "Ask first",
@@ -588,8 +600,10 @@ export const dict = {
   "multicode.mode.plan": "Plan",
   "multicode.mode.heading": "Permission mode",
   "multicode.mode.manual.description": "Reads and searches on its own; asks before every file edit and command",
-  "multicode.mode.acceptEdits.description": "Creates and changes project files on its own; asks before deleting files and running commands",
-  "multicode.mode.auto.description": "Runs most actions; asks before installing, moving, git push, files outside the project, and deletes you did not ask for",
+  "multicode.mode.acceptEdits.description":
+    "Creates and changes project files on its own; asks before deleting files and running commands",
+  "multicode.mode.auto.description":
+    "Runs most actions; asks before installing, moving, git push, files outside the project, and deletes you did not ask for",
   "multicode.mode.plan.description": "Only reads, without changing files, then proposes a plan",
   "multicode.effort.default": "Default",
   "multicode.effort.none": "None",
@@ -618,11 +632,14 @@ export const dict = {
   "multicode.problem.settings": "Open connection settings",
   "multicode.connect.notice": "No AI model is connected yet. Enter the API key to start.",
   "morudesk.browserControl.title": "Use your own Chrome or Edge",
-  "morudesk.browserControl.off": "Let the AI work in your Chrome or Edge, with your tabs and sign-ins. What it reads goes to the model server.",
-  "morudesk.browserControl.offline": "This PC can't reach the download sites. Install it while connected to the internet.",
+  "morudesk.browserControl.off":
+    "Let the AI work in your Chrome or Edge, with your tabs and sign-ins. What it reads goes to the model server.",
+  "morudesk.browserControl.offline":
+    "This PC can't reach the download sites. Install it while connected to the internet.",
   "morudesk.browserControl.extension": "Installed, but your browser doesn't have the browse extension yet.",
   "morudesk.browserControl.installing": "Installing…",
-  "morudesk.browserControl.adding": "Add the browse extension on the page that opened in your browser: Add to Chrome, then Add extension.",
+  "morudesk.browserControl.adding":
+    "Add the browse extension on the page that opened in your browser: Add to Chrome, then Add extension.",
   "morudesk.browserControl.failed": "Couldn't install it. Check the internet connection and try again.",
   "morudesk.browserControl.install": "Install",
   "morudesk.browserControl.connect": "Connect extension",
@@ -1840,13 +1857,15 @@ export const dict = {
   "settings.permissions.tool.websearch.title": "Web Search",
   "settings.permissions.tool.websearch.description": "Search the web",
   "settings.permissions.tool.browse_click.description": "Click a button or link on the page",
-  "settings.permissions.tool.browse_fill.description": "Fill in a form on the page, and submit it when “submit” is true",
+  "settings.permissions.tool.browse_fill.description":
+    "Fill in a form on the page, and submit it when “submit” is true",
   "settings.permissions.tool.browse_type.description": "Type text on the page, and press Enter when “submit” is true",
   "settings.permissions.tool.browse_press.description": "Press a key on the page (Enter can submit a form)",
   "settings.permissions.tool.browse_select.description": "Choose from a list on the page",
   "settings.permissions.tool.browse_drag.description": "Drag something on the page",
   "settings.permissions.tool.browse_eval.description": "Run a script on the page",
-  "settings.permissions.tool.browse_execute.description": "Run a script that works in the browser (open, read, click, type and submit)",
+  "settings.permissions.tool.browse_execute.description":
+    "Run a script that works in the browser (open, read, click, type and submit)",
   "settings.permissions.tool.browse_dialog.description": "Answer a message box the page opened",
   "settings.permissions.tool.browse_upload.description": "Attach files from this PC to the page",
   "settings.permissions.tool.browse_webmcp.description": "Use a tool the page offers",

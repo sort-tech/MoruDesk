@@ -75,8 +75,16 @@ export function contextGroupFacts(parts: readonly ContextGroupPart[], scriptStep
   return withoutFallbacks(facts)
 }
 
-/** The closed label of a group of calls and thoughts: "Used 3 Read, Grep". */
-export function contextGroupLabel(parts: readonly ContextGroupPart[], i18n: UiI18n, scriptSteps = false) {
+/**
+ * The closed label of a group of calls and thoughts: "Used 3 Read, Grep". MoruDesk: `approval` when a call in it waits
+ * for the user's approval, so it does not read as done.
+ */
+export function contextGroupLabel(
+  parts: readonly ContextGroupPart[],
+  i18n: UiI18n,
+  scriptSteps = false,
+  approval = false,
+) {
   const facts = contextGroupFacts(parts, scriptSteps)
   const summary = summarize(facts)
   const thoughts = summary.thoughts
@@ -115,7 +123,9 @@ export function contextGroupLabel(parts: readonly ContextGroupPart[], i18n: UiI1
 
   const title = names || i18n.plural("ui.messagePart.context.thought", thoughts)
   const count = summary.calls + scripts.size || thoughts
-  const text = i18n.plural("ui.messagePart.tools.used", count, { tools: title })
+  const text = i18n.plural(approval ? "ui.messagePart.tools.approval" : "ui.messagePart.tools.used", count, {
+    tools: title,
+  })
   const index = text.indexOf(title)
   const before = text.slice(0, index).trim()
   const countText = String(count)

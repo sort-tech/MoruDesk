@@ -498,7 +498,9 @@ class Doc(unittest.TestCase):
         rows = self.mc._table(df[df["매출"] > 1000])                              # 골라낸 줄의 번호는 열이 아니다
         self.assertEqual(rows[0], ["지점", "월", "매출"])
         for head, value, want in (("기준월", 202601, "202601"), ("월", 12, "12"), ("월", 12000, "12,000"), ("전월", 2000, "2,000"),
-                                  ("2024년", 1500, "1,500"), ("연도", 2026, "2026"), ("입사일", 20260102, "20260102"), ("paid", 1500, "1,500"), ("ID", 1500, "1500")):
+                                  ("2024년", 1500, "1,500"), ("연도", 2026, "2026"), ("입사일", 20260102, "20260102"), ("paid", 1500, "1,500"), ("ID", 1500, "1500"),
+                                  ("전년도", 2000, "2,000"), ("금년도", 1500, "1,500"), ("2026년도", 1500, "1,500"), ("회계연도", 2026, "2026"), ("연도", 15000, "15,000"),
+                                  ("구매일", 20260102, "20260102"), ("매월", 2000, "2,000")):
             self.assertEqual(self.mc._table([[head], [value]])[1][0], want, head)
 
     def test_index_names_that_are_missing_or_taken(self):
@@ -511,6 +513,26 @@ class Doc(unittest.TestCase):
         df = pd.DataFrame({"지역": ["수도권", "수도권"], "지점": ["강남", "서초"], "매출": [1, 2]})
         self.assertEqual(self.mc._chart_data(df.groupby(["지역", "지점"])["매출"].sum())[1], ["수도권 강남", "수도권 서초"])
         self.assertEqual(self.mc._chart_data(pd.DataFrame({"분기": [1, 2], "매출": [10, 20]}))[1:], (["1", "2"], {"매출": [10.0, 20.0]}))
+
+    def test_a_chart_keeps_amounts_whatever_their_period(self):
+        import pandas as pd
+        def chart(columns):
+            self.mc._said.clear()
+            return self.mc._chart_data(pd.DataFrame(columns))[1:], " ".join(self.mc._said)
+        shops = {"지점": ["서울", "부산"]}
+        for heads in (("1분기", "2분기"), ("1주차", "2주차"), ("전분기", "당분기"), ("전년도", "금년도"), ("2025년도", "2026년도"), ("분기", "매출")):
+            (names, values), said = chart({**shops, heads[0]: [1200, 1300], heads[1]: [1500, 1600]})
+            self.assertEqual((names, values), (["서울", "부산"], {heads[0]: [1200.0, 1300.0], heads[1]: [1500.0, 1600.0]}))
+            self.assertEqual(said, "")
+        # 순위·번호가 앞에 있어도 이름은 지점이다
+        self.assertEqual(chart({"순위": [1, 2], **shops, "매출": [20, 10]}), ((["서울", "부산"], {"매출": [20.0, 10.0]}), ""))
+        self.assertEqual(chart({"순위": [1, 2], "매출": [20, 10]})[0][0], ["1", "2"])
+        self.assertEqual(chart({"이름": ["가", "가"], "번호": [1, 2], "매출": [20, 10]})[0][0], ["가 1", "가 2"])
+        self.assertEqual(chart({"연도": [2025, 2025], "분기": [1, 2], "매출": [20, 10]}), ((["2025 1", "2025 2"], {"매출": [20.0, 10.0]}), ""))
+        # 뺀 열은 알린다
+        (_, values), said = chart({**shops, "분기": [1, 2], "매출": [20, 10]})
+        self.assertEqual(list(values), ["매출"])
+        self.assertIn("차트에서 뺌: 분기", said)
 
     def test_total_rows(self):
         for row in (["합계", "1"], ["월별 합계", ""], ["", "합계"], ["소계", ""], ["부서 계", ""], ["총 합계 (원)", ""], ["Total", ""]):

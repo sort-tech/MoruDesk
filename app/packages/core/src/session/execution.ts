@@ -2,6 +2,7 @@ export * as SessionExecution from "./execution.js"
 
 import { Cause, Context, Deferred, Effect, Exit, Layer } from "effect"
 import { Bus } from "../bus.js"
+import { CodeModeAgents } from "../codemode/agents.js"
 import { CodeModeJob } from "../codemode/job.js"
 import { Database } from "../database/database.js"
 import { Job } from "../job.js"
@@ -14,6 +15,7 @@ import { SessionRunCoordinator } from "./run-coordinator.js"
 import { SessionRunner } from "./runner/index.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
+import { SubagentUser } from "./subagent-user.js"
 import { SessionSynthetic } from "./synthetic.js"
 import { toSessionError } from "./to-session-error.js"
 
@@ -129,6 +131,8 @@ export const layer = Layer.effect(
           }),
         )
         .pipe(Effect.orDie)
+    // Bound late, like the coordinator: it interrupts subagents through the same path as a stop.
+    let stopDeclined: (sessionID: SessionSchema.ID) => Effect.Effect<void> = () => Effect.void
     const drain = Effect.fnUntraced(function* (
       sessionID: SessionSchema.ID,
       at: SessionRunner.Position,
@@ -142,7 +146,7 @@ export const layer = Layer.effect(
           at,
           promotable,
           interruption: () => interruption(sessionID),
-          stopReason: (reason) => stop(sessionID, reason),
+          stopReason: () => stopDeclined(sessionID),
         }),
       ).pipe(
         Effect.provideServiceEffect(CodeModeJob.Current, background),
@@ -219,37 +223,78 @@ export const layer = Layer.effect(
     holder.coordinator = coordinator
 
     interruption = coordinator.interruption
+
+    const interrupt: Interface["interrupt"] = (sessionID, options) =>
+      Effect.gen(function* () {
+        // The user stops pending doorbells along with the current execution. Serialize
+        // their retirement with report acknowledgement; later notices get fresh wakes.
+        // Marked first: the execution may settle before the stop returns.
+        const marked = options?.byUser === true && !stoppedByUser.has(sessionID)
+        if (marked) stoppedByUser.add(sessionID)
+        const stopped = yield* stop(sessionID, "user")
+        // MoruDesk: a subagent that waits for its turn, or for its own subagents, has no execution to stop, but its
+        // parent waits for its report.
+        const job = stopped || (yield* coordinator.isActive(sessionID)) ? undefined : yield* jobs.get(sessionID)
+        const waited = job?.type === "subagent" && (yield* jobs.currentGeneration(sessionID))?.running === true
+        if (waited) yield* settled(sessionID, Exit.interrupt(), "user")
+        const interrupted = stopped || waited
+        if (marked && !interrupted) stoppedByUser.delete(sessionID)
+        if (!options?.resume) return interrupted
+        // Resume steering input and between-turn control work from the interrupted
+        // intent. Queued next-turn prompts stay parked: a steer-scoped drain never
+        // promotes them, and a control item behind a queued prompt waits its turn.
+        // Interruption acknowledges before cleanup settles, so this wake usually lands
+        // on the stopping execution's doorbell and starts the successor at settle.
+        // Reading the inbox concurrently with the dying drain is safe: delivery consumes
+        // rows inside uninterruptible publications, so a steer row is either still
+        // promotable here or was fully delivered and needs no resumption.
+        // MoruDesk: what nobody asked this session to work on does not start it again. It is read with the next prompt.
+        const session = options.byUser ? yield* store.get(sessionID) : undefined
+        const reports = session !== undefined && SubagentUser.reports(session)
+        const pending = (yield* SessionInbox.list(db, sessionID)).filter((item) => !SubagentUser.idle(item, reports))
+        const next = SessionInbox.plan(pending, "control")
+        if (next._tag === "Control" || next._tag === "Promote") yield* coordinator.wake(sessionID, "steer")
+        return interrupted
+      })
+
+    // MoruDesk: a declined call ends the subagent's turn as a stop does, so what it started stops too. Left running, it
+    // would wake the subagent with its report, and the parent would hear from it a second time. Nothing below reports:
+    // marked as stopping until each has settled.
+    stopDeclined = (sessionID) =>
+      Effect.gen(function* () {
+        const session = yield* store.get(sessionID)
+        if (session && SubagentUser.reports(session)) {
+          const below = new Set((yield* jobs.subagentsOf(sessionID)).map((id) => SessionSchema.ID.make(id)))
+          // A set visits what is added to it on the way.
+          for (const child of below)
+            for (const id of yield* jobs.subagentsOf(child)) below.add(SessionSchema.ID.make(id))
+          for (const child of below) CodeModeAgents.markStopping(child)
+          const owned = (yield* jobs.backgroundJobs).filter(
+            (job) => job.sessionID === sessionID && job.status === "running" && job.kind !== "subagent",
+          )
+          yield* Effect.forEach(owned, (job) => jobs.cancel(job.id, { quiet: true }), { discard: true })
+          for (const child of below) {
+            // As in SessionStopTree: one without an execution only has its job to end it.
+            if (!(yield* coordinator.isActive(child))) yield* interrupt(child)
+            yield* jobs.cancelSession(child, { quiet: true })
+            yield* interrupt(child)
+          }
+          yield* Effect.forEach(below, (child) => coordinator.awaitIdle(child), { discard: true }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                for (const child of below) CodeModeAgents.unmarkStopping(child)
+              }),
+            ),
+            Effect.forkIn(scope),
+          )
+        }
+        yield* stop(sessionID, "user")
+      }).pipe(Effect.uninterruptible)
+
     return Service.of({
       active: coordinator.active,
       isActive: coordinator.isActive,
-      interrupt: (sessionID, options) =>
-        Effect.gen(function* () {
-          // The user stops pending doorbells along with the current execution. Serialize
-          // their retirement with report acknowledgement; later notices get fresh wakes.
-          // Marked first: the execution may settle before the stop returns.
-          const marked = options?.byUser === true && !stoppedByUser.has(sessionID)
-          if (marked) stoppedByUser.add(sessionID)
-          const stopped = yield* stop(sessionID, "user")
-          // MoruDesk: a subagent that waits for its turn, or for its own subagents, has no execution to stop, but its
-          // parent waits for its report.
-          const job = stopped || (yield* coordinator.isActive(sessionID)) ? undefined : yield* jobs.get(sessionID)
-          const waited = job?.type === "subagent" && (yield* jobs.currentGeneration(sessionID))?.running === true
-          if (waited) yield* settled(sessionID, Exit.interrupt(), "user")
-          const interrupted = stopped || waited
-          if (marked && !interrupted) stoppedByUser.delete(sessionID)
-          if (!options?.resume) return interrupted
-          // Resume steering input and between-turn control work from the interrupted
-          // intent. Queued next-turn prompts stay parked: a steer-scoped drain never
-          // promotes them, and a control item behind a queued prompt waits its turn.
-          // Interruption acknowledges before cleanup settles, so this wake usually lands
-          // on the stopping execution's doorbell and starts the successor at settle.
-          // Reading the inbox concurrently with the dying drain is safe: delivery consumes
-          // rows inside uninterruptible publications, so a steer row is either still
-          // promotable here or was fully delivered and needs no resumption.
-          const next = yield* SessionInbox.boundary(db, sessionID, "control")
-          if (next._tag === "Control" || next._tag === "Promote") yield* coordinator.wake(sessionID, "steer")
-          return interrupted
-        }),
+      interrupt,
       resume: (sessionID, options) =>
         Effect.gen(function* () {
           if (options?.report === "held" && !held.has(sessionID)) held.set(sessionID, Deferred.makeUnsafe())

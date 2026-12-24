@@ -2,6 +2,7 @@ export * as Memory from "./memory.js"
 
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
+import { TextEncoding } from "@opencode/util/text-encoding"
 import type { Entry as ConfigEntry } from "@opencode/schema/config"
 import type { Memory as Schema } from "@opencode/schema/memory"
 import { Effect, Semaphore } from "effect"
@@ -135,10 +136,34 @@ export function said(messages: readonly string[], quote: string, text: string) {
 // The tool, Settings and other conversations change the same few files, so changes go one at a time.
 const lock = Semaphore.makeUnsafe(1)
 
-const read = Effect.fnUntraced(function* (target: string) {
+/** A file the user may have saved in any encoding, or undefined without one. Fails when it is there but cannot be read. */
+export const load = Effect.fnUntraced(function* (target: string) {
   const fs = yield* FSUtil.Service
-  return (yield* fs.readFileStringSafe(target)) ?? ""
+  const bytes = yield* fs.readFile(target).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound",
+      () => Effect.undefined,
+    ),
+  )
+  return bytes && TextEncoding.decode(bytes)
 })
+
+/** Writes the file as UTF-8. What could not be read of it stays in a copy beside it. */
+export const save = Effect.fnUntraced(function* (
+  target: string,
+  before: Effect.Success<ReturnType<typeof load>>,
+  content: string,
+) {
+  const fs = yield* FSUtil.Service
+  if (before?.lossy) yield* fs.copyFile(target, `${target}.bak`)
+  yield* fs.writeWithDirs(target, content)
+})
+
+const read = (target: string) =>
+  load(target).pipe(
+    Effect.catchIf(FSUtil.isAccessDenied, () => Effect.undefined),
+    Effect.map((file) => file?.text ?? ""),
+  )
 
 export const list = Effect.fn("Memory.list")(function* (directory: Directory) {
   const global = yield* Global.Service
@@ -163,9 +188,11 @@ export const change = Effect.fn("Memory.change")(
     const fs = yield* FSUtil.Service
     const global = yield* Global.Service
     const target = file(global.config, input.directory)
-    const content = yield* read(target)
+    // One that is locked for now is not empty: writing it anew would lose what it holds.
+    const stored = yield* load(target)
+    const content = stored?.text ?? ""
     const lines = content === "" ? [] : content.replace(/\r?\n$/, "").split(/\r?\n/)
-    const at = (text: string) => lines.findIndex((raw) => parseLine(raw)?.text === clean(text))
+    const at = (text: string) => lines.findIndex((raw) => clean(parseLine(raw)?.text ?? "") === clean(text))
     const text = input.to === undefined ? undefined : clean(input.to)
     const twin = text ? at(text) : -1
     const more = input.detail?.trim()
@@ -192,7 +219,7 @@ export const change = Effect.fn("Memory.change")(
     if (input.directory !== null && !lines.some((raw) => OWNER.test(raw.trim())))
       lines.unshift(`<!-- folder: ${input.directory} -->`)
     if (parse(lines.join("\n")).length === 0) yield* fs.remove(target, { force: true })
-    else yield* fs.writeWithDirs(target, lines.join("\n") + "\n")
+    else yield* save(target, stored, lines.join("\n") + "\n")
     return (index === -1 ? "saved" : text ? "changed" : "deleted") satisfies Result
   },
   (effect) => lock.withPermit(effect),

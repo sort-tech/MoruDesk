@@ -280,6 +280,8 @@ export const dict = {
   "ui.messagePart.context.updates": "업데이트",
   "ui.messagePart.tools.used.one": "{{count}} {{tools}} 사용됨",
   "ui.messagePart.tools.used.other": "{{count}} {{tools}} 사용됨",
+  "ui.messagePart.tools.approval.one": "{{count}} {{tools}} · 승인 대기 중",
+  "ui.messagePart.tools.approval.other": "{{count}} {{tools}} · 승인 대기 중",
   "ui.tool.browser": "브라우저",
   "ui.common.fileCount.one": "파일 {{count}}개",
   "ui.common.fileCount.other": "파일 {{count}}개",
