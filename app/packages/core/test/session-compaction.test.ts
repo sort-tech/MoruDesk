@@ -935,6 +935,17 @@ it.effect("a long run without user messages keeps only the newest messages withi
   }),
 )
 
+test("a small window leaves the conversation room, and a larger one never less than a smaller", () => {
+  const ceiling = (context: number) => SessionCompaction.calculateCeiling({ context, output: 16_000 }, undefined)
+
+  expect([16_384, 27_135, 32_768, 40_000].map(ceiling)).toEqual([13_927, 20_000, 20_000, 24_000])
+  // From here on the reply gets its 16k, and past 107k a share of the window.
+  expect([65_536, 100_000, 200_000].map(ceiling)).toEqual([49_536, 84_000, 170_000])
+
+  const windows = Array.from({ length: 200 }, (_, index) => ceiling((index + 1) * 1_000))
+  expect(windows).toEqual(windows.toSorted((a, b) => a - b))
+})
+
 /** `loaded` on a model with this context window. */
 const loadedOn = (window: number, session: Session.Info, messages: readonly SessionMessage.Info[]) => ({
   ...loaded(session, messages),
@@ -946,7 +957,7 @@ const loadedOn = (window: number, session: Session.Info, messages: readonly Sess
 })
 
 for (const [window, keep] of [
-  [32_768, 2_515],
+  [32_768, 3_000],
   [65_536, 7_430],
   [131_072, 15_000],
 ] as const) {
@@ -1067,10 +1078,10 @@ it.effect("a file read right after a compaction reaches the next summary in full
     requests = []
     const compaction = yield* SessionCompaction.Service
     const session = yield* insertSession(Session.ID.make("ses_compaction_file_after"))
-    // The last compaction kept text beside its summary. Then one 7k-token file was read: past the 16,768 a 32,768
+    // The last compaction kept text beside its summary. Then one 7k-token file was read: past the 20,000 a 32,768
     // window compacts at, and well inside that window. Beside a summary only its first 1,250 characters would stay.
     const previous = { ...completedSummary("## Objective\n- Read files"), metadata: { recent: "[User]: Earlier" } }
-    const step = measured("Reading", 11_000)
+    const step = measured(`${"가".repeat(14_000)} Reading`, 15_000)
     const read = SessionMessage.AssistantTool.make({
       type: "tool",
       id: "call_read_after",
@@ -1118,7 +1129,7 @@ it.effect("automatic compaction stops once compacting twice left the context pas
       summary: "## Objective\n- Earlier work",
       time: { created: DateTime.makeUnsafe(0) },
     })
-    // A 65,536 window compacts at 49,536.
+    // A 65,536 window compacts at 49,536, and past 55,706 when compacting could not get below that.
     const compact = (...sizes: number[]) =>
       compaction.compact({
         reason: "auto",
@@ -1127,16 +1138,16 @@ it.effect("automatic compaction stops once compacting twice left the context pas
     const completed = { status: "completed" } as const
     const stopped = { status: "failed", error: { type: "compaction.ineffective" } } as const
 
-    expect(yield* compact(55_000)).toEqual(completed)
+    expect(yield* compact(57_000)).toEqual(completed)
     // Compacting that made room starts the count over, however often a turn compacts.
     for (let index = 0; index < 5; index++) expect(yield* compact(10_000, 52_000)).toEqual(completed)
-    expect(yield* compact(55_000)).toEqual(completed)
+    expect(yield* compact(57_000)).toEqual(completed)
     expect(requests).toHaveLength(7)
 
-    expect(yield* compact(55_000)).toMatchObject(stopped)
+    expect(yield* compact(57_000)).toMatchObject(stopped)
     expect(requests).toHaveLength(7)
     // The next message may be a smaller one, so it is tried again.
-    expect(yield* compact(55_000)).toEqual(completed)
+    expect(yield* compact(57_000)).toEqual(completed)
   }),
 )
 
@@ -1154,7 +1165,7 @@ it.effect("a failed compaction does not count as one that made no room", () =>
     })
     const compact = compaction.compact({
       reason: "auto",
-      context: loadedOn(65_536, session, [checkpoint, measured("Step done", 55_000)]),
+      context: loadedOn(65_536, session, [checkpoint, measured("Step done", 57_000)]),
     })
     reject = () => true
     for (let index = 0; index < 3; index++)
@@ -1162,6 +1173,47 @@ it.effect("a failed compaction does not count as one that made no room", () =>
     reject = undefined
     expect(yield* compact).toEqual({ status: "completed" })
   }).pipe(Effect.ensuring(Effect.sync(() => (reject = undefined)))),
+)
+
+it.effect("a conversation past the threshold right after compacting grows until the reply needs the room", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const session = yield* insertSession(Session.ID.make("ses_compaction_long_message"))
+    const checkpoint = completedSummary("## Objective\n- Read the minutes")
+    // As with 15k of instructions and a 6k message on a 32,768 window, which compacts at 20,000.
+    const compact = (...sizes: number[]) =>
+      compaction.compact({
+        reason: "auto",
+        context: loadedOn(32_768, session, [checkpoint, ...sizes.map((size) => measured("Confirmed", size))]),
+      })
+
+    for (let index = 0; index < 3; index++) expect(yield* compact(23_000)).toEqual({ status: "skipped" })
+    expect(requests).toHaveLength(0)
+    for (let index = 0; index < 3; index++) expect(yield* compact(23_000, 28_000)).toEqual({ status: "completed" })
+    // One that started with room compacts at the threshold.
+    expect(yield* compact(17_000, 21_000)).toEqual({ status: "completed" })
+  }),
+)
+
+it.effect("a small window has no summary written ahead", () =>
+  Effect.gen(function* () {
+    requests = []
+    const compaction = yield* SessionCompaction.Service
+    const reached = yield* Deferred.make<void>()
+    beforeResponse = Deferred.succeed(reached, undefined)
+    // Both are past the point where one would start, 12,500 and 32,268.
+    const precompute = Effect.fnUntraced(function* (window: number, first: number, latest: number) {
+      const session = yield* insertSession(Session.ID.make(`ses_precompute_window_${window}`))
+      const messages = [textUser("Q"), measured("A", first), textUser("Next"), measured("B", latest)]
+      yield* compaction.precompute(Effect.succeed(loadedOn(window, session, messages)))
+    })
+    yield* precompute(32_768, 5_000, 15_000)
+    yield* precompute(65_536, 15_000, 45_000)
+    yield* Deferred.await(reached)
+    yield* Effect.yieldNow
+    expect(requests).toHaveLength(1)
+  }).pipe(Effect.ensuring(Effect.sync(() => (beforeResponse = Effect.void)))),
 )
 
 it.effect("compaction keeps no tail when the newest message alone exceeds keep", () =>
