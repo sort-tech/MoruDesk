@@ -617,8 +617,28 @@ function applyPatch(text: string, patch: Patch) {
   const withShell = patch.shell !== undefined ? editConfigJson(text, ["shell"], patch.shell ?? undefined) : text
   const withBaseURL = patch.providerBaseURL ? applyProviderBaseURLPatch(withShell, patch.providerBaseURL) : withShell
   const withMcp = patch.mcpEnvironment ? applyMcpEnvironmentPatch(withBaseURL, patch.mcpEnvironment) : withBaseURL
-  if (patch.agents?.title?.model === undefined) return withMcp
-  return applyTitleModelPatch(withMcp, patch.agents.title.model)
+  const withCompaction = patch.compaction ? applyCompactionBufferPatch(withMcp, patch.compaction.buffer) : withMcp
+  const withMemory =
+    patch.memory === undefined ? withCompaction : editConfigJson(withCompaction, ["memory"], patch.memory)
+  const withAuto =
+    patch.memory_auto === undefined ? withMemory : editConfigJson(withMemory, ["memory_auto"], patch.memory_auto)
+  if (patch.agents?.title?.model === undefined) return withAuto
+  return applyTitleModelPatch(withAuto, patch.agents.title.model)
+}
+
+// MultiCode: sets `compaction.buffer`. The V1 key `compaction.reserved` means the same, so it goes either way: left
+// behind, it would bring its value back once the buffer is cleared.
+export function applyCompactionBufferPatch(text: string, buffer: string | number | null) {
+  const parsed: unknown = parse(text, [], { allowTrailingComma: true })
+  const compaction = isRecord(parsed) && isRecord(parsed.compaction) ? parsed.compaction : undefined
+  const withoutLegacy =
+    compaction && "reserved" in compaction ? editConfigJson(text, ["compaction", "reserved"], undefined) : text
+  if (buffer !== null) return editConfigJson(withoutLegacy, ["compaction", "buffer"], buffer)
+  if (!compaction) return text
+  const cleared =
+    "buffer" in compaction ? editConfigJson(withoutLegacy, ["compaction", "buffer"], undefined) : withoutLegacy
+  const rest = Object.keys(compaction).filter((key) => key !== "buffer" && key !== "reserved")
+  return rest.length === 0 ? editConfigJson(cleared, ["compaction"], undefined) : cleared
 }
 
 // MultiCode: sets each variable on the MCP server, in V1 (`mcp.<name>`) or native (`mcp.servers.<name>`) form,

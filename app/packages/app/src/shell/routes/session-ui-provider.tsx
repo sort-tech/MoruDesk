@@ -1,5 +1,7 @@
 import { DataProvider, type ToolFileSource, type TurnDiffInput } from "@opencode/session-ui/context"
 import { MarkdownProvider, type ReadMarkdownImage } from "@opencode/session-ui/context/markdown"
+import { isConflictError } from "@opencode/client/promise"
+import { makeEventListener } from "@solid-primitives/event-listener"
 import { useNavigate, useParams } from "@solidjs/router"
 import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type ParentProps } from "solid-js"
 import { useProviders } from "@/providers/catalog/providers"
@@ -14,6 +16,7 @@ import { readLocalImage } from "@/runtime/server/image"
 import { useLanguage } from "@/runtime/i18n/language"
 import { showToast } from "@/shell/notifications/toast"
 import { SessionExportProvider } from "@/session/commands/export-session"
+import { createMemoryUndo } from "@/session/timeline/memory-undo"
 import { createTurnDiffCache } from "@/session/timeline/turn-diffs"
 import { SessionReferenceMenu, type SessionReferenceMenuTarget } from "@/session/session-reference-menu"
 import { useSettings } from "@/settings/model"
@@ -53,6 +56,21 @@ export function SessionUIProvider(
   })
 
   const href = (sessionID: string) => sessionHref(props.server, sessionID)
+
+  const memory = createMemoryUndo({
+    read: () => serverSDK.api.experimental.memory.get().then((info) => info.groups),
+    remove: (target) => serverSDK.api.experimental.memory.change({ directory: target.directory, from: target.text }),
+    onError: (error) =>
+      showToast({
+        variant: "error",
+        title: language.t("common.requestFailed"),
+        description: isConflictError(error)
+          ? language.t("multicode.memory.gone")
+          : formatServerError(error, language.t, language.t("common.requestFailed")),
+      }),
+  })
+  // Settings opens in a window of its own, where a memory shown here may have been deleted.
+  makeEventListener(window, "focus", () => void (memory.used() && memory.refresh()))
 
   // The store keeps tool-result files without their bytes (`omitToolFileData`), so a tile reads its file again from
   // the message its call is in.
@@ -270,6 +288,7 @@ export function SessionUIProvider(
         peekMedia={(uri, mime) => serverSDK.media.peek(uri, mime)}
         toolFile={toolFile}
         turnDiff={turnDiff()}
+        memory={memory}
         onNavigateToSession={navigateToSession}
         onSessionHref={href}
       >

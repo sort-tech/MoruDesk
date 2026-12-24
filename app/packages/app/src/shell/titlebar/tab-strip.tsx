@@ -677,6 +677,8 @@ export type TabStripLeading = {
   keys: string[]
   unread: (key: string) => boolean
   navigate: (key: string, reveal: boolean) => void
+  /** Tells rows drawn outside the strip when to show their shortcut numbers. */
+  onHints?: (shown: boolean) => void
 }
 
 export function TitlebarTabStrip(props: {
@@ -930,6 +932,8 @@ export function TitlebarTabStrip(props: {
     },
   })
 
+  createEffect(() => leading()?.onHints?.(hints()))
+
   const shortcut = (index: number) => {
     if (index < 0) return
     const position = index + leadingKeys().length
@@ -1152,10 +1156,7 @@ export function TitlebarTabStrip(props: {
         }}
       >
         {vertical() ? leading()?.content : undefined}
-        <Show
-          when={!customDrag()}
-          fallback={renderList()}
-        >
+        <Show when={!customDrag()} fallback={renderList()}>
           <DragDropProvider
             sensors={[
               PointerSensor.configure({
@@ -1176,7 +1177,10 @@ export function TitlebarTabStrip(props: {
             ]}
             plugins={(defaults) => [
               ...defaults.filter((plugin) => plugin !== Accessibility),
-              AutoScroller.configure({ acceleration: 8, threshold: vertical() ? { x: 0, y: 0.05 } : { x: 0.05, y: 0 } }),
+              AutoScroller.configure({
+                acceleration: 8,
+                threshold: vertical() ? { x: 0, y: 0.05 } : { x: 0.05, y: 0 },
+              }),
               Feedback.configure({ dropAnimation: null }),
             ]}
             onDragStart={(event) => {

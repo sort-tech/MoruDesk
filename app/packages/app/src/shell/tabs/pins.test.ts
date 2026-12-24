@@ -7,12 +7,14 @@ import {
   isPinned,
   moveToGroup,
   pin,
+  pinKey,
   pinnedRefs,
   removeFromGroup,
   toggleGroup,
   ungroup,
   unpin,
   unpinGroup,
+  withoutPinned,
   type PinRef,
 } from "./pins"
 
@@ -43,6 +45,16 @@ describe("pins", () => {
     const out = removeFromGroup(joined, ref("b"))
     expect(out.items.map((item) => (item.type === "group" ? item.id : item.sessionId))).toEqual(["a", "g", "b"])
     expect(isPinned(out, ref("b"))).toBe(true)
+  })
+
+  test("a session list leaves out the sessions pinned above it, on their own or in a group", () => {
+    const state = moveToGroup(createGroup(pin(EMPTY_PINS, ref("a")), ref("b"), group("g")), ref("c"), "g")
+    const pinned = new Set(pinnedRefs(state).map(pinKey))
+    const other = { key: pinKey({ ...ref("a"), server: ServerConnection.Key.make("http://127.0.0.1:4097") }) }
+    const rows = [...["d", "a", "b", "c"].map((id) => ({ key: pinKey(ref(id)) })), other]
+
+    expect(withoutPinned(rows, pinned)).toEqual([rows[0], other])
+    expect(withoutPinned(rows, new Set())).toEqual(rows)
   })
 
   test("ungrouping keeps sessions pinned in place; unpinning a group unpins them", () => {

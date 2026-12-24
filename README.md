@@ -13,7 +13,7 @@
 - **Models from your server:** chat, image, video and speech models are read from your own LiteLLM gateway.
 - **You approve what runs:** approval modes set how much file editing and command running you hand over.
 
-The built-in instructions make the assistant answer in Korean by default. To change that, edit `%USERPROFILE%\.config\opencode\AGENTS.md`.
+The built-in instructions make the assistant answer in Korean by default. To change that, write your own instructions in `%USERPROFILE%\.config\opencode\AGENTS.md`.
 
 ## Connect your LiteLLM
 You need a Windows PC, a running [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) and an API key for it.
@@ -90,6 +90,7 @@ For the details of each change, see [app/README.md](app/README.md) (Korean).
 | Command | `/polish` | Polishes wording in an official tone, drafts replies |
 | Command | `/compare` | Compares two documents (Hangul, Word, PDF, Excel), old against new. The `mc_compare` tool finds the changes and can save them as .docx, .xlsx or .hwpx |
 | Tool | `mc_convert` | Converts documents: Hangul↔Word, .hwp→.hwpx, and through the PC's own Office or Hangul, PDF and old .doc/.ppt/.xls → new formats. For distribution or password-protected files, and anything it cannot do, it tells the user what to do |
+| Tool | `mc_doc` | Creates Word and PowerPoint files: the AI writes only the content, and the tool sets the paper (A4, 16:9), fonts, tables and charts. It splits long content over several slides, and on saving reports text that overflows, empty cells and leftover sample text |
 | Command | `/translate` | Korean ↔ English translation |
 | Command | `/email` | Drafts a work email |
 | Command | `/minutes` | Meeting notes → minutes as a Word file |
@@ -99,12 +100,12 @@ For the details of each change, see [app/README.md](app/README.md) (Korean).
 | Skill | office-pptx, office-docx, office-xlsx, office-hwp, pdf | How to create and read document files (Hangul .hwp/.hwpx included) |
 | Skill | data-analysis | Large CSV/Excel aggregation, statistics, forecasting, charts and dashboards (pandas / duckdb, shared helpers in `mc_data.py`) |
 | MCP | media | The gateway's image, video and speech tools (`generate_image`, `generate_video`, `video_status`, `generate_speech`) and picture reading (`read_image`: reads scanned PDFs and complex tables with the gateway's vision model) |
-| Instructions | AGENTS.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes to memory.md |
+| Instructions | MORUDESK.md | Answers in Korean, saves output under `generated\`, saves "remember this" notes, and lasting things you mention (with an undo button), to memory.md, which every conversation gets. Edit your own instructions and memories in Settings > Instructions & memory |
 
 ## Adding features
 | What | Where |
 |---|---|
-| Shared instructions | `config\AGENTS.md` |
+| Shared instructions | `config\AGENTS.md` (the app installs it as `MORUDESK.md`) |
 | Slash command | `config\commands\<name>.md` (`$ARGUMENTS` in the body receives the input) |
 | Skill | `config\skills\<name>\SKILL.md` |
 | Dedicated agent | `config\agents\<name>.md` |

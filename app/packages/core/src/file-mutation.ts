@@ -67,14 +67,14 @@ export const readText = Effect.fn("FileMutation.readText")(function* (files: Fil
 
 /** Read text that will be rewritten. Decoding replaces invalid bytes with U+FFFD, so such files are refused. */
 export const readEditableText = Effect.fn("FileMutation.readEditableText")(function* (files: Files, target: string) {
-  const bytes = (yield* files.read(target)).bytes
-  if (!isUtf8(bytes)) return yield* new InvalidUtf8Error({ path: target })
-  return Bom.decodeBytes(bytes)
+  const file = yield* files.read(target)
+  if (!isUtf8(file.bytes)) return yield* new InvalidUtf8Error({ path: target })
+  return { ...Bom.decodeBytes(file.bytes), file }
 })
 
 export const readOptionalText = Effect.fn("FileMutation.readOptionalText")(function* (files: Files, target: string) {
   const result = yield* files.read(target).pipe(Effect.catchTag("Environment.NotFound", () => Effect.undefined))
-  return result ? Bom.decodeBytes(result.bytes) : undefined
+  return result ? { ...Bom.decodeBytes(result.bytes), file: result } : undefined
 })
 
 export const syncTextBom = Effect.fn("FileMutation.syncTextBom")(function* (
@@ -86,6 +86,13 @@ export const syncTextBom = Effect.fn("FileMutation.syncTextBom")(function* (
   if (synced.bytes) yield* files.write(target, synced.bytes)
   return synced.text
 })
+
+/** One key for a file however its path is written, through links or in another case. */
+export const fileKey = (target: Environment.Place) =>
+  FileAccess.key({
+    absolute: AbsolutePath.make(FSUtil.resolve(target.absolute)),
+    environment: target.environment,
+  })
 
 /** Share transaction locks across Location graphs within the same host. */
 class TransactionLocks extends Context.Service<TransactionLocks, KeyedMutex.KeyedMutex<string>>()(
@@ -113,16 +120,7 @@ const layer = Layer.effect(
         const places = yield* Effect.forEach(targets, (target) =>
           typeof target === "string" ? access.locate(target) : Effect.succeed(target),
         )
-        return yield* [
-          ...new Set(
-            places.map((target) =>
-              FileAccess.key({
-                absolute: AbsolutePath.make(FSUtil.resolve(target.absolute)),
-                environment: target.environment,
-              }),
-            ),
-          ),
-        ]
+        return yield* [...new Set(places.map(fileKey))]
           .sort()
           .reduceRight((result, file) => transactionLocks.withLock(file)(result), effect)
       })

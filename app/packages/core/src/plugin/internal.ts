@@ -34,6 +34,7 @@ import { Bus } from "../bus.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
 import { FileMutation } from "../file-mutation.js"
+import { FileSeen } from "../file-seen.js"
 import { FileWrite } from "../file-write.js"
 import { Flag } from "../flag.js"
 import { Formatter } from "../formatter.js"
@@ -84,6 +85,7 @@ import { MachineTools } from "../tool/plugin/machine.js"
 import { McpEventTools } from "../tool/plugin/mcp-events.js"
 import { McpResourceTools } from "../tool/plugin/mcp-resource.js"
 import { OpenCodeTools } from "../tool/plugin/opencode.js"
+import { MemoryTool } from "../tool/plugin/memory.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
@@ -150,6 +152,7 @@ const nodes = [
   Environment.node,
   FileAccess.node,
   FileMutation.node,
+  FileSeen.node,
   FileWrite.node,
   Flag.node,
   Formatter.node,
@@ -237,6 +240,7 @@ const pre = [
   OpenCodeTools.Plugin,
   McpEventTools.Plugin,
   McpResourceTools.Plugin,
+  MemoryTool.Plugin,
   QuestionTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,

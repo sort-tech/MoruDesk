@@ -12,7 +12,9 @@ import { Environment } from "../../environment/index.js"
 import { Watcher } from "../../filesystem/watcher.js"
 import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Instructions } from "../../instructions/index.js"
+import { MoruDeskInstructions } from "../../instructions/morudesk.js"
 import { Location } from "../../location.js"
+import { Memory } from "../../memory.js"
 import { SessionInstructions } from "../../session/instructions.js"
 
 const decoder = new TextDecoder()
@@ -55,8 +57,21 @@ export const Plugin = define({
               ...(discovery.claude ? [yield* fs.resolve(path.join(home, ".claude", "CLAUDE.md"))] : []),
             ]
           : []
+      // MoruDesk: its own instructions and the user's memories sit beside the global AGENTS.md.
+      const own =
+        home !== undefined
+          ? {
+              base: yield* fs.resolve(path.join(global.config, MoruDeskInstructions.BASE_FILE)),
+              memory: yield* fs.resolve(Memory.file(global.config, null)),
+              // Worktrees of one repository share its memories.
+              folder: environment.local
+                ? yield* fs.resolve(Memory.file(global.config, location.project.canonical))
+                : undefined,
+            }
+          : undefined
       const loaded: { current: Loaded } = { current: { type: "available", files: [] } }
-      const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File> } = {
+      const configured: { sources: string[]; remote: Map<string, InstructionDiscovery.File>; memory: boolean } = {
+        memory: true,
         sources: [],
         remote: new Map(),
       }
@@ -67,6 +82,7 @@ export const Plugin = define({
       const candidates = environment.local
         ? [
             ...(discovery.global ? globalFiles : []),
+            ...(discovery.global && own ? [own.base, own.memory, ...(own.folder ? [own.folder] : [])] : []),
             ...(project
               ? SessionInstructions.ancestors(start, stop, rules)
                   .flatMap((directory) => names.map((name) => rules.join(directory, name)))
@@ -74,6 +90,8 @@ export const Plugin = define({
               : []),
           ]
         : []
+      // Watching a file in a folder that is not there ends at once, and the folder's first memory would go unseen.
+      if (discovery.global && own?.folder) yield* fs.ensureDir(path.dirname(own.folder)).pipe(Effect.ignore)
       for (const file of new Set(candidates)) {
         const updates = yield* watcher.subscribe({ path: file, type: "file" })
         yield* updates.pipe(Stream.runForEach(publish), Effect.forkScoped({ startImmediately: true }))
@@ -84,10 +102,38 @@ export const Plugin = define({
         environment.local ? SessionInstructions.readFile(environment, filepath) : readHostFile(fs, filepath)
 
       const globalSource = Effect.fn("ConfigInstructionPlugin.globalSource")(function* () {
-        if (!discovery.global || globalFiles.length === 0) return []
-        const outcomes = yield* Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" })
-        const found = outcomes.find((outcome) => outcome !== undefined)
-        return found instanceof InstructionDiscovery.File ? [found] : found === undefined ? [] : found
+        if (!discovery.global || !own) return []
+        const read = yield* Effect.all(
+          {
+            base: readHost(own.base),
+            user: Effect.forEach(globalFiles, readHost, { concurrency: "unbounded" }),
+            memory: configured.memory ? readHost(own.memory) : Effect.undefined,
+            folder: configured.memory && own.folder ? readHost(own.folder) : Effect.undefined,
+          },
+          { concurrency: "unbounded" },
+        )
+        // ~/.claude/CLAUDE.md stands in only where MoruDesk's own instructions are missing too: they used to be the
+        // global AGENTS.md, which kept it out.
+        const user = read.base === undefined ? read.user.find((outcome) => outcome !== undefined) : read.user[0]
+        const files: InstructionDiscovery.File[] = []
+
+        for (const outcome of [read.base, user]) {
+          if (outcome === undefined) continue
+          if (!(outcome instanceof InstructionDiscovery.File)) return outcome
+          files.push(outcome)
+        }
+
+        if (read.memory !== undefined && !(read.memory instanceof InstructionDiscovery.File)) return read.memory
+        if (read.folder !== undefined && !(read.folder instanceof InstructionDiscovery.File)) return read.folder
+        const memories = [
+          MoruDeskInstructions.memory(own.memory, read.memory?.content, "all"),
+          own.folder ? MoruDeskInstructions.memory(own.folder, read.folder?.content, "folder") : undefined,
+        ].filter((file) => file !== undefined)
+        if (memories.length > 0) files.push(...memories)
+        // Only MoruDesk's instructions speak of memory, so only next to them does its absence need saying.
+        else if (read.base !== undefined)
+          files.push(configured.memory ? MoruDeskInstructions.none(own.memory) : MoruDeskInstructions.off(own.memory))
+        return files
       })
 
       const projectSource = Effect.fn("ConfigInstructionPlugin.projectSource")(function* () {
@@ -187,6 +233,7 @@ export const Plugin = define({
             { concurrency: 4 },
           )
           configured.sources = sources
+          configured.memory = Memory.enabled(entries)
           configured.remote = new Map(
             fetched.filter((file) => file !== undefined).map((file) => [file.path, file] as const),
           )

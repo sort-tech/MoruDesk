@@ -80,7 +80,7 @@ type SessionTabActions = TabCloseActions & {
 
 /** A session row: an open tab with its close actions, or a list row with its own menu that can start the inline rename. */
 export function TabNavItem(
-  props: (SessionTabActions | { menu: (rename: () => void) => JSX.Element }) & {
+  props: (SessionTabActions | { menu: (rename: () => void) => JSX.Element; onDelete?: () => void }) & {
     ref?: Ref<HTMLDivElement>
     href: string
     server: ServerConnection.Key
@@ -651,14 +651,14 @@ export function TabNavItem(
                     {language.t(pinned() ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
                   </Menu.Item>
                 </Show>
-                <Menu.Item onSelect={() => (actions ? actions.onClose() : props.onMiddleClick?.())}>
-                  {language.t("common.closeTab")}
-                </Menu.Item>
-                <Show when={actions}>
-                  {(tab) => (
+                <Show when={actions?.onClose ?? props.onMiddleClick}>
+                  {(close) => <Menu.Item onSelect={() => close()()}>{language.t("common.closeTab")}</Menu.Item>}
+                </Show>
+                <Show when={props.onDelete}>
+                  {(remove) => (
                     <>
                       <Menu.Separator />
-                      <Menu.Item disabled={!props.session} onSelect={tab().onDelete}>
+                      <Menu.Item disabled={!props.session} onSelect={() => remove()()}>
                         {language.t("common.delete")}…
                       </Menu.Item>
                     </>

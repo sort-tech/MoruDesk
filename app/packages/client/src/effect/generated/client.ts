@@ -343,6 +343,11 @@ import type {
   ShellOutputOutput,
   ShellRemoveInput,
   ShellRemoveOutput,
+  ExperimentalMemoryGetOutput,
+  ExperimentalMemoryChangeInput,
+  ExperimentalMemoryChangeOutput,
+  ExperimentalMemoryInstructionsInput,
+  ExperimentalMemoryInstructionsOutput,
   ReferenceListInput,
   ReferenceListOutput,
   WorktreeListInput,
@@ -2216,6 +2221,30 @@ const adaptGroupShell = (raw: RawClient["server.shell"]) => ({
   remove: EndpointShellRemove(raw),
 })
 
+const EndpointExperimentalMemoryGet = (raw: RawClient["server.memory"]) => () =>
+  preserveEffect<ExperimentalMemoryGetOutput>()(raw["memory.get"]({}).pipe(Effect.mapError(mapClientError)))
+
+const EndpointExperimentalMemoryChange = (raw: RawClient["server.memory"]) => (input: ExperimentalMemoryChangeInput) =>
+  preserveEffect<ExperimentalMemoryChangeOutput>()(
+    raw["memory.change"]({
+      payload: { directory: input["directory"], from: input["from"], to: input["to"], detail: input["detail"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalMemoryInstructions =
+  (raw: RawClient["server.memory"]) => (input: ExperimentalMemoryInstructionsInput) =>
+    preserveEffect<ExperimentalMemoryInstructionsOutput>()(
+      raw["memory.instructions"]({ payload: { previous: input["previous"], content: input["content"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
+const adaptGroupExperimentalMemory = (raw: RawClient["server.memory"]) => ({
+  get: EndpointExperimentalMemoryGet(raw),
+  change: EndpointExperimentalMemoryChange(raw),
+  instructions: EndpointExperimentalMemoryInstructions(raw),
+})
+
 const EndpointReferenceList = (raw: RawClient["server.reference"]) => (input?: ReferenceListInput) =>
   preserveEffect<ReferenceListOutput>()(
     raw["reference.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2388,7 +2417,15 @@ const adaptGroupConfig = (raw: RawClient["server.config"]) => ({
 const EndpointExperimentalConfigUpdate = (raw: RawClient["server.config"]) => (input?: ExperimentalConfigUpdateInput) =>
   preserveEffect<ExperimentalConfigUpdateOutput>()(
     raw["config.update"]({
-      payload: { shell: input?.["shell"], agents: input?.["agents"], providerBaseURL: input?.["providerBaseURL"], mcpEnvironment: input?.["mcpEnvironment"] },
+      payload: {
+        shell: input?.["shell"],
+        agents: input?.["agents"],
+        providerBaseURL: input?.["providerBaseURL"],
+        mcpEnvironment: input?.["mcpEnvironment"],
+        compaction: input?.["compaction"],
+        memory: input?.["memory"],
+        memory_auto: input?.["memory_auto"],
+      },
     }).pipe(Effect.mapError(mapClientError)),
   )
 
@@ -2411,6 +2448,7 @@ const adaptClient = (raw: RawClient) => {
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
+      memory: adaptGroupExperimentalMemory(raw["server.memory"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),

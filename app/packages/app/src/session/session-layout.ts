@@ -46,6 +46,8 @@ export const useSessionLayout = () => {
   const regions = {
     sideOpened: () => tabs.region(currentTab(), "side"),
     setSideOpened: (opened: boolean) => tabs.setRegion(currentTab(), "side", opened),
+    infoOpened: () => tabs.region(currentTab(), "info"),
+    setInfoOpened: (opened: boolean) => tabs.setRegion(currentTab(), "info", opened),
     // The bottom pane shows whenever it holds tabs until the user hides it.
     bottomOpened: () => tabs.region(currentTab(), "bottom", true),
     setBottomOpened: (opened: boolean) => tabs.setRegion(currentTab(), "bottom", opened),
