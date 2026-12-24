@@ -6,6 +6,7 @@ import { needsUser } from "@/session/requests/auto-approve-machine"
 import { ServerConnection } from "@/runtime/server/registry"
 import { projectSettingsKey, useSettings } from "@/settings/model"
 import { useTabs } from "@/shell/tabs/tabs"
+import { readMessageSender } from "@/composer/message-sender"
 
 type ServerData = ServerCtx["data"]
 
@@ -148,10 +149,17 @@ export function useWindowTabActivity(): Accessor<WindowTabActivity> {
   )
 }
 
-// Like the TUI, work waiting in the inbox counts as busy; parked synthetic context does not.
+// Like the TUI, work waiting in the inbox counts as busy; parked synthetic context does not. MoruDesk: nor does what the
+// user told a subagent, which only waits to be read along with the next message.
 export function sessionBusy(data: ServerData, sessionId: string) {
   return (
     data.session.status(sessionId) === "running" ||
-    data.session.pending.list(sessionId).some((item) => item.type !== "synthetic")
+    data.session.pending
+      .list(sessionId)
+      .some(
+        (item) =>
+          item.type !== "synthetic" &&
+          (item.type !== "user" || readMessageSender(item.payload.metadata)?.source !== "subagent-user"),
+      )
   )
 }

@@ -95,6 +95,8 @@ export const {
     agents?: boolean
     /** MoruDesk: a word on a subagent that is neither simply running nor finished, such as one still in the queue. */
     subagentNote?: (sessionID: string) => string | undefined
+    /** MoruDesk: whether a call of the shown session waits for the user's approval. */
+    awaitsApproval?: (callID: string) => boolean
     shellRunning?: (id: string) => boolean
     shellOutput?: (input: ShellOutputInput) => Promise<ShellOutputOutput>
     turnDiff?: TurnDiffSource
@@ -130,6 +132,7 @@ export const {
       navigateToSession: props.onNavigateToSession,
       sessionHref: props.onSessionHref,
       subagentNote: props.subagentNote,
+      awaitsApproval: props.awaitsApproval,
       shellRunning: props.shellRunning,
       shellOutput: props.shellOutput,
       get turnDiff() {

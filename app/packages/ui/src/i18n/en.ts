@@ -159,6 +159,8 @@ const source = {
   "ui.messagePart.context.matchCount.other": "{{count}} matches",
   "ui.messagePart.tools.used.one": "Used {{count}} {{tools}}",
   "ui.messagePart.tools.used.other": "Used {{count}} {{tools}}",
+  "ui.messagePart.tools.approval.one": "{{count}} {{tools}} · Waiting for approval",
+  "ui.messagePart.tools.approval.other": "{{count}} {{tools}} · Waiting for approval",
   "ui.timeline.activity.explored": "Explored",
   "ui.timeline.activity.edited": "Edited",
   "ui.timeline.activity.ran": "Ran",

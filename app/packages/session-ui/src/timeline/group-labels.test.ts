@@ -35,6 +35,13 @@ describe("group labels", () => {
     expect(contextGroupLabel([{ type: "notice", id: "n1", render: () => null }], i18n).text).toBe("Updates")
   })
 
+  test("a group with a call that waits for approval does not read as done", () => {
+    const parts = [labTool("s1", "shell", "running", { command: "rm a.txt" })]
+
+    expect(contextGroupLabel(parts, i18n, false, true).text).toBe("1 Shell · Waiting for approval")
+    expect(contextGroupLabel(parts, i18n).text).toBe("Used 1 Shell")
+  })
+
   test("the current timeline counts a script's steps, without a patch for its changes, with scriptSteps", () => {
     const step = (tool: string, input: Record<string, string>) => ({ tool, status: "completed", input })
 

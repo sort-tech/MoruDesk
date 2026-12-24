@@ -27,6 +27,17 @@ export const reports = (session: SessionSchema.Info) =>
   !Automation.isRunSession(session.id) &&
   CodeModeAgents.sessionMarker(session.id, session.metadata) === undefined
 
+/**
+ * Whether a pending item is for reading along only, so that a session the user stopped stays stopped: the copy of what
+ * the user told a subagent, and the report that answers it. For a subagent, whose own subagents stop with it
+ * (`stopped`), any report of theirs.
+ */
+export const idle = (item: SessionInbox.Info, stopped: boolean) => {
+  if (item.type === "user") return item.payload.metadata?.source === SOURCE
+  if (item.type !== "synthetic" || item.payload.metadata?.source !== "subagent") return false
+  return stopped || item.payload.metadata.quiet === true
+}
+
 /** The sessions above a subagent, nearest first, with the subagent's name as each knows it: "Survey › Busan". */
 const above = Effect.fnUntraced(function* (store: Pick<SessionStore.Interface, "get">, child: SessionSchema.Info) {
   const sessions: { readonly id: SessionSchema.ID; readonly title: string }[] = []

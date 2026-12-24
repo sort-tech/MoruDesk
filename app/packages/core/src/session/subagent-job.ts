@@ -24,6 +24,12 @@ const CONCURRENCY = 3
 /** MoruDesk: how many subagents of one conversation may work or wait. Keeps a model from starting them without end. */
 export const MAX = 20
 
+/**
+ * How long a request waits before its child leaves its place. The app answers most requests itself, at once, in the auto
+ * mode; leaving for those would start another child at every command, and the limit would hold nobody back.
+ */
+const ASKING_AFTER = "3 seconds"
+
 export interface Interface {
   readonly start: (
     recovery: Recovery,
@@ -66,8 +72,10 @@ const make = Effect.gen(function* () {
   const waiters = new Map<SessionSchema.ID, Waiter>()
   // Children given their turn whose execution may not have started yet.
   const starting = new Set<SessionSchema.ID>()
-  // Requests each session waits on a person for. It uses no model meanwhile, so another child may work.
-  const asking = new Map<SessionSchema.ID, Set<string>>()
+  // Open requests of each session, and whether each has waited long enough to be waiting on a person. The session uses
+  // no model meanwhile, so another child may work.
+  const requests = new Map<SessionSchema.ID, Map<string, boolean>>()
+  const asking = (id: SessionSchema.ID) => [...(requests.get(id)?.values() ?? [])].some((waited) => waited)
   const lock = Semaphore.makeUnsafe(1)
 
   const rootOf = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
@@ -88,7 +96,7 @@ const make = Effect.gen(function* () {
       if (waiters.size === 0) return
       const working = new Map<SessionSchema.ID, number>()
       for (const id of new Set([...(yield* execution.active), ...starting])) {
-        if (asking.has(id)) continue
+        if (asking(id)) continue
         const session = yield* store.get(id)
         if (!session || !SubagentUser.reports(session)) continue
         const root = yield* rootOf(id)
@@ -118,13 +126,25 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const sessionID = event.data.sessionID
           if (event.type === "permission.asked") {
-            asking.set(sessionID, new Set([...(asking.get(sessionID) ?? []), event.data.id]))
-            return yield* advance
+            const id = event.data.id
+            requests.set(sessionID, new Map([...(requests.get(sessionID) ?? []), [id, false]]))
+            yield* Effect.sleep(ASKING_AFTER).pipe(
+              Effect.andThen(
+                Effect.suspend(() => {
+                  const open = requests.get(sessionID)
+                  if (!open?.has(id)) return Effect.void
+                  open.set(id, true)
+                  return advance
+                }),
+              ),
+              Effect.forkIn(scope),
+            )
+            return
           }
           if (event.type === "permission.replied") {
-            const rest = [...(asking.get(sessionID) ?? [])].filter((id) => id !== event.data.requestID)
-            if (rest.length > 0) asking.set(sessionID, new Set(rest))
-            if (rest.length === 0) asking.delete(sessionID)
+            const open = requests.get(sessionID)
+            open?.delete(event.data.requestID)
+            if (open?.size === 0) requests.delete(sessionID)
             return
           }
           if (event.type === "session.execution.started") {
@@ -135,7 +155,7 @@ const make = Effect.gen(function* () {
             yield* Deferred.succeed(waiter.turn, undefined)
             return
           }
-          asking.delete(sessionID)
+          requests.delete(sessionID)
           starting.delete(sessionID)
           // The terminal event comes just before the execution ends.
           if (waiters.size > 0)

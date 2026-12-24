@@ -441,7 +441,9 @@ export function CurrentContextToolGroup(props: {
       return { text, title: text, before: "", count: undefined, between: "", after: "" }
     }
 
-    return contextGroupLabel(props.parts, i18n, data.flag("full_codemode"))
+    const approval = tools().some((tool) => data.awaitsApproval?.(tool.id) === true)
+
+    return contextGroupLabel(props.parts, i18n, data.flag("full_codemode"), approval)
   })
 
   const items = createMemo(() =>
