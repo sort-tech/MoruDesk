@@ -55,14 +55,19 @@ export function chatModels(data: Schema.Schema.Type<typeof InfoResponse>["data"]
     })
   }
 
-  // The first chat model becomes the default when the configured one is gone: gpt-oss models first, as the
-  // MultiCode default, the general gateway's (gb-) before others, then the gateway's own order.
-  return preferGeneral([...byID.values()], (model) => model.id).sort(
-    (a, b) => Number(!PREFERRED.test(a.id)) - Number(!PREFERRED.test(b.id)),
-  )
+  // The first chat model becomes the default when the configured one is gone: gemma4 models first, as the MoruDesk
+  // default, then gpt-oss, the general gateway's (gb-) before others in each, then the gateway's own order.
+  return preferGeneral([...byID.values()], (model) => model.id).sort((a, b) => preference(a) - preference(b))
 }
 
-const PREFERRED = /gpt-oss/i
+// A name without a version (ygpa-gemma) is taken for gemma4; gemma3 and before are not preferred.
+const PREFERRED = [/gemma(?![-_]?[123](?!\d))/i, /gpt-oss/i]
+
+// The default has to use tools, so a model the gateway says can't is not preferred.
+const preference = (model: Discovered) => {
+  const index = model.tools === false ? -1 : PREFERRED.findIndex((name) => name.test(model.id))
+  return index === -1 ? PREFERRED.length : index
+}
 
 // MultiCode: a gateway can serve the same models for several sites under name prefixes (gb-, sy-, ...); gb- is the
 // general one, so its models are picked first when nothing else decides.

@@ -14,7 +14,7 @@
 | 항목 | 값 |
 |---|---|
 | 게이트웨이 | LiteLLM 프록시 `http://192.168.0.3:4000` (OpenAI 호환 주소는 `/v1`) |
-| 채팅 모델 | `sy-gpt-oss` (기본), `sy-gemma` (보조) |
+| 채팅 모델 | `sy-gemma` (기본·보조), `sy-gpt-oss` |
 | 생성 모델 | `sy-image` (이미지), `sy-video` (영상) |
 | OpenCode 설정 폴더 | `%USERPROFILE%\.config\opencode` |
 | OpenCode 데이터 폴더 | `%USERPROFILE%\.local\share\opencode` (로그: `log\opencode.log`) |
@@ -70,7 +70,7 @@ Invoke-RestMethod -Headers @{Authorization="Bearer $env:LITELLM_API_KEY"} http:/
     }
   },
   "enabled_providers": ["litellm"],
-  "model": "litellm/sy-gpt-oss",
+  "model": "litellm/sy-gemma",
   "small_model": "litellm/sy-gemma",
   "compaction": { "background": false }
 }
