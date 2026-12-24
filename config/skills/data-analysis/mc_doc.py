@@ -19,8 +19,8 @@ from pathlib import Path
 FONT = "맑은 고딕"
 NAVY, BLUE, PALE, LINE = "1F3864", "2F5597", "E8EDF6", "BFC7D5"
 ACCENTS = ("2F5597", "E07B39", "4C9F70", "C9A227", "7A5BA6", "5B9BD5", "A33B3B", "8A8F99", "1F7A8C", "D98BA5", "6B8E23", "8C5A3C")
-# 숫자라도 쉼표를 넣지 않는 열. '1월', '2024년', '전월' 은 금액이 들어가는 열이라 뺀다.
-PLAIN = re.compile(r"(코드|번호|연도|년도|(?<![\d전당금작내매])[년월일]|(?<![a-z])(id|no|year|month))$", re.I)
+AMOUNT = r"(?<![\d전당금작내])(?<!(?<![판구])매)"                             # '1월', '전분기', '금년도', '매월' 은 금액이 들어가는 열이다. '구매일' 은 아니다
+PLAIN = re.compile(rf"(코드|번호|{AMOUNT}(?:연도|년도|[년월일])|(?<![a-z])(id|no|year|month))$", re.I)      # 숫자라도 쉼표를 넣지 않는 열
 DATES = ((0, 999), (1900, 2100), (190001, 210012), (19000101, 21001231))        # 년·월·일 열에 올 수 있는 숫자
 TOTAL = re.compile(r"\s*(.*합\s*계|(.*\s)?(총|소|누)?\s*계|(.*\s)?(sub|grand )?total)\s*(\(.*\))?\s*", re.I)     # 합계, 월별 합계, 소계. 회계·통계는 아니다
 SAMPLE = re.compile(r"(문서|발표|슬라이드) 제목|핵심 문장 ?\d*|본문 문장\.?|항목 ?\d+|부제목.*|.*lorem ipsum.*|TODO.*"
@@ -30,7 +30,8 @@ ASKED = re.compile(r"\[확인\s?필요[^\]]*\]")                            # [�
 JUNK = re.compile(r"[\x00-\x08\x0b-\x1f\ufffe\uffff]")              # 문서에 넣을 수 없는 제어 문자 (PDF 에서 옮긴 글에 섞여 있다)
 
 
-ORDER = re.compile(r"(분기|순위|순번|회차|차수|주차)$")                       # 차트에서 값이 아니라 이름인 숫자 열
+ORDER = re.compile(rf"{AMOUNT}(분기|회차|차수|주차)$")                       # 차트에서 값이 아니라 이름인 숫자 열
+SERIAL = re.compile(r"(순위|순번|번호|코드|(?<![a-z])(id|no))$", re.I)       # 이름으로도 다른 열이 없을 때만 쓰는 숫자 열
 _said = []                                                                  # 지금 만드는 문서에서 나온 [알림]
 
 
@@ -119,10 +120,16 @@ def _text(v, plain=False):
 def _plain(head, cells):
     """쉼표를 넣지 않는 열인가: 코드·번호·날짜. '월' 로 끝나도 값이 금액이면 아니다."""
     m = PLAIN.search(head)
-    if not m or m[1] not in ("년", "월", "일"):
+    if not m or m[1].lower() in ("코드", "번호", "id", "no"):
         return bool(m)
     values = [v for v in cells if _number(v) and not _empty(v)]
     return all(any(a <= v <= b for a, b in DATES) for v in values) and not any("," in v for v in cells if isinstance(v, str))
+
+
+def _order(head, cells):
+    """차트에서 이름으로 쓰는 숫자 열인가: 1~4 분기, 20261 같은 순서. 값이 크면 분기 금액이다."""
+    values = [v for v in cells if _number(v) and not _empty(v)]
+    return bool(ORDER.search(head)) and all(v == round(v) and (0 <= v <= 999 or 19000 <= v <= 21009 or 190001 <= v <= 210099) for v in values)
 
 
 def _total(row):
@@ -697,15 +704,23 @@ def _chart_data(spec):
             raise ValueError(f"차트에 넣은 표에 이름이 같은 열이 있습니다: {', '.join(map(str, spec.columns[spec.columns.duplicated()]))}. 열 이름을 다르게 바꾼다.")
         with contextlib.redirect_stdout(io.StringIO()):   # 합계 줄은 늘 빼므로 알림이 필요 없다
             df = mc.drop_total_rows(spec)
-        nums = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and df[c].dtype != bool and not _plain(str(c), df[c].tolist()) and not ORDER.search(str(c))]
+        numeric = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and df[c].dtype != bool]
+        nums = [c for c in numeric if not (_plain(str(c), df[c].tolist()) or _order(str(c), df[c].tolist()) or SERIAL.search(str(c)))]
         if not nums:
             raise ValueError(f"차트로 그릴 숫자 열이 없습니다 (열: {', '.join(map(str, df.columns))}). 값은 따옴표·쉼표·단위 없이 숫자로 준다.")
-        labels = [c for c in df.columns if c not in nums]
+        others = [c for c in df.columns if c not in nums]
+        labels = [c for c in others if c not in numeric or not SERIAL.search(str(c))] or others      # 순위·번호보다 지점 이름이 먼저다
         if not labels and len(nums) > 1:
             labels, nums = nums[:1], nums[1:]
         names, values = [_text(v, True) for v in df[labels[0]]] if labels else [], {str(c): df[c].tolist() for c in nums}
-        if len(set(names)) < len(names):                  # 지역·지점처럼 이름 열이 둘이면 '수도권 강남' 으로 잇는다
-            names = [" ".join(_text(v, True) for v in row) for row in zip(*(df[c] for c in labels))]
+        used = labels[:1]
+        for more in (labels, others):                     # 지역·지점처럼 이름 열이 둘이면 '수도권 강남' 으로 잇는다
+            if len(set(names)) < len(names):
+                used = more
+                names = [" ".join(_text(v, True) for v in row) for row in zip(*(df[c] for c in more))]
+        left = [str(c) for c in others if c in numeric and c not in used and not SERIAL.search(str(c))]
+        if left:
+            _notice(f"차트에서 뺌: {', '.join(left)} (날짜나 순서로 보이는 숫자 열). 값이면 열 이름을 바꾸거나 \"값\" 에 직접 넣는다.")
     elif not isinstance(spec, dict):
         raise ValueError('차트는 {"종류": "막대", "이름": ["서울", "부산"], "값": {"매출": [120, 80]}} 모양이거나 데이터프레임입니다.')
     else:
