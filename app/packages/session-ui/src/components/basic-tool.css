@@ -337,6 +337,13 @@
     color: var(--v2-text-text-base);
   }
 
+  /* MoruDesk: why a subagent is not simply running, such as one still in the queue. */
+  [data-slot="task-tool-note"] {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--v2-text-text-faint);
+  }
+
   &:hover,
   &:focus-visible {
     border-color: var(--v2-border-border-strong);

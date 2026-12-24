@@ -2051,6 +2051,12 @@ ToolRegistry.register({
 
     const subtitle = createMemo(() => input().description || childSessionId())
 
+    const note = createMemo(() => {
+      const id = childSessionId()
+
+      return id ? data.subagentNote?.(id) : undefined
+    })
+
     const href = createMemo(() => sessionLink(childSessionId(), data.sessionHref))
     const clickable = createMemo(() => !!(childSessionId() && (data.navigateToSession || href())))
 
@@ -2088,6 +2094,9 @@ ToolRegistry.register({
               <span data-component="task-tool-title">{title()}</span>
               <Show when={subtitle()}>
                 <span data-slot="basic-tool-tool-subtitle">{subtitle()}</span>
+              </Show>
+              <Show when={note()}>
+                <span data-slot="task-tool-note">{note()}</span>
               </Show>
             </div>
             <Show when={clickable()}>

@@ -791,12 +791,15 @@ export const make = Effect.gen(function* () {
   })
 
   const setQueued: Interface["setQueued"] = Effect.fn("Job.setQueued")(function* (id, queued) {
+    const now = yield* Clock.currentTimeMillis
     const changed = yield* SynchronizedRef.modify(
       state.jobs,
       (jobs): readonly [JobInfo | undefined, Map<string, Active>] => {
         const job = jobs.get(id)
         if (!job || job.info.status !== "running" || job.queued === queued) return [undefined, jobs]
-        return [listed(job.info, job.recovery, queued), new Map(jobs).set(id, { ...job, queued })]
+        // Its time runs from when its turn comes, not from when it was asked for.
+        const info = job.queued ? { ...job.info, started_at: now } : job.info
+        return [listed(info, job.recovery, queued), new Map(jobs).set(id, { ...job, info, queued })]
       },
     )
     yield* updated(changed)

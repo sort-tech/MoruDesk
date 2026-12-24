@@ -781,15 +781,24 @@ async function scrollsBehindComposerRegion(
         time: { created: 2 },
       },
     ],
-    sessions: [
-      session(),
-      session({ id: "ses_running_subagent", parentID: sessionID, title: "Trace frame budget", agent: "explore" }),
+    sessions: [session()],
+    sessionStatus: { [sessionID]: { type: "busy" } },
+    shellCommands: [
+      {
+        id: "shell_background",
+        status: "running",
+        command: "bun serve.ts",
+        cwd: "C:/OpenCode/TimelineStreamRegression",
+        shell: "bash",
+        file: "/tmp/background.out",
+        metadata: { sessionID },
+        time: { started: 2 },
+      },
     ],
-    sessionStatus: { [sessionID]: { type: "busy" }, ses_running_subagent: { type: "busy" } },
   })
   const dock = page.locator('[data-component="session-composer-dock"]')
   const editor = page.locator('[data-component="composer"]').getByRole("textbox")
-  await expect(page.getByRole("button", { name: "1 subagent", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "1 shell", exact: true })).toBeVisible()
   await expect(page.locator('[data-component="session-background-hint-row"]')).toBeVisible()
   await expect(page.getByText("The last answer ends above the composer region.", { exact: true })).toBeVisible()
 

@@ -1,4 +1,4 @@
-// Scrolling the background activity menu with 20 long-running subagents open, both quiet and while the parent
+// Scrolling the subagent panel above the composer with 20 long-running subagents, both quiet and while the parent
 // session streams tool progress and child sessions update in the background.
 import { bench, web } from "@hona/strobe"
 import { base64Encode } from "@opencode/util/encode"
@@ -18,11 +18,7 @@ const assistantMessageID = "msg_assistant_subagents"
 
 const model = { providerID: "opencode", modelID: "claude-opus-4-6", variant: "max" }
 
-const chip = '[data-slot="session-activity-chip"]'
-
-const panel = '[data-slot="session-activity-panel"]'
-
-const viewport = '[data-slot="session-activity-panel"] [data-slot="menu-scroll-viewport"]'
+const viewport = '[data-component="subagent-panel"] [data-slot="subagent-panel-rows"]'
 
 const SUBAGENT_COUNT = 20
 
@@ -222,9 +218,7 @@ export default bench({
   async setup({ page }) {
     await page.waitFor(timeline, { timeout: 60_000 })
     await page.waitFor(composer)
-    await page.waitFor(chip, { timeout: 30_000 })
-    await page.click(chip, { until: panel })
-    await page.waitFor(viewport)
+    await page.waitFor(viewport, { timeout: 30_000 })
     await page.idle()
   },
 

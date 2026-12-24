@@ -30,6 +30,9 @@ export const make = (sessions: Session.Interface, jobs: Job.Interface) => {
           const knownChildren = yield* sessions.list({ parentID: sessionID, limit: 1000 }).pipe(Effect.orDie)
           for (const item of knownChildren.data) CodeModeAgents.markStopping(item.id)
           yield* Effect.gen(function* () {
+            // MoruDesk: one that waits for its turn, or for its own subagents, only has its job to end it. Cancelled
+            // first, it would keep the outcome of its last turn, as if it had finished.
+            if (!(yield* sessions.active).has(sessionID)) yield* sessions.interrupt(sessionID)
             yield* jobs.cancelSession(sessionID, { quiet: true })
             yield* sessions.interrupt(sessionID)
             yield* sessions.wait(sessionID).pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void))

@@ -4,19 +4,20 @@ import { createStore } from "solid-js/store"
 import { createAnimatedPresence } from "@/runtime/animated-presence"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useServer } from "@/runtime/server/current"
+import { subagentWorking } from "@/session/subagent-status"
+import { useSubagentStatus } from "@/session/use-subagent-status"
 
 export function SessionWorkingIndicator(props: { sessionID?: string }) {
   const language = useLanguage()
   const server = useServer()
+  const status = useSubagentStatus(() => props.sessionID)
   const [elements, setElements] = createStore<{ indicator?: HTMLSpanElement }>({})
 
   const presence = createAnimatedPresence(
     () => {
       const id = props.sessionID
 
-      return id && server.ctx.data.session.get(id)?.parentID && server.ctx.data.session.status(id) === "running"
-        ? true
-        : undefined
+      return id && server.ctx.data.session.get(id)?.parentID && subagentWorking(status(id)) ? true : undefined
     },
     () => elements.indicator ?? null,
     () => props.sessionID,

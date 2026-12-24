@@ -389,7 +389,9 @@ for (const [locale, dict] of [
     })
     const capsule = page.locator('[data-slot="session-activity-chip"]')
     const panel = page.locator('[data-slot="session-activity-panel"]')
+    const subagents = page.locator('[data-component="subagent-panel"]')
     await expect(capsule).toBeVisible()
+    await expect(subagents).toContainText("Inspect capsule")
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr")
 
     for (const value of ["Center", "Hidden", "Left", "Right"] as const) {
@@ -407,6 +409,7 @@ for (const [locale, dict] of [
       if (value === "Hidden") {
         await expect(capsule).toHaveCount(0)
         await expect(panel).toHaveCount(0)
+        await expect(subagents).toHaveCount(0)
         continue
       }
 
@@ -428,7 +431,7 @@ for (const [locale, dict] of [
         })
         .toBeLessThan(1)
       await capsule.click()
-      await expect(panel.getByRole("menuitem")).toHaveCount(2)
+      await expect(panel.getByRole("menuitem")).toHaveCount(1)
       await expect
         .poll(async () => {
           const anchor = await capsule.boundingBox()
@@ -2414,9 +2417,7 @@ test("providers: a disconnect that finds no stored credentials keeps the provide
 })
 
 // Console sends a workspace without balance or invoicing its priced `opencode` models disabled, so only free ones list.
-for (const models of [
-  { paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } },
-]) {
+for (const models of [{ paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } }]) {
   const name = Object.values(models)[0].name
 
   test(`providers: a Console sign-in without Go or workspace connections lists ${name} at once`, async ({

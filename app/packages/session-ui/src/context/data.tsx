@@ -81,6 +81,8 @@ export const {
     sessionID?: string
     /** Whether message meta names the agent; the app follows its Show agent setting. Defaults to true. */
     agents?: boolean
+    /** MoruDesk: a word on a subagent that is neither simply running nor finished, such as one still in the queue. */
+    subagentNote?: (sessionID: string) => string | undefined
     shellRunning?: (id: string) => boolean
     shellOutput?: (input: ShellOutputInput) => Promise<ShellOutputOutput>
     turnDiff?: TurnDiffSource
@@ -114,6 +116,7 @@ export const {
       },
       navigateToSession: props.onNavigateToSession,
       sessionHref: props.onSessionHref,
+      subagentNote: props.subagentNote,
       shellRunning: props.shellRunning,
       shellOutput: props.shellOutput,
       get turnDiff() {

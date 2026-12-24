@@ -1067,6 +1067,10 @@ describe("many subagents of one conversation", () => {
         const children = yield* launch(h, names)
         expect((yield* plan.settled(3)).toSorted()).toEqual(["task-a", "task-b", "task-c"])
         expect(yield* queued(h)).toEqual([children[3]!.id, children[4]!.id])
+        const started = h.jobs.backgroundJobs.pipe(
+          Effect.map((jobs) => jobs.find((job) => job.id === children[3]!.id)!.time.started),
+        )
+        const asked = yield* started
         expect(children.map((child) => JSON.stringify(child.result).includes("starts by itself"))).toEqual([
           false,
           false,
@@ -1078,6 +1082,8 @@ describe("many subagents of one conversation", () => {
         yield* plan.release("task-b")
         expect((yield* plan.settled(4)).slice(3)).toEqual(["task-d"])
         expect(yield* queued(h)).toEqual([children[4]!.id])
+        // Its time runs from its turn.
+        expect(yield* started).toBeGreaterThan(asked)
         yield* plan.release("task-a")
         expect((yield* plan.settled(5)).slice(4)).toEqual(["task-e"])
         yield* Effect.forEach(["task-c", "task-d", "task-e"], plan.release)
@@ -1238,6 +1244,32 @@ describe("many subagents of one conversation", () => {
         ).toBe(true)
         expect(yield* deliveredReports(h, child!.id)).toEqual([])
         expect(yield* h.sessions.active).toEqual(new Set())
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "one that waits for its own ends as interrupted when one above it is stopped",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [nested("call-x", "task-x"), TestLLM.text("waits", "a-1")],
+          "task-x": [nested("call-w", "task-w"), TestLLM.text("waits", "x-1")],
+          "task-w": [when(TestLLM.text("w done", "w"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        const [below] = (yield* h.sessions.list({ parentID: child!.id })).data
+        expect(below!.outcome).toBe("succeeded")
+
+        yield* h.sessions.interrupt(child!.id, { byUser: true })
+        yield* waitForReports(h, h.parent.id, 1)
+        expect((yield* h.sessions.get(below!.id)).outcome).toBe("interrupted")
+        expect(yield* deliveredReports(h, child!.id)).toEqual([])
+        expect(yield* deliveredReports(h, h.parent.id)).toHaveLength(1)
         expect(yield* h.jobs.pendingBackground).toEqual([])
       }),
     30_000,

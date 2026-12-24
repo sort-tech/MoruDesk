@@ -1,10 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
-import {
-  isPermissionNotFoundError,
-  type FormInfo,
-  type JobInfo,
-  type PermissionRequest,
-} from "@opencode/client/promise"
+import { isPermissionNotFoundError, type FormInfo, type PermissionRequest } from "@opencode/client/promise"
 import { abort } from "@opencode/util/abort"
 import { useParams } from "@solidjs/router"
 import { showToast } from "@/shell/notifications/toast"
@@ -19,7 +14,7 @@ import {
   sessionTreeIDs,
 } from "@/session/requests/session-request-tree"
 import { createWebSearchRequest } from "./websearch"
-import { createSessionBackground, mergeJobList } from "@/session/requests/background"
+import { createSessionBackground } from "@/session/requests/background"
 import { createSteerBackground } from "@/session/requests/steer-background"
 import { useData, useServer } from "@/runtime/server/current"
 import { needsUser } from "./auto-approve-machine"
@@ -172,48 +167,25 @@ export function createSessionRequestModel() {
     return !!id && !data.session.get(id)?.parentID
   }
 
-  // Running jobs in the session's tree: listed once when the session opens or the connection returns, then kept by
-  // job.updated events.
-  const [jobs, setJobs] = createSignal<ReadonlyMap<string, JobInfo>>(new Map())
-  const runningJobs = createMemo(() => [...jobs().values()])
-  // Events seen while the latest list request is in flight, applied over its response.
-  let jobUpdates: Map<string, JobInfo> | undefined
-
-  const stopJobs = serverSDK.event.on("experimental.job.updated", (event) => {
-    const info = event.data.info
-
-    jobUpdates?.set(info.id, info)
-
-    setJobs((previous) => {
-      if (info.status === "running") return new Map(previous).set(info.id, info)
-
-      if (!previous.has(info.id)) return previous
-
-      const next = new Map(previous)
-      next.delete(info.id)
-
-      return next
-    })
-  })
-
-  onCleanup(stopJobs)
+  // MoruDesk: running jobs of the whole conversation, from the shared store, so every screen of its tree reads the same.
+  const root = createMemo(() => (params.id ? data.session.root(params.id) : undefined))
+  const runningJobs = createMemo(() => data.job.list(root() ?? ""))
 
   createEffect(() => {
-    const sessionID = params.id
+    const id = root()
 
-    if (!sessionID || serverSDK.connection.status() !== "connected") return
-    const updates = new Map<string, JobInfo>()
-    jobUpdates = updates
-    void serverSDK.api.experimental.job
-      .list({ sessionID, descendants: true, status: "running" })
-      .then((list) => {
-        if (jobUpdates === updates && params.id === sessionID) setJobs(mergeJobList(list, updates))
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (jobUpdates === updates) jobUpdates = undefined
-      })
+    if (!id || serverSDK.connection.status() !== "connected") return
+    void data.job.sync(id).catch(() => undefined)
   })
+
+  // MoruDesk: opening a session reads only its direct children, so a deeper one that is not running, because it is
+  // queued or waits for its own subagents, is known from its job alone.
+  createEffect(() =>
+    runningJobs().forEach((job) => {
+      if (job.kind !== "subagent" || data.session.get(job.childSessionID)) return
+      void data.session.sync(job.childSessionID).catch(() => undefined)
+    }),
+  )
 
   const running = createSessionBackground({
     sessionID: () => params.id,

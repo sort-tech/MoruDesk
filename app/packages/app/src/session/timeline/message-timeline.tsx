@@ -45,6 +45,7 @@ import {
 import { SessionHeaderSpacer } from "@/session/header/session-header"
 import { SessionHeaderGap } from "@/session/header/drag-area"
 import { SessionWorkingIndicator } from "@/session/header/session-working-indicator"
+import { subagentTitle } from "@/session/subagent-status"
 import type { BlockingTask } from "@/session/requests/background"
 
 type SessionBackground = {
@@ -361,6 +362,14 @@ function MessageTimelineView(
 
   const settings = useSettings()
 
+  // MoruDesk: a subagent's own subagent names it; the main session is just called that.
+  const fromParent = createMemo(() => {
+    const id = parentID()
+    const title = id ? subagentTitle(data.session.get(id)) : undefined
+
+    return title ? language.t("multicode.subagent.fromNamed", { title }) : language.t("multicode.subagent.fromParent")
+  })
+
   const rowInput = {
     foldUserMessages: settings.general.foldUserMessages,
     sessionID: () => sessionID()!,
@@ -382,7 +391,7 @@ function MessageTimelineView(
         sender:
           sender &&
           (sender.source === "parent"
-            ? language.t("multicode.subagent.fromParent")
+            ? fromParent()
             : language.t("multicode.subagent.toldDirectly", { title: sender.title })),
       }
     },

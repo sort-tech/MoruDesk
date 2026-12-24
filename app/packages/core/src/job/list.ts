@@ -138,7 +138,8 @@ export function read<Entry extends Live>(
           id: row.id,
           status,
           title: sameGeneration && live.info.title !== undefined ? live.info.title : row.title,
-          started: row.time_created,
+          // MoruDesk: one that waited in the queue started later than it was recorded.
+          started: sameGeneration ? live.info.started_at : row.time_created,
           completed,
           recovery: recovery.value,
           queued: sameGeneration && live.queued,

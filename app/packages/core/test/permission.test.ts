@@ -928,6 +928,24 @@ describe("Permission", () => {
     }),
   )
 
+  it.effect("tells the screens showing a request when the work behind it is stopped", () =>
+    Effect.gen(function* () {
+      yield* setup()
+      const { service, request, fiber } = yield* waitForRequest()
+      const bus = yield* Bus.Service
+      const replies: unknown[] = []
+      const unsubscribe = yield* bus.listen((event) =>
+        Effect.sync(() => {
+          if (event.type === Permission.Event.Replied.type) replies.push(event.data)
+        }),
+      )
+      yield* Effect.addFinalizer(() => unsubscribe)
+      yield* Fiber.interrupt(fiber)
+      expect(replies).toEqual([{ sessionID: request.sessionID, requestID: request.id, reply: "reject" }])
+      expect(yield* service.list()).toEqual([])
+    }),
+  )
+
   it.effect("stores and removes saved resources for a project", () =>
     Effect.gen(function* () {
       yield* setup()
