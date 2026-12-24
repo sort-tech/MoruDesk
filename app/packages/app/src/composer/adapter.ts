@@ -100,9 +100,7 @@ export type ComposerSession = {
     }
   }
   file: {
-    list: (
-      input: Parameters<ServerSDK["api"]["file"]["list"]>[0],
-    ) => Promise<{ data: readonly { path: string }[] }>
+    list: (input: Parameters<ServerSDK["api"]["file"]["list"]>[0]) => Promise<{ data: readonly { path: string }[] }>
   }
   data: {
     location: { command: Pick<Data["location"]["command"], "list"> }
@@ -147,6 +145,16 @@ export type ActiveComposerAdapter = ComposerAdapterBase & {
   session: () => ComposerSession
   interrupt: () => Promise<void>
   setEditor: (element: HTMLDivElement) => void
+  /** MoruDesk: a question in the conversation that a plain message answers, such as a permission request. */
+  answer?: {
+    /** Asks for the answer in the empty composer. */
+    placeholder: Accessor<string | undefined>
+    /**
+     * Whether the message was `taken` as the answer, must `wait`, or is a prompt to send as usual. A promise declined
+     * the question for what the message asks instead, and says when to send it: false keeps it in the composer.
+     */
+    take: (text: string) => "taken" | "wait" | "send" | Promise<boolean>
+  }
 }
 
 // The first prompt's draft while its new Session starts. `retarget` moves the draft into the promoted Session's

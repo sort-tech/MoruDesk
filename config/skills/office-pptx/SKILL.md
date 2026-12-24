@@ -1,6 +1,6 @@
 ---
 name: office-pptx
-description: 파워포인트(.pptx) 발표자료를 새로 만들거나 기존 파일의 내용을 읽고 고칠 때 사용. python-pptx 로 작업한다.
+description: 파워포인트(.pptx) 발표자료를 새로 만들거나 기존 파일의 내용을 읽고 고칠 때 사용. 공용 도우미 mc_doc 와 python-pptx 로 작업한다.
 ---
 
 # 파워포인트 만들기 / 고치기
@@ -11,30 +11,24 @@ description: 파워포인트(.pptx) 발표자료를 새로 만들거나 기존 �
 3. 결과 파일 경로를 알려준다. 실패하면 오류를 읽고 고쳐서 다시 실행한다.
    - 라이브러리는 mc-python 에 들어 있다. `mc-python` 명령이 없다고 나오면 다시 설치하라고 하지 말고 `& "$env:LOCALAPPDATA\Programs\MoruDesk\resources\python\python.exe"` 로 실행한다.
 
+내용만 쓰고 모양(16:9, 맑은 고딕, 색, 글자 크기, 쪽 번호)은 `mc_doc` 에 맡긴다. python-pptx 로 자리와 크기를 직접 잡지 않는다.
 ```python
-from pptx import Presentation
-from pptx.util import Pt
-from pathlib import Path
-
-slides = [
-    ("발표 제목", ["부제목 또는 작성자"]),
-    ("슬라이드 제목", ["핵심 문장 1", "핵심 문장 2", "핵심 문장 3"]),
-]
-
-prs = Presentation()                       # 템플릿이 있으면 Presentation("템플릿.pptx")
-for i, (title, bullets) in enumerate(slides):
-    layout = prs.slide_layouts[0 if i == 0 else 1]   # 0: 표지, 1: 제목+내용
-    s = prs.slides.add_slide(layout)
-    s.shapes.title.text = title
-    body = s.placeholders[1].text_frame
-    body.text = bullets[0] if bullets else ""
-    for b in bullets[1:]:
-        p = body.add_paragraph(); p.text = b; p.font.size = Pt(20)
-
-out = Path("generated"); out.mkdir(exist_ok=True)
-prs.save(out / "발표자료.pptx")
-print((out / "발표자료.pptx").resolve())
+import mc_doc
+mc_doc.ppt("영업실적.pptx", "2026년 4분기 영업 실적", "운영팀 · 2026-12-24", [
+    {"제목": "4분기 매출은 목표를 3.1% 넘었다", "내용": ["신규 거래처 **12곳** 확보", "재계약률 94%로 상승"], "노트": "발표할 말"},
+    {"구역": "지점별 실적"},
+    {"제목": "서울이 매출의 절반을 차지했다", "내용": ["서울 123만 원"],
+     "차트": {"종류": "막대", "이름": ["서울", "부산"], "값": {"매출": [1234567, 820000]}}},
+    {"제목": "지점별 매출", "표": [["지점", "매출(원)"], ["서울", 1234567], ["부산", 820000]]},
+    {"제목": "지금과 새 방식", "왼쪽": ["**지금**", "하루 2시간"], "오른쪽": ["**새 방식**", "하루 10분"]},
+])
 ```
+- 제목은 주제어("매출 현황")보다 그 장의 결론을 한 줄로 쓴다. 한 장에 하고 싶은 말은 하나, 내용은 3~5줄.
+- 숫자는 말로만 쓰지 말고 `차트`(종류: 막대, 꺾은선, 원)나 `표` 로 보인다. 값은 따옴표·쉼표 없는 숫자나 계산한 데이터프레임. 둘 다 파워포인트에서 고칠 수 있는 진짜 차트와 표가 된다. 그림은 `"그림": "사진.png"`.
+- 한 장에는 표·차트·그림·왼쪽/오른쪽 가운데 하나만. `노트` 는 어디에나, `내용` 은 왼쪽/오른쪽 말고는 함께 쓸 수 있다. 원 차트의 값은 한 가지만. 긴 내용과 긴 표는 저절로 여러 장으로 나뉘며, 그대로 두면 된다. 사용자가 장 수를 정했을 때만 내용을 줄이거나 옮긴다(`mc_doc.py` 를 열어 보거나 자리를 직접 잡지 않는다).
+- 부서·이름·기간·수치는 받은 것만 쓴다. 모르는 값은 지어내지 말고 `[확인 필요]` 로 쓰고 답에 알린다. 값이 `[확인 필요]` 인 장의 제목은 결론을 단정하지 말고 "성능 비교 (값 확인 필요)" 처럼 쓴다. 제목의 "처음·가장·모두" 는 그 장의 값과 맞는지 다시 본다.
+- `[알림]` 이 나오면 그 말대로 내용을 고쳐 다시 실행한다. "점검: 고칠 것 없음" 이면 끝이다. 모양을 보려고 PDF 로 바꾸지 않는다.
+- 회사 템플릿(.pptx)을 쓰라고 하면 python-pptx 의 `Presentation("템플릿.pptx")` 로 열어 그 레이아웃의 칸을 채우고(견본 슬라이드는 지운다), `generated/` 에 저장한 뒤 `mc_doc.check("generated/발표.pptx")` 로 점검한다.
 
 ## 기존 파일 읽기
 ```python

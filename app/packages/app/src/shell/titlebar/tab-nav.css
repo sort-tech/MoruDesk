@@ -82,7 +82,8 @@
 
 @media (hover: hover) {
   [data-titlebar-tab]:not(:where([data-slot="mobile-tabs-drawer"] *)):is(:hover, :has(:focus-visible))
-    [data-slot="tab-close"]:has(> button) [data-slot="tab-status"] {
+    [data-slot="tab-close"]:has(> button)
+    [data-slot="tab-status"] {
     opacity: 0;
   }
 }
@@ -149,6 +150,23 @@
 
 [data-titlebar-tab-action]:is(:hover, :focus-visible) {
   --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+/* The … button lies over the row, so the row keeps its hover while the pointer or an open menu is on the button. */
+[data-slot="project-session-row"]:is(:hover, :has([data-expanded]))
+  > [data-titlebar-tab-action]:not(:active, [data-state="pressed"]) {
+  --tab-overlay: var(--v2-overlay-simple-overlay-hover);
+}
+
+[data-slot="project-session-row"]:is(:has(> [data-component="icon-button-v2"]:focus-visible), :has([data-expanded]))
+  [data-slot="project-session-status"] {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  [data-slot="project-session-row"]:hover [data-slot="project-session-status"] {
+    opacity: 0;
+  }
 }
 
 /* Full-width rows: the ring sits inside, clear of the sidebar's edges. */
@@ -515,7 +533,9 @@
   filter: none;
 }
 
-[data-shortcut-hints] [data-titlebar-tab] [data-slot="project-avatar-initial"]:has(~ [data-slot="project-avatar-label"]),
+[data-shortcut-hints]
+  [data-titlebar-tab]
+  [data-slot="project-avatar-initial"]:has(~ [data-slot="project-avatar-label"]),
 [data-shortcut-hints] [data-titlebar-tab] [data-slot="tab-icon-face"]:has(~ [data-slot="tab-shortcut-face"]) {
   opacity: 0;
   transform: translateY(-6px);
@@ -618,7 +638,7 @@
     :hover,
     :has(> [data-slot="sidebar-tree-stop"]:focus-visible)
   )
-  [data-slot="session-row-status"] {
+  [data-slot="project-session-status"] {
   visibility: hidden;
 }
 

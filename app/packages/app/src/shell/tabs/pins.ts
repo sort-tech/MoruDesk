@@ -63,6 +63,11 @@ export function pinnedRefs(state: PinsState): PinRef[] {
   )
 }
 
+/** The rows of a session list that also shows its pinned sessions apart, so each session shows once. Keyed by `pinKey`. */
+export function withoutPinned<R extends { key: string }>(rows: readonly R[], pinned: ReadonlySet<string>): R[] {
+  return rows.filter((row) => !pinned.has(row.key))
+}
+
 export function pin(state: PinsState, ref: PinRef): PinsState {
   if (isPinned(state, ref)) return state
 

@@ -24,6 +24,7 @@ import { IconButton } from "@opencode/ui/icon-button"
 import { Loader } from "@opencode/ui/loader"
 import { usePlatform } from "@/runtime/platform/platform"
 import { useI18n } from "@opencode/ui/context/i18n"
+import { useLanguage } from "@/runtime/i18n/language"
 import { Button } from "@opencode/ui/button"
 import { Keybind } from "@opencode/ui/keybind"
 import { Menu } from "@opencode/ui/menu"
@@ -524,13 +525,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
           >
             <ComposerEditorAddMenu
               disabled={view.draftOnly || mode() === "shell"}
-              title={i18n.t("ui.promptInput.add")}
               keybind={props.attachKeybind ?? ["Mod", "U"]}
-              attachLabel={i18n.t("ui.promptInput.attachments")}
               attachShortcut={props.attachShortcut ?? "Mod+U"}
-              commandsLabel={i18n.t("ui.promptInput.commands")}
-              contextLabel={i18n.t("ui.promptInput.context")}
-              shellLabel={i18n.t("ui.promptInput.shell")}
               textOnly={view.textOnly}
               onAttach={props.controller.attach}
               onCommands={props.controller.openCommands}
@@ -1119,13 +1115,8 @@ function ComposerAttachments(props: {
 
 function ComposerEditorAddMenu(props: {
   disabled?: boolean
-  title: string
   keybind?: string[]
-  attachLabel: string
   attachShortcut?: string
-  commandsLabel: string
-  contextLabel: string
-  shellLabel: string
   textOnly?: boolean
   onAttach: () => void
   onCommands: () => void
@@ -1133,13 +1124,15 @@ function ComposerEditorAddMenu(props: {
   onShell: () => void
 }) {
   const focus = pointerFocusReturn()
+  const i18n = useI18n()
+  const language = useLanguage()
 
   return (
     <Tooltip
       placement="top"
       value={
         <>
-          {props.title}
+          {i18n.t("ui.promptInput.add")}
           <Keybind keys={props.keybind ?? []} variant="neutral" />
         </>
       }
@@ -1154,35 +1147,64 @@ function ComposerEditorAddMenu(props: {
           variant="ghost-muted"
           size="large"
           disabled={props.disabled}
-          aria-label={props.title}
+          aria-label={i18n.t("ui.promptInput.add")}
         />
         <Menu.Portal>
-          <Menu.Content
-            onCloseAutoFocus={focus.onCloseAutoFocus}
-            class="[&_[data-slot=menu-v2-item-shortcut]]:w-5 [&_[data-slot=menu-v2-item-shortcut]]:justify-center"
-            style={{ "min-width": "180px" }}
-          >
-            <Menu.Item onSelect={props.onAttach} shortcut={props.attachShortcut}>
-              {props.attachLabel}
-            </Menu.Item>
-            <Menu.Separator />
+          <Menu.Content onCloseAutoFocus={focus.onCloseAutoFocus} style={{ width: "min(340px, calc(100vw - 24px))" }}>
+            <AddMenuItem
+              icon="paperclip"
+              label={i18n.t("ui.promptInput.attachments")}
+              description={language.t("multicode.composer.add.attach")}
+              shortcut={props.attachShortcut}
+              onSelect={props.onAttach}
+            />
+            <AddMenuItem
+              icon="folder"
+              label={i18n.t("ui.promptInput.context")}
+              description={language.t("multicode.composer.add.context")}
+              shortcut="@"
+              onSelect={props.onContext}
+            />
             <Show when={!props.textOnly}>
-              <Menu.Item onSelect={props.onCommands} shortcut="/">
-                {props.commandsLabel}
-              </Menu.Item>
-            </Show>
-            <Menu.Item onSelect={props.onContext} shortcut="@">
-              {props.contextLabel}
-            </Menu.Item>
-            <Show when={!props.textOnly}>
-              <Menu.Item onSelect={props.onShell} shortcut="!">
-                {props.shellLabel}
-              </Menu.Item>
+              <AddMenuItem
+                icon="grid-plus"
+                label={i18n.t("ui.promptInput.commands")}
+                description={language.t("multicode.composer.add.commands")}
+                shortcut="/"
+                onSelect={props.onCommands}
+              />
+              <Menu.Separator />
+              <AddMenuItem
+                icon="terminal"
+                label={i18n.t("ui.promptInput.shell")}
+                description={language.t("multicode.composer.add.shell")}
+                shortcut="!"
+                onSelect={props.onShell}
+              />
             </Show>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
     </Tooltip>
+  )
+}
+
+/** MoruDesk: says in a line what each entry does, so nobody has to know the terms or the keys. */
+function AddMenuItem(props: {
+  icon: "paperclip" | "folder" | "grid-plus" | "terminal"
+  label: string
+  description: string
+  shortcut?: string
+  onSelect: () => void
+}) {
+  return (
+    <Menu.Item onSelect={props.onSelect} shortcut={props.shortcut} style={{ height: "auto", padding: "7px 10px" }}>
+      <Icon name={props.icon} class="shrink-0 text-v2-icon-icon-muted" />
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span>{props.label}</span>
+        <span class="text-[12px] leading-4 text-v2-text-text-muted">{props.description}</span>
+      </span>
+    </Menu.Item>
   )
 }
 

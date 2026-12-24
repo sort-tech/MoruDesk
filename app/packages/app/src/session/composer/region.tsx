@@ -79,6 +79,7 @@ export function createActiveSessionRegion(input: {
   const local = useLocal()
   const location = useWorkspaceLocation()
   const navigate = useNavigate()
+  const openRoute = useOpenSessionRoute()
   const platform = usePlatform()
   const prompt = useComposerState()
   const explainProblem = useProblemHelp()
@@ -393,6 +394,17 @@ export function createActiveSessionRegion(input: {
 
       if (input.timeline.follow.following() || !(scroll.overflow && scroll.jump)) input.timeline.actions.resume()
     },
+    // MoruDesk: whether the permission request at the end of the conversation was on screen. Goes there if not.
+    // Its buttons are its last line, so with them clear of the composer the reader has reached all of it.
+    showRequest: () => {
+      const buttons = document.querySelector('[data-slot="permission-footer-actions"]')?.getBoundingClientRect()
+      const composer = promptRef?.getBoundingClientRect()
+
+      if (buttons && composer && buttons.height > 0 && buttons.top >= 0 && buttons.bottom <= composer.top) return true
+      input.timeline.actions.resume()
+
+      return false
+    },
     openParent,
     focusPrompt: () => focusPrompt(),
     setPromptRef: (element: HTMLDivElement) => {
@@ -471,6 +483,18 @@ export function createActiveSessionRegion(input: {
         }),
     },
     requests: state,
+    /** MoruDesk: the subagent a permission request comes from, when it is not the session on screen. */
+    requester: () => {
+      const current = input.session.identity.params.id
+      const id = state.permissionRequest()?.sessionID
+
+      if (!current || !id || id === current) return
+
+      return {
+        title: data.session.get(id)?.title || language.t("session.tab.session"),
+        open: () => openRoute(current, id),
+      }
+    },
   }
 }
 
@@ -710,16 +734,6 @@ export function ActiveSessionComposerRegion(props: {
           )}
         </Show>
       }
-      requester={(sessionID) => {
-        const current = props.session.identity.params.id
-
-        if (!current || sessionID === current) return
-
-        return {
-          title: data.session.get(sessionID)?.title || language.t("session.tab.session"),
-          open: () => openRoute(current, sessionID),
-        }
-      }}
       above={
         <Show when={!missing()}>
           <Show when={!props.session.data.isChild()}>

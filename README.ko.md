@@ -88,6 +88,7 @@ MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대�
 | 명령 | `/polish` | 공문체 교정·문장 다듬기·회신 초안 |
 | 명령 | `/compare` | 두 문서(한글·워드·PDF·엑셀) 비교·신구대조표. 비교 도구 `mc_compare` 가 바뀐 곳을 찾고, 원하면 .docx·.xlsx·.hwpx 로 저장 |
 | 도구 | `mc_convert` | 문서 형식 바꾸기: 한글↔워드, .hwp→.hwpx, PDF 로 저장·예전 .doc/.ppt/.xls → 새 형식(그 PC 의 오피스·한글로). 배포용·암호 문서와 안 되는 경우는 사용자가 할 일을 알려 줌 |
+| 도구 | `mc_doc` | 워드·파워포인트 만들기: AI 는 내용만 쓰고 용지(A4·16:9)·글꼴·표·차트 모양은 도구가 맡음. 긴 내용은 여러 장으로 나누고, 넘친 글·빈 칸·남은 견본 글을 저장할 때 알려 줌 |
 | 명령 | `/translate` | 한↔영 번역 |
 | 명령 | `/email` | 업무 메일 초안 |
 | 명령 | `/minutes` | 회의 메모 → 회의록 워드 파일 |
@@ -97,12 +98,12 @@ MoruDesk 가 이 PC 의 **크롬이나 Edge** 에서 로그인된 상태 그대�
 | 스킬 | office-pptx, office-docx, office-xlsx, office-hwp, pdf | 문서 파일 만들기·읽기 방법 (한글 .hwp/.hwpx 포함) |
 | 스킬 | data-analysis | 큰 CSV·엑셀 집계·통계·예측·그래프·대시보드 (pandas / duckdb, 공용 함수 `mc_data.py`) |
 | MCP | media | 게이트웨이 이미지·영상·음성 생성 도구 (`generate_image`, `generate_video`, `video_status`, `generate_speech`)와 그림 읽기(`read_image`: 스캔 PDF·복잡한 표를 게이트웨이의 그림 보는 모델로 읽음) |
-| 지침 | AGENTS.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용은 memory.md 에 저장 |
+| 지침 | MORUDESK.md | 한국어, 결과물은 `generated\` 에 저장, "기억해" 내용과 알아서 기억한 내용(대화에서 바로 취소 가능)은 memory.md 에 저장하고 모든 대화에 넣음. 내 지침과 기억은 설정 > 지침과 기억에서 고침 |
 
 ## 기능 추가하는 법
 | 넣을 것 | 위치 |
 |---|---|
-| 공통 지침 | `config\AGENTS.md` |
+| 공통 지침 | `config\AGENTS.md` (앱은 `MORUDESK.md` 로 넣음) |
 | 슬래시 명령 | `config\commands\이름.md` (본문의 `$ARGUMENTS` 에 입력값이 들어감) |
 | 스킬 | `config\skills\이름\SKILL.md` |
 | 전용 에이전트 | `config\agents\이름.md` |

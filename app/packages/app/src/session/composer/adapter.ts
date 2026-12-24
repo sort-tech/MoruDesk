@@ -16,6 +16,7 @@ export function createActiveComposerAdapter(input: {
   background: NonNullable<ComposerSession["background"]>
   takeBack: () => Promise<void>
   parentID: Accessor<string | undefined>
+  answer: ActiveComposerAdapter["answer"]
 }) {
   const id = input.sessionID
 
@@ -58,6 +59,7 @@ export function createActiveComposerAdapter(input: {
         : undefined,
     submitted: input.submitted,
     setEditor: input.setEditor,
+    answer: input.answer,
     session: () => ({
       id,
       subagent: !!input.parentID(),

@@ -398,7 +398,7 @@ function ServiceMenu(props: ServiceProps & { mobile?: boolean; inline?: boolean;
 
   onCleanup(() => observer.disconnect())
 
-  // MultiCode: in the session info side tab each list folds open in place, since there is no room beside it for a flyout.
+  // MultiCode: in the session info column each list folds open in place, since there is no room beside it for a flyout.
   if (props.inline) {
     return (
       <section class="session-summary-card" data-section="server">

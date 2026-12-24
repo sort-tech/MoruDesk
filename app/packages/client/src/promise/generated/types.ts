@@ -456,6 +456,10 @@ export type SpaceCursor = string
 
 export type SpaceEpoch = string
 
+export type MemoryFile = { path: string; content: string }
+
+export type MemoryEntry = { text: string; detail?: string }
+
 export type ReferenceGitSource = { type: "git"; repository: string; branch?: string }
 
 export type VcsBranch = { current?: string; default?: string }
@@ -1251,6 +1255,8 @@ export type MachineUpdateResult = {
 export type PushDeviceSettings = { default: PushLevel }
 
 export type PushBell = { level: PushLevel; until?: number }
+
+export type MemoryGroup = { directory: string | null; path: string; entries: Array<MemoryEntry> }
 
 export type VcsInfo = { provider?: string; branch: VcsBranch }
 
@@ -2672,6 +2678,14 @@ export type PushDevice = {
   time: { created: number; updated: number }
 }
 
+export type MemoryInfo = {
+  enabled: boolean
+  auto: boolean
+  base: MemoryFile | null
+  instructions: MemoryFile
+  groups: Array<MemoryGroup>
+}
+
 export type SessionInboxMove = {
   id: SessionMessageID
   sessionID: SessionID
@@ -2932,6 +2946,8 @@ export type ConfigEntry =
           }
         }
         instructions?: Array<string>
+        memory?: boolean
+        memory_auto?: boolean
         references?: {
           [x: string]:
             | string
@@ -5495,6 +5511,21 @@ export type ShellRemoveInput = {
 
 export type ShellRemoveOutput = void
 
+export type ExperimentalMemoryGetOutput = MemoryInfo
+
+export type ExperimentalMemoryChangeInput = {
+  readonly directory: string | null
+  readonly from?: string | undefined
+  readonly to?: string | undefined
+  readonly detail?: string | undefined
+}
+
+export type ExperimentalMemoryChangeOutput = void
+
+export type ExperimentalMemoryInstructionsInput = { readonly previous: string; readonly content: string }
+
+export type ExperimentalMemoryInstructionsOutput = void
+
 export type ReferenceListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 
 export type ReferenceListOutput = { location: LocationPublicRef; data: Array<ReferenceInfo> }
@@ -5615,6 +5646,9 @@ export type ExperimentalConfigUpdateInput = {
   readonly mcpEnvironment?:
     | { readonly server: string; readonly environment: { readonly [x: string]: string | null } }
     | undefined
+  readonly compaction?: { readonly buffer: string | number | null } | undefined
+  readonly memory?: boolean | undefined
+  readonly memory_auto?: boolean | undefined
 }
 
 export type ExperimentalConfigUpdateOutput = void

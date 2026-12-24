@@ -9,7 +9,7 @@ export type DetailsPanelProps = {
   usage?: ContextUsage
   shown?: boolean
   mobile?: boolean
-  /** Shown in the side panel's tab: the extension lists fold open in place. */
+  /** Shown in the info column: the extension lists fold open in place. */
   side?: boolean
   /** The plugin instance's MCP controllers, which outlive each panel. */
   mcp: McpControllers
@@ -32,7 +32,12 @@ export default function SessionDetailsPanel(props: DetailsPanelProps) {
       data-side={props.side || undefined}
     >
       <Show when={props.session.id}>
-        <ContextSummary session={props.session} usage={usage} onClose={props.onClose} />
+        <ContextSummary
+          session={props.session}
+          usage={usage}
+          shown={props.shown !== false}
+          onClose={props.onClose}
+        />
       </Show>
       <Show when={props.session.project}>
         <SessionServerPanel

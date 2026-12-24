@@ -216,6 +216,41 @@
   opacity: 1;
 }
 
+/* MoruDesk: a memory shows whole, so that the user can judge it, with its cancel button always there beside it. */
+[data-component="collapsible"].tool-collapsible:has([data-slot="basic-tool-tool-subtitle"].tool-memory-text) {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  column-gap: 6px;
+
+  > [data-slot="collapsible-trigger"] {
+    max-width: none;
+    height: auto;
+    min-height: 20px;
+    text-align: start;
+  }
+
+  [data-slot="basic-tool-tool-subtitle"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  > [data-slot="basic-tool-action"] {
+    height: var(--line-height-compact);
+    margin-block: 1px 0;
+    opacity: 1;
+  }
+
+  [data-slot="memory-undo"] {
+    height: 20px;
+  }
+
+  [data-slot="memory-gone"] {
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--v2-text-text-faint);
+  }
+}
+
 @media (hover: none) {
   [data-slot="basic-tool-action"] {
     opacity: 1;

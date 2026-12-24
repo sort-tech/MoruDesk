@@ -62,6 +62,8 @@ export type HomeProjectSelection = typeof layoutSchema.Type.home.selection
 export type TabRegions = {
   sideOpened: Accessor<boolean>
   setSideOpened(opened: boolean): void
+  infoOpened: Accessor<boolean>
+  setInfoOpened(opened: boolean): void
   bottomOpened: Accessor<boolean>
   setBottomOpened(opened: boolean): void
   sessionWidth: Accessor<number | undefined>
@@ -622,6 +624,11 @@ export const { use: useLayout, provider: LayoutProvider } = createSimpleContext(
             toggle() {
               regions.setSideOpened(!regions.sideOpened())
             },
+          },
+          /** Session info, which takes the side region's place while it is open. */
+          info: {
+            opened: regions.infoOpened,
+            setOpened: regions.setInfoOpened,
           },
           /** The pane under the session and the side region, shown while it holds tabs and the user has not hidden it. */
           bottom: {

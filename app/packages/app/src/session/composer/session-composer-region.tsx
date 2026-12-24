@@ -1,6 +1,5 @@
 import { createMemo, Show, type JSX } from "solid-js"
 import { SessionElicitationDock } from "@/session/requests/session-elicitation-dock"
-import { SessionPermissionDock } from "@/session/requests/session-permission-dock"
 import { SessionQuestionDock } from "@/session/requests/session-question-dock"
 import { SessionWebSearchDock } from "@/session/requests/session-websearch-dock"
 import type { SessionComposerRegionController } from "./session-composer-region-controller"
@@ -8,13 +7,7 @@ import { ComposerMorph, Grow } from "./spring-height"
 
 type SessionComposerRegionState = Pick<
   SessionComposerRegionController["state"],
-  | "questionRequest"
-  | "elicitationRequest"
-  | "websearch"
-  | "permissionRequest"
-  | "permissionResponding"
-  | "decide"
-  | "blocked"
+  "questionRequest" | "elicitationRequest" | "websearch" | "blocked"
 >
 
 export type SessionComposerRegionViewController = Pick<
@@ -27,8 +20,6 @@ export function SessionComposerRegion(props: {
   above?: JSX.Element
   composer: JSX.Element
   subagent: JSX.Element
-  /** MoruDesk: the subagent a permission request comes from, when it is not the session on screen. */
-  requester?: (sessionID: string) => { title: string; open: () => void } | undefined
 }) {
   const controller = props.controller
 
@@ -36,10 +27,9 @@ export function SessionComposerRegion(props: {
     const websearch = controller.state.websearch.request()
     const question = controller.state.questionRequest()
     const elicitation = controller.state.elicitationRequest()
-    const permission = controller.state.permissionRequest()
     const composer = controller.composer()
 
-    return { key: composer ? "composer" : "docks", websearch, question, elicitation, permission, composer }
+    return { key: composer ? "composer" : "docks", websearch, question, elicitation, composer }
   })
 
   return (
@@ -71,20 +61,6 @@ export function SessionComposerRegion(props: {
 
                 <Grow when={current().elicitation} fade card>
                   {(request) => <SessionElicitationDock request={request} onSubmit={controller.onResponseSubmit} />}
-                </Grow>
-
-                <Grow when={current().permission} fade card>
-                  {(request) => (
-                    <SessionPermissionDock
-                      request={request}
-                      responding={controller.state.permissionResponding()}
-                      requester={props.requester?.(request.sessionID)}
-                      onDecide={(response, message) => {
-                        controller.onResponseSubmit()
-                        controller.state.decide(response, message)
-                      }}
-                    />
-                  )}
                 </Grow>
 
                 <Show when={current().composer}>

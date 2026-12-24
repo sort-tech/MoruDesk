@@ -1,5 +1,17 @@
 import { Schema } from "effect"
-import { batch, createEffect, createMemo, For, mapArray, on, onCleanup, Show, untrack, type JSX } from "solid-js"
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  mapArray,
+  on,
+  onCleanup,
+  Show,
+  untrack,
+  type JSX,
+} from "solid-js"
 import { createStore } from "solid-js/store"
 import { useNavigate } from "@solidjs/router"
 import { useQueries } from "@tanstack/solid-query"
@@ -32,8 +44,10 @@ import { projectSettingsKey, useSettings } from "@/settings/model"
 import { sessionStatus } from "@/shell/layout/project-avatar-state"
 import { sessionHref } from "@/shell/routes/session"
 import { useLayout } from "@/shell/state/layout"
+import { withoutPinned } from "@/shell/tabs/pins"
 import { createProjectSessionActions } from "@/shell/tabs/project-sessions"
 import { tabKey, useTabs, type SessionTab, type Tab } from "@/shell/tabs/tabs"
+import { PinnedArea, PinToggleItem, usePins, type PinnedTree } from "./pinned-area"
 import { ProjectSessionRow } from "./project-session-row"
 import { isSidebarSessionActivity, mergeSidebarSessions } from "./sidebar-sessions"
 import { setSidebarTreeShown } from "./sidebar-tree"
@@ -131,6 +145,7 @@ export type SidebarStripGrouping = {
   tabFooter?: (tab: Tab) => JSX.Element | undefined
   tabLabel?: (tab: Tab) => string | undefined
   tabMenu?: (tab: SessionTab) => JSX.Element
+  tabContextMenu?: (tab: Tab) => JSX.Element | undefined
   tabMuted?: (tab: SessionTab) => boolean
   /** MoruDesk: false while another row, such as a subagent's, is the open one. */
   highlightActive?: () => boolean
@@ -139,7 +154,10 @@ export type SidebarStripGrouping = {
   leading?: TabStripLeading
 }
 
-/** The "Customize" vertical sidebar: open tabs and recent sessions from every server, grouped, sorted and filtered. */
+/**
+ * The "Customize" vertical sidebar: open tabs and recent sessions from every server, grouped, sorted and filtered.
+ * MultiCode: pinned sessions have a section of their own above them, which the grouping and filters leave alone.
+ */
 export function SidebarCustomized(props: {
   currentTab: Tab | undefined
   onNewSession: () => void
@@ -160,6 +178,9 @@ export function SidebarCustomized(props: {
   const actions = createProjectSessionActions()
 
   const subagentStop = createSubagentStop()
+  const pins = usePins()
+
+  const [hints, setHints] = createSignal(false)
 
   createSidebarActivityListener()
 
@@ -434,7 +455,37 @@ export function SidebarCustomized(props: {
     return [...openRows, ...sessionRows]
   })
 
-  const result = createMemo(() => sidebarView(rows(), state()))
+  const childrenByKey = createMemo(() => Map.groupBy(rows(), (row) => row.parentKey))
+
+  /** The sessions and every subagent anywhere below them, by row key. */
+  const withBelow = (keys: Iterable<string>) => {
+    const seen = new Set(keys)
+
+    // A set visits what is added to it on the way.
+    for (const parent of seen) for (const row of childrenByKey().get(parent) ?? []) seen.add(row.key)
+
+    return seen
+  }
+
+  // MoruDesk: a pinned session takes its subagents along to its own section, where filters do not reach.
+  const pinnedKeys = createMemo(() => withBelow(pins.shown()))
+
+  const result = createMemo(() => sidebarView(withoutPinned(rows(), pinnedKeys()), state()))
+
+  const pinnedResult = createMemo(() =>
+    sidebarView(
+      rows().filter((row) => pinnedKeys().has(row.key)),
+      {
+        ...state(),
+        grouping: "none",
+        show: { ...state().show, recent: true },
+        filters: { status: [], server: [], project: [] },
+        collapsed: {},
+      },
+    ),
+  )
+
+  const treeOf = (key: string) => result().trees.get(key) ?? pinnedResult().trees.get(key)
 
   // MoruDesk: a tree unfolds by itself as its session is opened or something below it works, and then stays as it is,
   // so no row moves away once its work is done. Folding one by hand holds until the window reloads.
@@ -452,7 +503,7 @@ export function SidebarCustomized(props: {
   })
 
   const unfoldedKeys = createMemo(
-    () => [...result().trees].flatMap(([key, tree]) => (tree.unfolded ? [key] : [])),
+    () => [...result().trees, ...pinnedResult().trees].flatMap(([key, tree]) => (tree.unfolded ? [key] : [])),
     [],
     { equals: sameList },
   )
@@ -503,7 +554,10 @@ export function SidebarCustomized(props: {
     return servers.tag(row.conn)
   }
 
-  const rowByKey = createMemo(() => new Map(visibleRows().map((row) => [row.key, row])))
+  const rowByKey = createMemo(
+    () =>
+      new Map([...visibleRows(), ...pinnedResult().groups.flatMap((group) => group.rows)].map((row) => [row.key, row])),
+  )
 
   const groupByKey = createMemo(() => new Map(groups().map((group) => [group.key, group])))
 
@@ -576,17 +630,13 @@ export function SidebarCustomized(props: {
     }),
   )
 
-  const childrenByKey = createMemo(() => Map.groupBy(rows(), (row) => row.parentKey))
-
   // Unfinished subagents anywhere below a session. Those directly below it stop the rest with them.
   const unfinishedBelow = (key: string) => {
-    const seen = new Set([key])
+    const below = withBelow([key])
 
-    // A set visits what is added to it on the way.
-    for (const parent of seen) for (const row of childrenByKey().get(parent) ?? []) seen.add(row.key)
-    seen.delete(key)
-
-    return rows().filter((row) => seen.has(row.key) && !subagentFinished(subagentStatus(row.server, idOf(row.key))))
+    return rows().filter(
+      (row) => row.key !== key && below.has(row.key) && !subagentFinished(subagentStatus(row.server, idOf(row.key))),
+    )
   }
 
   const idOf = (key: string) => key.split("\u0000")[1]
@@ -644,7 +694,7 @@ export function SidebarCustomized(props: {
   }
 
   function TreeToggle(toggleProps: { rowKey: string; depth: number; trailing?: boolean }) {
-    const tree = () => result().trees.get(toggleProps.rowKey)
+    const tree = () => treeOf(toggleProps.rowKey)
 
     return (
       <Show when={tree()}>
@@ -707,7 +757,7 @@ export function SidebarCustomized(props: {
                 active={viewedRow() ? viewedRow() === rowProps.rowKey : value().row.active}
                 label={value().row.parentKey ? undefined : showLabel(value().row, group())}
                 depth={depth()}
-                flush={group()?.kind === "project"}
+                flush={group()?.kind === "project" || pinnedKeys().has(rowProps.rowKey)}
                 project={avatarOf(value().row, group())}
                 detail={subagent() ? detail(value().row, subagent()?.status) : undefined}
                 attention={subagent()?.status === "attention" || subagent()?.status === "attentionBelow"}
@@ -748,7 +798,11 @@ export function SidebarCustomized(props: {
                 />
               </Show>
             </div>
-            <For each={rowProps.flat ? [] : result().more.get(rowProps.rowKey)}>
+            <For
+              each={
+                rowProps.flat ? [] : (result().more.get(rowProps.rowKey) ?? pinnedResult().more.get(rowProps.rowKey))
+              }
+            >
               {(more) => (
                 <Button
                   variant="ghost-muted"
@@ -874,12 +928,12 @@ export function SidebarCustomized(props: {
     ),
   )
 
-  // Row keys of the sessions that render under each open tab (its subagents).
+  // Row keys of the sessions that render under each open tab or pinned session (its subagents).
   const tabChildren = createMemo(
     () => {
       const out = new Map<string, string[]>()
 
-      result().groups.forEach((parent) => {
+      ;[...result().groups, ...pinnedResult().groups].forEach((parent) => {
         if (parent.collapsed) return
         ;(parent.children ?? [parent]).forEach((group) => {
           if (group.collapsed) return
@@ -887,7 +941,8 @@ export function SidebarCustomized(props: {
           group.rows.forEach((row) => {
             const anchor = anchorOf(row, rowByKey())
 
-            if (anchor !== row && anchor.open) out.set(anchor.key, [...(out.get(anchor.key) ?? []), row.key])
+            if (anchor !== row && (anchor.open || pinnedKeys().has(anchor.key)))
+              out.set(anchor.key, [...(out.get(anchor.key) ?? []), row.key])
           })
         })
       })
@@ -898,32 +953,29 @@ export function SidebarCustomized(props: {
     { equals: (a, b) => a.size === b.size && [...a].every(([key, keys]) => sameList(keys, b.get(key))) },
   )
 
-  const tabFooter = (tab: Tab) => {
-    if (tab.type !== "session") return
-
-    const children = createMemo(() => tabChildren().get(sessionRowKey(tab.server, tab.sessionId)), undefined, {
-      equals: sameList,
-    })
-
-    const key = sessionRowKey(tab.server, tab.sessionId)
-    const tree = createMemo(() => result().trees.has(key) && !groupOf(key)?.collapsed)
+  const treeFooter = (key: string) => {
+    const children = createMemo(() => tabChildren().get(key), undefined, { equals: sameList })
+    const tree = createMemo(() => !!treeOf(key) && !groupOf(key)?.collapsed)
 
     if (!tree()) return
 
     return (
       <>
-        <TreeToggle rowKey={key} depth={0} trailing={groupOf(key)?.kind !== "project"} />
+        <TreeToggle rowKey={key} depth={0} trailing={!pinnedKeys().has(key) && groupOf(key)?.kind !== "project"} />
         <For each={children()}>{(key) => <SessionRowItem rowKey={key} />}</For>
       </>
     )
   }
+
+  const tabFooter = (tab: Tab) =>
+    tab.type === "session" ? treeFooter(sessionRowKey(tab.server, tab.sessionId)) : undefined
 
   const tabMenu = (tab: SessionTab) => stopBelowItem(sessionRowKey(tab.server, tab.sessionId))
 
   // MoruDesk: with its subagents in rows of their own, a session's tab opens the session itself, not the subagent that
   // was open in it last.
   const target = (tab: Tab): Tab => {
-    if (tab.type !== "session" || !result().trees.has(sessionRowKey(tab.server, tab.sessionId))) return tab
+    if (tab.type !== "session" || !treeOf(sessionRowKey(tab.server, tab.sessionId))) return tab
     tabs.rememberSessionRoute(tab, tab.sessionId)
 
     return { ...tab, routeSessionId: undefined, routeParentId: undefined }
@@ -936,7 +988,8 @@ export function SidebarCustomized(props: {
     setSidebarTreeShown(
       view.subagentTree &&
         settings.appearance.sidebarOpen() &&
-        plans().some((plan) => plan.footer?.type === "group" && plan.tabs.some((tab) => tabKey(tab) === key)),
+        ((!!current && pins.holds(current)) ||
+          plans().some((plan) => plan.footer?.type === "group" && plan.tabs.some((tab) => tabKey(tab) === key))),
     )
   })
   onCleanup(() => setSidebarTreeShown(false))
@@ -950,7 +1003,11 @@ export function SidebarCustomized(props: {
   }
 
   function GroupHeader(headerProps: { groupKey: string }) {
-    return <Show when={groupByKey().get(headerProps.groupKey)}>{(group) => <GroupHeaderView group={group()} />}</Show>
+    // A tab opened in a transition has its group only inside that transition. A project update that lands meanwhile
+    // recomputes this header without the group, so it keeps the last one until `plans` drops the header.
+    const group = createMemo<SidebarGroup<Row> | undefined>((last) => groupByKey().get(headerProps.groupKey) ?? last)
+
+    return <Show when={group()}>{(value) => <GroupHeaderView group={value()} />}</Show>
   }
 
   function GroupHeaderView(headerProps: { group: SidebarGroup<Row> }) {
@@ -1077,17 +1134,63 @@ export function SidebarCustomized(props: {
   const isUnread = (row: Row) =>
     !!row.session && !!ctxOf(row.server)?.notification.session.unread(row.session.id, row.session)
 
+  const readableRows = () => [...rows().filter((row) => pins.shown().has(row.key)), ...visibleRows()]
+
   const markAllRead = () =>
-    visibleRows().forEach((row) => {
+    readableRows().forEach((row) => {
       if (row.session && isUnread(row)) ctxOf(row.server)?.notification.session.markViewed(row.session.id)
     })
 
-  const anyUnread = () => visibleRows().some(isUnread)
+  const anyUnread = () => readableRows().some(isUnread)
+
+  // The pinned rows come first in the number keys, though they sit above this section's header, outside the strip.
+  const leading = (): TabStripLeading | undefined =>
+    pins.visibleItems().length === 0
+      ? undefined
+      : {
+          content: undefined,
+          keys: pins.keys(),
+          unread: pins.unread,
+          navigate: openPinned,
+          onHints: setHints,
+        }
+
+  const openPinned = (key: string) => {
+    const tab = tabs.visible.find((item) => tabKey(item) === key)
+
+    // As for a tab, this forgets the subagent that was open in it last.
+    if (tab) target(tab)
+    pins.openKey(key)
+  }
+
+  const pinnedTree: PinnedTree = {
+    footer: (pin) => treeFooter(sessionRowKey(pin.server, pin.sessionId)),
+    menuItems: (pin) => stopBelowItem(sessionRowKey(pin.server, pin.sessionId)),
+    highlightActive: () => !viewedRow(),
+    open: (pin) => openPinned(pins.keyOf(pin)),
+  }
+
+  const tabContextMenu = (tab: Tab) =>
+    tab.type === "session" ? <PinToggleItem pin={{ server: tab.server, sessionId: tab.sessionId }} /> : undefined
 
   const filterCount = () => local.filters.status.length + local.filters.server.length + local.filters.project.length
 
   return (
     <div ref={element} data-slot="sidebar-customized" class="flex min-h-0 flex-1 flex-col [app-region:no-drag]">
+      <Show when={pins.visibleItems().length > 0}>
+        {/* Many pins scroll within their own part, so the sessions below always keep room. Subagents take more of it. */}
+        <div
+          data-slot="sidebar-pinned"
+          data-shortcut-hints={hints() ? "" : undefined}
+          class="no-scrollbar shrink-0 overflow-x-hidden overflow-y-auto"
+          classList={{
+            "max-h-[40%]": unfoldedKeys().every((key) => !pinnedKeys().has(key)),
+            "max-h-[70%]": unfoldedKeys().some((key) => pinnedKeys().has(key)),
+          }}
+        >
+          <PinnedArea orientation="vertical" quiet tree={pinnedTree} />
+        </div>
+      </Show>
       <div class="flex h-7 shrink-0 items-center gap-1.5 ps-2 pe-1">
         <span class="min-w-0 flex-1 truncate text-[13px] leading-[var(--line-height-compact)] font-medium text-v2-text-text-muted">
           {language.t("sidebar.view.sessions")}
@@ -1118,8 +1221,10 @@ export function SidebarCustomized(props: {
           tabFooter,
           tabLabel,
           tabMenu,
+          tabContextMenu,
           target,
           highlightActive: () => !viewedRow(),
+          leading: leading(),
         })}
         <Show when={filterCount() > 0 && !visibleRows().some((row) => !row.active)}>
           <div class="px-2 py-2 text-12-regular text-v2-text-text-faint">

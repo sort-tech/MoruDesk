@@ -131,6 +131,7 @@ export function createTimelineCache(
                 peekMedia: data.peekMedia,
                 toolFile: data.toolFile,
                 subagentNote: data.subagentNote,
+                memory: data.memory,
                 shellRunning: data.shellRunning,
                 // A hidden running shell stops polling its output and resumes from its cursor once selected.
                 get shellOutput() {

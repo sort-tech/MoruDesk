@@ -7,11 +7,12 @@ import {
 import { SessionTimeline } from "@opencode/session-ui/timeline"
 import { motionTuning } from "@opencode/ui/motion-tuning"
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query"
-import { createEffect, on, onCleanup, onMount } from "solid-js"
+import { createEffect, on, onCleanup, onMount, Show } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { FormInfo } from "@opencode/client/promise"
 import { Composer } from "@/composer/composer"
 import { createPromptController } from "@/session/lab-model"
+import { SessionPermissionCard } from "@/session/requests/session-permission-card"
 import type { WebSearchRequestModel } from "@/session/requests/websearch"
 import type { SessionQueueView } from "./queue"
 import { SessionQueuePanel } from "./queue-panel"
@@ -115,10 +116,7 @@ function ComposerDocksPreview(props: DockArgs) {
     onStop: () => undefined,
   })
 
-  const blocked = () => state.question || state.permission || state.websearch
-
-  // A permission decision also reports a response submit, so only a submit without a decision answers the question.
-  let deciding = false
+  const blocked = () => state.question || state.websearch
 
   const region = {
     state: {
@@ -146,20 +144,10 @@ function ComposerDocksPreview(props: DockArgs) {
         submit: async () => void setState("websearch", false),
       } satisfies WebSearchRequestModel,
       elicitationRequest: () => undefined,
-      permissionRequest: () => (state.permission ? activePermissionRequest : undefined),
-      permissionResponding: () => props.responding,
-      decide: () => {
-        deciding = true
-        setState("permission", false)
-      },
       blocked,
     },
     centered: () => true,
-    onResponseSubmit: () =>
-      queueMicrotask(() => {
-        if (!deciding) setState("question", false)
-        deciding = false
-      }),
+    onResponseSubmit: () => queueMicrotask(() => setState("question", false)),
     setDockRef() {},
     child: () => state.subagent,
     composer: () => !blocked(),
@@ -189,6 +177,16 @@ function ComposerDocksPreview(props: DockArgs) {
           <section class="flex min-w-0 flex-1 flex-col">
             <div class="min-h-0 flex-1 overflow-y-auto py-6">
               <SessionTimeline document={editThenTestDocument} class="mx-auto w-full max-w-[840px]" />
+              <Show when={state.permission}>
+                <div class="mx-auto w-full max-w-[840px] px-4 md:px-6">
+                  <SessionPermissionCard
+                    request={activePermissionRequest}
+                    responding={props.responding}
+                    answerable={!state.subagent}
+                    onDecide={() => setState("permission", false)}
+                  />
+                </div>
+              </Show>
             </div>
             <SessionComposerRegion
               controller={region}

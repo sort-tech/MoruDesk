@@ -14,13 +14,14 @@ import {
   type Accessor,
 } from "solid-js"
 import { createStore } from "solid-js/store"
+import { createResizeObserver } from "@solid-primitives/resize-observer"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
 import type { BackgroundTask, MountedSession, SessionScreen } from "@opencode/plugin/gui"
 import { MessageTimeline } from "@/session/timeline/message-timeline"
 import { ComposerDropzone } from "@/composer/dropzone"
 import { useSettings } from "@/settings/model"
 import type { SessionModel } from "@/session/model"
-import { SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
+import { INFO_PANEL_WIDTH, SESSION_PANEL_WIDTH_MIN } from "@/session/session-panel-width"
 import { useLayout } from "@/shell/state/layout"
 import { SessionPanelFrame } from "@/session/session-frame"
 import { createWebLinks, PluginLinks } from "@/runtime/plugin/render"
@@ -33,6 +34,7 @@ import { useUsageExceededDialogs } from "./usage-exceeded-dialogs"
 import { SessionErrorFallback } from "./route-error"
 import { createSessionScreenLayout } from "./screen-layout"
 import { PaneTabs, SideRegion } from "@/runtime/plugin/side-region"
+import { createInfoRegion, InfoRegion } from "@/runtime/plugin/info-region"
 import { createPaneDrag } from "@/runtime/plugin/pane-drag"
 import { useLanguage } from "@/runtime/i18n/language"
 import { IconButton } from "@opencode/ui/icon-button"
@@ -40,6 +42,7 @@ import { Icon } from "@opencode/ui/icon"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { createSessionTimelineInteraction } from "./timeline/interaction"
 import { createTimelineSearchController } from "./timeline/search-controller"
+import { SessionPermissionCard } from "./requests/session-permission-card"
 import { TimelineSearchBar } from "./timeline/search-bar"
 import { createTimelineQuote, TimelineQuote } from "./timeline/quote"
 import { createTimelineQuoteHighlight } from "./timeline/quote-highlight"
@@ -210,6 +213,23 @@ function SessionScreenContent(props: {
   // The pinned header toggle tabs in the chat's order, so a settled open panel shows its own copy in its strip.
   const toggleInPanel = createMemo(() => sideVisible() && sideMotion.openAtRest())
 
+  const info = createInfoRegion({
+    opened: () => isDesktop() && !!session.identity.params.id && session.layout.view().info.opened(),
+    identity: session.layout.tabKey,
+    view: props.view,
+    screen: props.screen,
+  })
+
+  const infoAtRest = createMemo(() => info.open() && info.motion.openAtRest())
+
+  // The conversation and the panels beside it share one frame, divided by lines.
+  const [frame, setFrame] = createStore<{ width?: number }>({})
+  let row: HTMLDivElement | undefined
+  createResizeObserver(
+    () => row,
+    ({ width }) => setFrame({ width }),
+  )
+
   const hideTimelineScrollbar = () => setStore("timelineScrollbarHidden", true)
 
   const revealTimelineScrollbar = (event: Event) => {
@@ -309,7 +329,11 @@ function SessionScreenContent(props: {
             session={source}
             view={own()}
             screen={props.screen}
-            background={composer.requests.background}
+            // MoruDesk: a command that waits for approval has not started, so there is nothing to move yet.
+            background={{
+              ...composer.requests.background,
+              blocking: () => (composer.requests.permissionRequest() ? [] : composer.requests.background.blocking()),
+            }}
             actions={actions}
             scroll={timeline.scroll}
             onResumeScroll={timeline.actions.resume}
@@ -320,11 +344,11 @@ function SessionScreenContent(props: {
             onUserScroll={timeline.view.markUserScroll}
             onHistoryScroll={timeline.view.onHistoryScroll}
             centered={screen.centered()}
-            reserveReviewToggle={!sideVisible()}
+            reserveReviewToggle={!sideVisible() && !info.open()}
             reviewToggle={
               <div
                 data-slot="session-review-toggle"
-                classList={{ invisible: toggleInPanel() }}
+                classList={{ invisible: toggleInPanel() || infoAtRest() }}
                 onPointerDown={(event) => {
                   event.stopPropagation()
                   hideTimelineScrollbar()
@@ -351,6 +375,26 @@ function SessionScreenContent(props: {
             search={
               <Show when={active()}>
                 <TimelineSearchBar controller={timelineSearch} />
+              </Show>
+            }
+            request={
+              <Show when={active() && composer.requests.permissionRequest()?.id} keyed>
+                {(_id) => (
+                  <Show when={composer.requests.permissionRequest()}>
+                    {(request) => (
+                      <SessionPermissionCard
+                        request={request()}
+                        responding={composer.requests.permissionResponding()}
+                        answerable={!!composer.active()?.region.composer()}
+                        requester={composer.requester()}
+                        onDecide={(response) => {
+                          timeline.actions.resume()
+                          composer.requests.decide(response)
+                        }}
+                      />
+                    )}
+                  </Show>
+                )}
               </Show>
             }
           />
@@ -481,86 +525,115 @@ function SessionScreenContent(props: {
   return (
     <>
       <div class="flex-1 min-h-0 flex flex-col gap-2 px-[var(--shell-inline-inset,8px)] pb-[var(--shell-bottom-inset,8px)] pt-[var(--shell-top-inset,8px)]">
-        <div ref={screen.panel.ref} data-pane-row class="relative flex-1 min-h-0 flex flex-col md:flex-row gap-2">
-          <div
-            ref={chat}
-            class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
-            data-slot="session-chat-panel"
-            data-scrollbar-hidden={store.timelineScrollbarHidden}
-            onPointerMove={revealTimelineScrollbar}
-            onPointerDown={revealTimelineScrollbar}
-            on:wheel={{ passive: true, handleEvent: revealTimelineScrollbar }}
-            onKeyDown={revealTimelineScrollbar}
-          >
-            <Show when={!!session.identity.params.id}>
-              <SessionPanelFrame raised>
-                <ErrorBoundary fallback={sessionErrorFallback}>{sessionPanelContent()}</ErrorBoundary>
-              </SessionPanelFrame>
-            </Show>
-            <Show when={windowDragEnabled(platform)}>
-              <SessionHeaderDrag pane={chat} gap={headerGap()} />
-            </Show>
-
-            {/* Hidden rather than unmounted: removing it makes the transcript frame the last child, and structural
-                selectors in the transcript then restyle every element in it as the side panel starts to close. */}
-            <div classList={{ hidden: !screen.panel.resizable() }} onPointerDown={(event) => screen.size.start(event)}>
-              <ResizeHandle
-                class="-end-1"
-                direction="horizontal"
-                size={screen.panel.resizedWidth()}
-                min={SESSION_PANEL_WIDTH_MIN}
-                max={screen.panel.max()}
-                onResize={(width) => {
-                  screen.size.touch()
-                  screen.panel.resize(width)
-                }}
-                onDraggingChange={setPanelResizing}
-              />
-            </div>
-          </div>
-
-          <Show when={sideMotion.mounted()}>
+        <div
+          ref={row}
+          data-pane-row
+          class="relative flex min-h-0 flex-1 overflow-hidden rounded-[10px]"
+          classList={{
+            "bg-v2-background-bg-base shadow-[var(--v2-elevation-raised)]": !!session.identity.params.id,
+          }}
+        >
+          <div ref={screen.panel.ref} class="relative flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
             <div
-              ref={sidePresence}
-              data-slot="session-side-panel-presence"
-              class={`z-0 min-w-0 h-full overflow-visible ${
-                !sideMotion.present()
-                  ? // Out of the row, so a closed panel takes no space or gap.
-                    "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
-                  : "relative flex-1"
-              }`}
+              ref={chat}
+              class="relative z-10 min-w-0 shrink-0 flex flex-col min-h-0 h-full flex-1 md:flex-none"
+              data-slot="session-chat-panel"
+              data-scrollbar-hidden={store.timelineScrollbarHidden}
+              onPointerMove={revealTimelineScrollbar}
+              onPointerDown={revealTimelineScrollbar}
+              on:wheel={{ passive: true, handleEvent: revealTimelineScrollbar }}
+              onKeyDown={revealTimelineScrollbar}
             >
+              <Show when={!!session.identity.params.id}>
+                <SessionPanelFrame flush>
+                  <ErrorBoundary fallback={sessionErrorFallback}>{sessionPanelContent()}</ErrorBoundary>
+                </SessionPanelFrame>
+              </Show>
+              <Show when={windowDragEnabled(platform)}>
+                <SessionHeaderDrag pane={chat} gap={headerGap()} />
+              </Show>
+
+              {/* Hidden rather than unmounted: removing it makes the transcript frame the last child, and structural
+                selectors in the transcript then restyle every element in it as the side panel starts to close. */}
               <div
-                ref={sideContent}
-                data-slot="session-side-panel-content"
-                class="absolute inset-y-0 start-0 size-full [contain:layout_style] will-change-[opacity]"
+                classList={{ hidden: !screen.panel.resizable() }}
+                onPointerDown={(event) => screen.size.start(event)}
               >
-                <div data-slot="session-side-region" class="absolute inset-0 min-h-0 overflow-visible">
-                  <div data-slot="session-side-region-presence" class="absolute inset-0">
-                    <SideRegion
-                      screen={props.screen}
-                      view={props.view()}
-                      region={region}
-                      sidebar={sidebar}
-                      present={sideMotion.present()}
-                      size={screen.size}
-                      contentWidth={screen.side.contentWidth}
-                      drag={drag}
-                      toggle={
-                        <div
-                          data-slot="session-review-panel-toggle"
-                          classList={{ invisible: !toggleInPanel() }}
-                          onPointerDown={hideTimelineScrollbar}
-                          onClick={hideTimelineScrollbar}
-                        >
-                          <SessionReviewToggle onToggle={region.toggle} />
-                        </div>
-                      }
-                    />
+                <ResizeHandle
+                  direction="horizontal"
+                  size={screen.panel.resizedWidth()}
+                  min={SESSION_PANEL_WIDTH_MIN}
+                  max={screen.panel.max()}
+                  onResize={(width) => {
+                    screen.size.touch()
+                    screen.panel.resize(width)
+                  }}
+                  onDraggingChange={setPanelResizing}
+                />
+              </div>
+            </div>
+
+            <Show when={sideMotion.mounted()}>
+              <div
+                ref={sidePresence}
+                data-slot="session-side-panel-presence"
+                class={`z-0 min-w-0 h-full overflow-visible ${
+                  !sideMotion.present()
+                    ? // Out of the row, so a closed panel takes no space or gap.
+                      "absolute inset-y-0 end-0 w-0 [content-visibility:hidden]"
+                    : "relative flex-1"
+                }`}
+              >
+                <div
+                  ref={sideContent}
+                  data-slot="session-side-panel-content"
+                  class="absolute inset-y-0 start-0 size-full [contain:layout_style] will-change-[opacity]"
+                >
+                  <div
+                    data-slot="session-side-divider"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-y-0 start-0 z-[60] w-px bg-v2-border-border-base"
+                  />
+                  <div data-slot="session-side-region" class="absolute inset-0 min-h-0 overflow-visible">
+                    <div data-slot="session-side-region-presence" class="absolute inset-0">
+                      <SideRegion
+                        screen={props.screen}
+                        view={props.view()}
+                        region={region}
+                        sidebar={sidebar}
+                        present={sideMotion.present()}
+                        size={screen.size}
+                        contentWidth={screen.side.contentWidth}
+                        drag={drag}
+                        toggle={
+                          <div
+                            data-slot="session-review-panel-toggle"
+                            classList={{ invisible: !toggleInPanel() }}
+                            onPointerDown={hideTimelineScrollbar}
+                            onClick={hideTimelineScrollbar}
+                          >
+                            <SessionReviewToggle onToggle={region.toggle} />
+                          </div>
+                        }
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </Show>
+          </div>
+          <Show when={isDesktop() && !!session.identity.params.id}>
+            <InfoRegion
+              region={info}
+              sidebar={sidebar}
+              over={frame.width !== undefined && frame.width < SESSION_PANEL_WIDTH_MIN + INFO_PANEL_WIDTH}
+              onClose={() => session.layout.view().info.setOpened(false)}
+              toggle={
+                <div classList={{ invisible: !infoAtRest() }}>
+                  <SessionReviewToggle onToggle={region.toggle} />
+                </div>
+              }
+            />
           </Show>
         </div>
 

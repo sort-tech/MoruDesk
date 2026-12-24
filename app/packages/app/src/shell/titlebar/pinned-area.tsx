@@ -9,6 +9,7 @@ import {
   type JSX,
   type ParentProps,
 } from "solid-js"
+import { useDialog } from "@opencode/ui/context/dialog"
 import { createOverlayFocus } from "@opencode/ui/context/overlay-focus"
 import { createStore } from "solid-js/store"
 import { Key } from "@solid-primitives/keyed"
@@ -26,10 +27,13 @@ import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useGlobal, type ServerCtx } from "@/runtime/server/runtime"
 import { createSessionExporter } from "@/session/commands/export-session"
 import { useSessionTitleRegenerator } from "@/session/commands/regenerate-title"
+import { sessionTreeIDs } from "@/session/requests/session-request-tree"
 import { SessionCopyMenu } from "@/session/session-copy-menu"
 import { SessionReadMenuItem } from "@/session/session-read-menu-item"
+import { errorMessage } from "@/shell/layout/helpers"
 import { sessionStatus, useSessionTabAvatarState } from "@/shell/layout/project-avatar-state"
 import { projectSettingsKey, useSettings } from "@/settings/model"
+import { showToast } from "@/shell/notifications/toast"
 import { tabHref, tabKey, useTabs, type Tab } from "@/shell/tabs/tabs"
 import {
   createGroup,
@@ -39,6 +43,7 @@ import {
   moveToGroup,
   pin,
   pinKey,
+  pinnedRefs,
   PinsStateSchema,
   prunePins,
   removeFromGroup,
@@ -53,8 +58,11 @@ import {
 } from "@/shell/tabs/pins"
 import { AUTO_TAB_GROUP_COLORS, nextManualGroupColor, type TabGroupColor } from "./tab-groups"
 import { PinActionsContext } from "./pins-context"
+import { DeleteSessionDialog } from "./recent-sessions"
+import { notifySessionTabsRemoved } from "./session-events"
 import { TabNavItem } from "./tab-nav"
 import { syncInactiveSession, type TabStripLeading } from "./tab-strip"
+import { sessionTabTitle } from "./tab-title"
 import "./tab-groups.css"
 import "./pinned-area.css"
 
@@ -91,7 +99,11 @@ export const { use: usePins, provider: PinsStateProvider } = createSimpleContext
 
     const ctxOf = (ref: PinRef) => global.serverCtx(ServerConnection.Key.make(ref.server))
 
-    const isVisibleRef = (ref: PinRef) => !servers.isHidden(ServerConnection.Key.make(ref.server))
+    const session = (ref: PinRef): SessionInfo | undefined => ctxOf(ref)?.data.session.get(ref.sessionId)
+
+    // MultiCode: an archived session keeps its pin but leaves the pinned list, as it leaves every other list.
+    const isVisibleRef = (ref: PinRef) =>
+      !servers.isHidden(ServerConnection.Key.make(ref.server)) && session(ref)?.time.archived === undefined
 
     const visibleItems = createMemo(() =>
       state.items.flatMap((item): PinsState["items"] => {
@@ -101,6 +113,8 @@ export const { use: usePins, provider: PinsStateProvider } = createSimpleContext
         return sessions.length > 0 ? [{ ...item, sessions }] : []
       }),
     )
+
+    const shown = createMemo(() => new Set(pinnedRefs({ items: visibleItems(), collapsed: {} }).map(pinKey)))
 
     // The server context each pin's one load ran against, so a replaced context loads it again.
     const loads = new Map<string, ServerCtx>()
@@ -127,8 +141,6 @@ export const { use: usePins, provider: PinsStateProvider } = createSimpleContext
           })
         })
     })
-
-    const session = (ref: PinRef): SessionInfo | undefined => ctxOf(ref)?.data.session.get(ref.sessionId)
 
     const current = createMemo(() => refOf(props.currentTab()))
 
@@ -218,8 +230,10 @@ export const { use: usePins, provider: PinsStateProvider } = createSimpleContext
       holds: (tab: Tab) => {
         const ref = refOf(tab)
 
-        return !!ref && isPinned(state, ref)
+        return !!ref && shown().has(pinKey(ref))
       },
+      /** The `pinKey` of every session the pinned area lists, those in a closed group included. */
+      shown,
       pinned: (ref: PinRef) => isPinned(state, ref),
       groupOf: (ref: PinRef) => groupOf(state, ref),
       unread: (key: string) => !!local.unread[key],
@@ -227,6 +241,13 @@ export const { use: usePins, provider: PinsStateProvider } = createSimpleContext
       setUnread: (key: string, value: boolean) => setLocal("unread", key, value),
       pin: (ref: PinRef) => apply((value) => pin(value, ref)),
       unpin: (ref: PinRef) => apply((value) => unpin(value, ref)),
+      hasTab: (ref: PinRef) => tabs.store.some((tab) => tabKey(tab) === keyOf(ref)),
+      /** Closes the session's tab and keeps its pin. */
+      closeTab: (ref: PinRef) => {
+        const index = tabs.store.findIndex((tab) => tabKey(tab) === keyOf(ref))
+
+        if (index !== -1) tabs.closeTab(index)
+      },
       /** Unpins the session and closes its tab, if one is open. */
       close: (ref: PinRef) => {
         apply((value) => unpin(value, ref))
@@ -297,11 +318,23 @@ export function createPinnedLeading(orientation: Orientation): () => TabStripLea
         }
 }
 
+/** MoruDesk: the subagents below pinned sessions, from the side bar that also lists them for the rest. */
+export type PinnedTree = {
+  /** The arrow and the rows that belong below a pinned session's own. */
+  footer: (pin: PinRef) => JSX.Element | undefined
+  /** Menu items shown above the session's own. */
+  menuItems: (pin: PinRef) => JSX.Element | undefined
+  /** False while a subagent's row is the open one. */
+  highlightActive: () => boolean
+  open: (pin: PinRef) => void
+}
+
 /**
  * Pinned sessions and groups. Side layouts label it Pinned; side tabs (`divider`) end it with a divider before the
  * unpinned tabs, while List follows it with its own Recent section. Top tabs set it between two short dividers.
+ * `quiet` rows match a session list below them: no project avatar, and closing a tab keeps its pin.
  */
-export function PinnedArea(props: { orientation: Orientation; divider?: boolean }) {
+export function PinnedArea(props: { orientation: Orientation; divider?: boolean; quiet?: boolean; tree?: PinnedTree }) {
   const pins = usePins()
   const tabs = useTabs()
   const language = useLanguage()
@@ -329,10 +362,19 @@ export function PinnedArea(props: { orientation: Orientation; divider?: boolean 
         {(item) => (
           <Switch>
             <Match when={sessionItem(item())}>
-              {(ref) => <PinnedSession pin={ref()} orientation={props.orientation} />}
+              {(ref) => (
+                <PinnedSession pin={ref()} orientation={props.orientation} quiet={props.quiet} tree={props.tree} />
+              )}
             </Match>
             <Match when={groupItem(item())}>
-              {(group) => <PinnedGroupView group={group()} orientation={props.orientation} />}
+              {(group) => (
+                <PinnedGroupView
+                  group={group()}
+                  orientation={props.orientation}
+                  quiet={props.quiet}
+                  tree={props.tree}
+                />
+              )}
             </Match>
           </Switch>
         )}
@@ -371,7 +413,7 @@ function SectionLabel(props: { label: string; class?: string }) {
   )
 }
 
-function PinnedGroupView(props: { group: PinGroup; orientation: Orientation }) {
+function PinnedGroupView(props: { group: PinGroup; orientation: Orientation; quiet?: boolean; tree?: PinnedTree }) {
   const pins = usePins()
   const language = useLanguage()
   const [menu, setMenu] = createStore({ open: false })
@@ -488,7 +530,9 @@ function PinnedGroupView(props: { group: PinGroup; orientation: Orientation }) {
         }}
       >
         <For each={pins.visible(props.group)}>
-          {(ref) => <PinnedSession pin={ref} orientation={props.orientation} grouped />}
+          {(ref) => (
+            <PinnedSession pin={ref} orientation={props.orientation} quiet={props.quiet} tree={props.tree} grouped />
+          )}
         </For>
       </div>
     </div>
@@ -544,9 +588,16 @@ export function GroupSquare(props: { color: TabGroupColor }) {
   return <span data-slot="pinned-group-rect" data-group-color={props.color} aria-hidden="true" />
 }
 
-export function PinnedSession(props: { pin: PinRef; orientation: Orientation; grouped?: boolean }) {
+export function PinnedSession(props: {
+  pin: PinRef
+  orientation: Orientation
+  grouped?: boolean
+  quiet?: boolean
+  tree?: PinnedTree
+}) {
   const pins = usePins()
   const language = useLanguage()
+  const dialog = useDialog()
   const server = () => ServerConnection.Key.make(props.pin.server)
   const key = () => pins.keyOf(props.pin)
   const session = () => pins.session(props.pin)
@@ -584,8 +635,53 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
 
   const exportTarget = () => ({ server: server(), sessionID: props.pin.sessionId })
 
+  // A quiet row stays pinned when its tab closes, so without a tab it has nothing to close.
+  const close = () => {
+    if (!props.quiet) return () => pins.close(props.pin)
+
+    return pins.hasTab(props.pin) ? () => pins.closeTab(props.pin) : undefined
+  }
+
+  // The pin goes with its session: `prunePins` drops it once the session is gone.
+  const remove = () => {
+    const ctx = global.serverCtx(server())
+    const value = session()
+
+    if (!ctx || !value) return
+    const ids = sessionTreeIDs(ctx.data.session.list(), value.id)
+
+    void ctx.data.session
+      .remove(value.id)
+      .then(() => notifySessionTabsRemoved({ server: server(), directory: value.location.directory, sessionIDs: ids }))
+      .catch((cause) =>
+        showToast({
+          title: language.t("session.delete.failed.title"),
+          description: errorMessage(cause, language.t("session.delete.failed.title")),
+        }),
+      )
+  }
+
+  const confirmRemove = () =>
+    dialog.show(() => (
+      <DeleteSessionDialog
+        title={sessionTabTitle(session()?.title, language.t("session.tab.session"))}
+        onConfirm={remove}
+      />
+    ))
+
+  const active = () => pins.isCurrent(props.pin) && (props.tree?.highlightActive() ?? true)
+  const footer = createMemo(() => props.tree?.footer(props.pin))
+
   const menu = (rename: () => void): JSX.Element => (
     <>
+      <Show when={props.tree?.menuItems(props.pin)}>
+        {(items) => (
+          <>
+            {items()}
+            <Menu.Separator />
+          </>
+        )}
+      </Show>
       <Menu.Item disabled={titleRegenerator.regenerating(exportTarget())} onSelect={rename}>
         {language.t("common.rename")}
       </Menu.Item>
@@ -606,7 +702,12 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
         {language.t("common.export")}…
       </Menu.Item>
       <Menu.Separator />
-      <Menu.Item onSelect={() => pins.close(props.pin)}>{language.t("common.closeTab")}</Menu.Item>
+      <Show when={close()}>
+        {(run) => <Menu.Item onSelect={() => run()()}>{language.t("common.closeTab")}</Menu.Item>}
+      </Show>
+      <Menu.Item disabled={!session()} onSelect={confirmRemove}>
+        {language.t("common.delete")}…
+      </Menu.Item>
     </>
   )
 
@@ -615,9 +716,13 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
       data-titlebar-tab-slot
       data-pinned-slot
       data-orientation={props.orientation}
-      data-active={pins.isCurrent(props.pin)}
+      data-active={active()}
       class="relative flex shrink-0"
-      classList={{ "w-7": props.orientation === "horizontal", "w-full": props.orientation === "vertical" }}
+      classList={{
+        "w-7": props.orientation === "horizontal",
+        "w-full": props.orientation === "vertical",
+        "flex-col": !!footer(),
+      }}
     >
       <TabNavItem
         href={tabHref({ type: "session", server: server(), sessionId: props.pin.sessionId })}
@@ -629,13 +734,29 @@ export function PinnedSession(props: { pin: PinRef; orientation: Orientation; gr
         attention={status.attention()}
         loading={status.loading()}
         shortcut={shortcut()}
-        onNavigate={() => pins.open(props.pin)}
-        onMiddleClick={() => pins.close(props.pin)}
-        active={pins.isCurrent(props.pin)}
+        onNavigate={() => (props.tree ? props.tree.open(props.pin) : pins.open(props.pin))}
+        onMiddleClick={close()}
+        onDelete={confirmRemove}
+        hideAvatar={props.quiet}
+        active={active()}
         orientation={props.orientation}
+        menuItems={() => props.tree?.menuItems(props.pin)}
         menu={menu}
       />
+      {footer()}
     </div>
+  )
+}
+
+/** Pins the session, or unpins it. */
+export function PinToggleItem(props: { pin: PinRef }) {
+  const pins = usePins()
+  const language = useLanguage()
+
+  return (
+    <Menu.Item onSelect={() => (pins.pinned(props.pin) ? pins.unpin(props.pin) : pins.pin(props.pin))}>
+      {language.t(pins.pinned(props.pin) ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
+    </Menu.Item>
   )
 }
 
@@ -648,9 +769,7 @@ export function PinMenuItems(props: { pin: PinRef }) {
 
   return (
     <>
-      <Menu.Item onSelect={() => (pins.pinned(props.pin) ? pins.unpin(props.pin) : pins.pin(props.pin))}>
-        {language.t(pins.pinned(props.pin) ? "sidebar.recent.unpin" : "sidebar.recent.pin")}
-      </Menu.Item>
+      <PinToggleItem pin={props.pin} />
       {/* New navigation groups sessions in `navigation.groups`, not in pin folders. */}
       <Show when={!settings.general.newNavigation()}>
         <Menu.Sub gutter={4} overflowPadding={16} overlap>

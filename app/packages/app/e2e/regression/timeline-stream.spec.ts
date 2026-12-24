@@ -1181,6 +1181,16 @@ test.describe("background work", () => {
     await expect(row).toContainText("Running")
     await expect(panel).toHaveCount(0)
 
+    // A pinned session takes its subagents along to its own section.
+    await sidebar.locator("[data-titlebar-tab-slot]").first().hover()
+    await sidebar.getByRole("button", { name: "More options", exact: true }).first().click()
+    await page.getByRole("menuitem", { name: "Pin", exact: true }).click()
+    await expect(sidebar.locator('[data-slot="sidebar-pinned"] [data-slot="sidebar-tree-row"]')).toContainText(
+      "Running",
+    )
+    await expect(row).toHaveCount(1)
+    await expect(panel).toHaveCount(0)
+
     // Without the side bar, the list above the composer takes over, folded to one line.
     await sidebar.getByRole("button", { name: "Toggle sidebar", exact: true }).click()
     await expect(panel).toContainText("1 running")

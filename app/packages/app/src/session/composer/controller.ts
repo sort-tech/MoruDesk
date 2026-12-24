@@ -8,6 +8,7 @@ import { useSettings } from "@/settings/model"
 import { createActiveComposerAdapter } from "./adapter"
 import { useComposerFocus } from "./focus"
 import { needsRealComposerFocus } from "./focus-machine"
+import { createPermissionReply } from "../requests/permission-reply"
 import { createSessionQueue } from "./queue"
 import { createSessionComposerRegionController } from "./session-composer-region-controller"
 
@@ -15,7 +16,7 @@ export function createSessionComposerController(input: {
   sessionID: string
   sessionKey: Accessor<string>
   controls: Accessor<ComposerControls>
-  dock: Parameters<typeof createSessionComposerRegionController>[0]
+  dock: Parameters<typeof createSessionComposerRegionController>[0] & { showRequest: () => boolean }
   takeBack: () => Promise<void>
 }) {
   const settings = useSettings()
@@ -26,7 +27,15 @@ export function createSessionComposerController(input: {
 
   const background = () => input.dock.state.background.steer(input.sessionID)
 
-  const adapter = createActiveComposerAdapter({
+  const answer = createPermissionReply({
+    requests: input.dock.state,
+    sessionID: input.sessionID,
+    working: () => adapter.working(),
+    show: input.dock.showRequest,
+    blank: () => adapter.state.current().every((part) => "content" in part && part.content.trim() === ""),
+  })
+
+  const adapter: ReturnType<typeof createActiveComposerAdapter> = createActiveComposerAdapter({
     sessionID: input.sessionID,
     sessionKey: input.sessionKey,
     controls: input.controls,
@@ -34,6 +43,7 @@ export function createSessionComposerController(input: {
     background,
     takeBack: input.takeBack,
     parentID: region.parentID,
+    answer,
     setEditor: (element) => {
       setEditor(element)
       region.setPromptRef(element)
