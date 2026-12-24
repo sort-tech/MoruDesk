@@ -42,6 +42,7 @@ export function createSessionComposerController(input: {
     submitted: region.onResponseSubmit,
     background,
     takeBack: input.takeBack,
+    parentID: region.parentID,
     answer,
     setEditor: (element) => {
       setEditor(element)
@@ -67,7 +68,8 @@ export function createSessionComposerController(input: {
   })
 
   const composer = createComposerModel(adapter, { queue })
-  const editable = createMemo(() => region.showComposer() && !region.child())
+  // MoruDesk: a subagent's composer waits for a click or a key, so Escape still leads straight back to its parent.
+  const editable = createMemo(() => region.composer() && !region.child())
   // This controller is recreated when a session becomes active, which is when its composer takes focus
   // (focus-machine.ts). It waits for the draft, the editor and any request dock or dialog to clear.
   focus.bindReal({ target: () => input.sessionID, element: editor, editable })
@@ -80,14 +82,14 @@ export function createSessionComposerController(input: {
     focus.dispatch({ type: "real.ready", target: input.sessionID, cursor })
   })
   // Requests hide the view without disposing its draft or queue edit.
-  createEffect(on(editable, () => composer.clearDrag()))
+  createEffect(on(region.composer, () => composer.clearDrag()))
 
   return {
     region,
     queue,
     composer,
     drop: {
-      active: () => editable() && composer.state.drag === "active",
+      active: () => region.composer() && composer.state.drag === "active",
       input: () => composer.model.selection.current()?.capabilities.input,
     },
   }

@@ -37,7 +37,13 @@ export type ComposerInteractionState = {
 }
 
 export type ComposerInteractionEvent =
-  | { readonly type: "input.changed"; readonly value: string; readonly persist?: boolean }
+  | {
+      readonly type: "input.changed"
+      readonly value: string
+      readonly persist?: boolean
+      /** A leading `!` or `/` is text. */
+      readonly textOnly?: boolean
+    }
   /** The draft changed outside typing (an attachment or a comment); recalled history becomes the draft. */
   | { readonly type: "draft.edited" }
   | { readonly type: "commands.open" }
@@ -135,7 +141,8 @@ export function transitionComposer(
   event: ComposerInteractionEvent,
   persisted: ComposerPersistedState,
 ): ComposerEditorTransition {
-  if (event.type === "input.changed") return inputChanged(state, event.value, event.persist !== false, persisted)
+  if (event.type === "input.changed")
+    return inputChanged(state, event.value, event.persist !== false, persisted, event.textOnly)
 
   if (event.type === "draft.edited")
     return state.popover.type === "browsing" ? changed({ ...state, popover: CLOSED }) : unchanged(state)
@@ -206,8 +213,9 @@ function inputChanged(
   value: string,
   persist: boolean,
   persisted: ComposerPersistedState,
+  textOnly = false,
 ): ComposerEditorTransition {
-  if (selectComposerMode(persisted) === "normal" && value === "!") {
+  if (!textOnly && selectComposerMode(persisted) === "normal" && value === "!") {
     return changed({ ...state, popover: CLOSED, focus: "editor" }, [SHELL, { type: "draft.setText", value: "" }])
   }
 
@@ -227,7 +235,7 @@ function inputChanged(
     ])
   }
 
-  const command = value.startsWith("/") ? value.match(/^\/(\S*)$/) : null
+  const command = !textOnly && value.startsWith("/") ? value.match(/^\/(\S*)$/) : null
 
   if (command) {
     const query = command[1] ?? ""

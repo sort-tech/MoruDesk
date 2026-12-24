@@ -33,10 +33,13 @@ import { SessionSkill } from "./skill.js"
 import { SessionSchema } from "./schema.js"
 import { SessionStore } from "./store.js"
 import { SessionSynthetic } from "./synthetic.js"
+import { SubagentUser } from "./subagent-user.js"
 
 type PromptRequest = SessionPrompt.Input & {
   id?: SessionMessage.ID
   resume?: boolean
+  /** MoruDesk: a person sent this, not a model or a plugin. Said to a subagent, its parent hears of it too. */
+  fromUser?: boolean
 }
 
 /**
@@ -151,10 +154,14 @@ export const make = Effect.fn("Session.make")(function* () {
     yield* get(sessionID)
     return yield* admission.list(sessionID)
   })
-  const cancelInbox = Effect.fn("Session.cancelInbox")(
-    (sessionID: SessionSchema.ID, inboxID: SessionMessage.ID) => mutatePending(sessionID, inboxID, admission.cancel),
-    Effect.uninterruptible,
-  )
+  const cancelInbox = Effect.fn("Session.cancelInbox")(function* (
+    sessionID: SessionSchema.ID,
+    inboxID: SessionMessage.ID,
+  ) {
+    yield* mutatePending(sessionID, inboxID, admission.cancel)
+    const session = yield* store.get(sessionID)
+    if (session) yield* SubagentUser.withdraw(admission, store, session, inboxID)
+  }, Effect.uninterruptible)
   const steerInbox = Effect.fn("Session.steerInbox")(function* (
     sessionID: SessionSchema.ID,
     inboxID: SessionMessage.ID,
@@ -173,6 +180,7 @@ export const make = Effect.fn("Session.make")(function* () {
           const session = yield* get(sessionID)
           yield* requireOpen(session)
           const messageID = input.id ?? SessionMessage.ID.create()
+          const direct = input.fromUser === true && SubagentUser.reports(session)
           const admitted = yield* Effect.gen(function* () {
             const existing = yield* admission.reconcile({
               id: messageID,
@@ -184,14 +192,28 @@ export const make = Effect.fn("Session.make")(function* () {
             // Preparation, the staged revert commit and admission share one acquisition of the session's location
             // services, so projections see its config whoever called prompt.
             return yield* Effect.gen(function* () {
-              const item = yield* restore(SessionPrompt.prepare({ session, messageID, input }))
+              const item = yield* restore(
+                SessionPrompt.prepare({
+                  session,
+                  messageID,
+                  input: direct ? { ...input, metadata: { ...input.metadata, direct: true } } : input,
+                }),
+              )
               // Commit a staged revert only after preparation succeeds, before admitting new work.
               if (session.revert) yield* SessionRevert.commit(bus, session)
-              return yield* admission.admit({
+              const admitted = yield* admission.admit({
                 id: messageID,
                 sessionID: session.id,
                 item,
               })
+              // Before the wake, so the parent hears it ahead of what the subagent answers.
+              if (direct)
+                yield* SubagentUser.relay(admission, store, session, {
+                  text: item.payload.text,
+                  files: item.payload.files?.flatMap((file) => (file.name ? [file.name] : [])),
+                  promptID: messageID,
+                })
+              return admitted
             }).pipe(
               instances.provide(session),
               Effect.provideService(Database.Service, database),
@@ -311,8 +333,16 @@ export const make = Effect.fn("Session.make")(function* () {
   const admitSynthetic = SessionSynthetic.make(store, admission, execution.wake)
   const synthetic = (sessionID: SessionSchema.ID, input: Omit<Parameters<typeof admitSynthetic>[0], "sessionID">) =>
     admitSynthetic({ ...input, sessionID })
+  const relayDecline = Effect.fn("Session.relayDecline")(function* (
+    sessionID: SessionSchema.ID,
+    input: { readonly request: string; readonly reason: string },
+  ) {
+    const session = yield* store.get(sessionID)
+    if (!session || !SubagentUser.reports(session)) return
+    yield* SubagentUser.relay(admission, store, session, { text: input.reason, declined: input.request })
+  }, Effect.uninterruptible)
   const interrupt = Effect.fn("Session.interrupt")(
-    (sessionID: SessionSchema.ID, options?: { readonly resume?: boolean }) =>
+    (sessionID: SessionSchema.ID, options?: Parameters<SessionExecution.Interface["interrupt"]>[1]) =>
       Effect.uninterruptible(execution.interrupt(sessionID, options)),
   )
   const stage = Effect.fn("Session.revert.stage")(function* (
@@ -369,6 +399,7 @@ export const make = Effect.fn("Session.make")(function* () {
     wait,
     resume,
     interrupt,
+    relayDecline,
     cancelInbox,
     steerInbox,
     queueInbox,

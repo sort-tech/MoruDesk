@@ -117,6 +117,7 @@ export const layer = (options?: Options) =>
       const execution = yield* SessionExecution.Service
       const bus = yield* Bus.Service
       const jobs = yield* Job.Service
+      const subagents = yield* SubagentJob.Service
       const sessions = yield* Session.Service
       const instances = yield* Instance.Service
       const snapshots = yield* CodeModeSnapshots.Service
@@ -228,11 +229,13 @@ export const layer = (options?: Options) =>
         /** A Code Mode interruption notice wakes its idle owner, which has no execution left to report it. */
         notice?: { readonly notices: Notices; readonly resume: boolean },
       ) {
+        const message = restartMessage(background, recovery)
         const delivered = yield* (notice?.notices ?? sessions)
           .synthetic({
             id: background.notificationID,
             sessionID: recovery.sessionID,
-            ...restartMessage(background, recovery),
+            ...message,
+            ...(recovery.byUser ? { metadata: { ...message.metadata, direct: true } } : {}),
             // Restart notices must not revive idle owners of long-lived background tools.
             // Interrupted executions resume separately after their notices are admitted.
             resume: notice?.resume ?? false,
@@ -983,6 +986,7 @@ export const layer = (options?: Options) =>
         background: Job.Background,
         recovery: Extract<Job.Recovery, { kind: "subagent" }>,
         notices: Notices,
+        waits: boolean,
       ): Effect.fn.Return<boolean> {
         const child = yield* store.get(recovery.childSessionID)
         if (!child || child.parentID !== recovery.parentSessionID || !(yield* store.get(recovery.parentSessionID))) {
@@ -997,6 +1001,8 @@ export const layer = (options?: Options) =>
         }
 
         if (yield* execution.isActive(recovery.childSessionID)) return false
+        // MoruDesk: one that waited for its turn, or for its own subagents, had no turn to continue.
+        if (waits) return true
         // prepareResume publishes Execution.Failed directly on the bus outside the
         // coordinator, so the settle hook never reports an exhausted child.
         if (!(yield* prepareResume(recovery.childSessionID))) {
@@ -1089,6 +1095,25 @@ export const layer = (options?: Options) =>
             ),
           )
           yield* store.releaseOrphanedChildClaims()
+          // MoruDesk: running children without a claim were not in a turn. They waited for their own subagents, or for
+          // their turn to start, in which case nothing was said to them yet.
+          const claimed = new Set(yield* store.listSuspended())
+          const held = new Set<SessionSchema.ID>()
+          const queued = new Set<SessionSchema.ID>()
+          for (const sessionID of children) {
+            if (claimed.has(sessionID) || active.has(sessionID)) continue
+            const below = yield* Effect.filter(pending, ({ recovery }) =>
+              recovery.kind === "subagent" && recovery.parentSessionID === sessionID
+                ? store.get(recovery.childSessionID).pipe(Effect.map((child) => child !== undefined))
+                : Effect.succeed(false),
+            )
+            if (below.length > 0) held.add(sessionID)
+            if (below.length > 0) continue
+            const first = yield* store
+              .messages({ sessionID, order: "asc", limit: 20 })
+              .pipe(Effect.orElseSucceed(() => []))
+            if (!first.some((message) => message.type === "user" || message.type === "assistant")) queued.add(sessionID)
+          }
           // Job.cancel persists the cancellation before interrupting the execution. A crash
           // in between leaves its claim behind. Settlement writes an error to the
           // outbox atomically with release; such an older report can coexist with a new claim.
@@ -1102,7 +1127,8 @@ export const layer = (options?: Options) =>
           // are left out: their calls are cleaned below, never resumed.
           const suspended = new Set(
             [...(yield* store.listSuspended()), ...children].filter(
-              (sessionID) => !active.has(sessionID) && !deadSessions.has(sessionID),
+              // A report from below wakes a child that waited for it.
+              (sessionID) => !active.has(sessionID) && !deadSessions.has(sessionID) && !held.has(sessionID),
             ),
           )
           const state = { defer: true }
@@ -1359,7 +1385,8 @@ export const layer = (options?: Options) =>
             Effect.fnUntraced(function* (background) {
               const recovery = background.recovery
               if (recovery.kind !== "subagent" || !(yield* recoverable(background))) return
-              if (yield* recoverSubagent(background, recovery, notices)) resumable.push({ background, recovery })
+              const waits = held.has(recovery.childSessionID) || queued.has(recovery.childSessionID)
+              if (yield* recoverSubagent(background, recovery, notices, waits)) resumable.push({ background, recovery })
             }),
             { discard: true },
           )
@@ -1399,11 +1426,17 @@ export const layer = (options?: Options) =>
           // restart budget must already be charged. SessionExecution's settle hook owns the
           // report, so no jobs.wait observer is needed.
           yield* Effect.forEach(
-            resumable,
+            // MoruDesk: the ones that worked go on, and the ones that waited keep their order behind them.
+            resumable.toSorted(
+              (a, b) => Number(queued.has(a.recovery.childSessionID)) - Number(queued.has(b.recovery.childSessionID)),
+            ),
             Effect.fnUntraced(function* ({ background, recovery }) {
-              yield* SubagentJob.start(jobs, execution, recovery, {
+              const waited = queued.has(recovery.childSessionID)
+              yield* subagents.start(recovery, {
                 notificationID: background.notificationID,
-                continued: true,
+                continued: !waited,
+                queue: waited,
+                held: held.has(recovery.childSessionID),
               })
               suspended.delete(recovery.childSessionID)
             }),
@@ -1420,6 +1453,7 @@ export const node = makeGlobalNode({
   deps: [
     SessionStore.node,
     SessionExecution.node,
+    SubagentJob.node,
     Bus.node,
     CodeModeRepl.node,
     Job.node,

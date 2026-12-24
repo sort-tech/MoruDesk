@@ -336,7 +336,7 @@ for (const [locale, dict] of [
         { id: childID, parentID: id, title: "Inspect capsule" },
       ],
       sessionStatus: { [id]: { type: "busy" }, [childID]: { type: "busy" } },
-      seed: { locale },
+      seed: { locale, tabs: [id] },
       pageMessages: () => ({
         items: [
           { id: "msg_activity_user", type: "user", text: "Inspect the activity capsule", time: { created: 1 } },
@@ -389,7 +389,10 @@ for (const [locale, dict] of [
     })
     const capsule = page.locator('[data-slot="session-activity-chip"]')
     const panel = page.locator('[data-slot="session-activity-panel"]')
+    // The side bar lists subagents whatever this setting says.
+    const subagent = page.locator('[data-slot="sidebar-tree-row"]').filter({ hasText: "Inspect capsule" })
     await expect(capsule).toBeVisible()
+    await expect(subagent).toBeVisible()
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr")
 
     for (const value of ["Center", "Hidden", "Left", "Right"] as const) {
@@ -407,6 +410,7 @@ for (const [locale, dict] of [
       if (value === "Hidden") {
         await expect(capsule).toHaveCount(0)
         await expect(panel).toHaveCount(0)
+        await expect(subagent).toBeVisible()
         continue
       }
 
@@ -428,7 +432,7 @@ for (const [locale, dict] of [
         })
         .toBeLessThan(1)
       await capsule.click()
-      await expect(panel.getByRole("menuitem")).toHaveCount(2)
+      await expect(panel.getByRole("menuitem")).toHaveCount(1)
       await expect
         .poll(async () => {
           const anchor = await capsule.boundingBox()
@@ -2414,9 +2418,7 @@ test("providers: a disconnect that finds no stored credentials keeps the provide
 })
 
 // Console sends a workspace without balance or invoicing its priced `opencode` models disabled, so only free ones list.
-for (const models of [
-  { paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } },
-]) {
+for (const models of [{ paid: { id: "paid", name: "Paid Model", cost: { input: 3 }, limit: { context: 200_000 } } }]) {
   const name = Object.values(models)[0].name
 
   test(`providers: a Console sign-in without Go or workspace connections lists ${name} at once`, async ({

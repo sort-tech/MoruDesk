@@ -179,7 +179,8 @@ function ComposerFooter(props: { model: ComposerModel; readOnly?: boolean; loadi
   createEffect(() => {
     const control = view.variant
 
-    if (control && control.current() === "default" && hasMedium(control)) untrack(() => control.onSelect("medium"))
+    if (!props.model.subagent && control && control.current() === "default" && hasMedium(control))
+      untrack(() => control.onSelect("medium"))
   })
 
   const effort = (control: ComposerSelectControl): ComposerSelectControl => ({
@@ -248,7 +249,7 @@ function ComposerFooter(props: { model: ComposerModel; readOnly?: boolean; loadi
   })
 
   return (
-    <Show when={!props.readOnly}>
+    <Show when={!props.readOnly && !props.model.subagent}>
       <div data-slot="multicode-composer-footer" class="flex min-w-0 items-center gap-0.5 px-1">
         <div class="flex-1" />
         <Show when={!props.loading}>

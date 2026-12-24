@@ -968,6 +968,9 @@ test("recovers a running child session's permission on load and across reconnect
   await expect(permission).toBeVisible()
   await expect(permission.getByText("git push origin first")).toBeVisible()
   await expect(composer).toBeVisible()
+  // The card in the parent names the subagent that asks.
+  await expect(permission).toContainText("Asked by the subagent “Running child”")
+  await expect(permission.getByRole("button", { name: "Open", exact: true })).toBeVisible()
 
   // Resolved while offline and the child finished: reconnect must clear the cached request.
   childPermissions.length = 0

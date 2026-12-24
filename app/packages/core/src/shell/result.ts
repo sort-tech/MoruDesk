@@ -83,6 +83,7 @@ export function notification(input: {
   state: "completed" | "cancelled" | "error"
   text: string
   output?: Output
+  byUser?: boolean
 }) {
   return {
     text: BackgroundResult.render(
@@ -94,6 +95,7 @@ export function notification(input: {
       shellID: input.shellID,
       ...(input.jobID !== undefined ? { jobID: input.jobID } : {}),
       state: input.state,
+      ...(input.byUser ? { direct: true } : {}),
       ...(input.output ? metadata(input.output) : {}),
     },
   }
@@ -111,7 +113,9 @@ export function userNotification(result: Result) {
     shellID: result.info.id,
     command: result.info.command,
     state: result.info.status === "killed" ? "cancelled" : "completed",
-    text: [captured.output || noOutput(captured.exit), status].filter((item) => item !== undefined && item !== "").join("\n\n"),
+    text: [captured.output || noOutput(captured.exit), status]
+      .filter((item) => item !== undefined && item !== "")
+      .join("\n\n"),
     output: captured,
   })
   return { ...message, text: `The following shell command was executed by the user:\n${message.text}` }

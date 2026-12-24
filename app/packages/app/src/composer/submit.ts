@@ -657,6 +657,9 @@ function handoffMessage(
 }
 
 function currentSelection(input: ComposerSubmitInput): ComposerSelection | undefined {
+  const fixed = input.adapter.kind === "active-session" ? input.adapter.subagent?.selection() : undefined
+
+  if (fixed) return fixed
   const controls = input.adapter.controls()
   const model = controls.model.selection.current()
   const agent = controls.agents.current
@@ -914,6 +917,8 @@ async function applySelection(
   track?: ModelSelection["trackSessionCommit"],
   beforeModel?: () => Promise<void>,
 ) {
+  if (session.subagent) return beforeModel?.()
+
   const cancel = track?.(session.id, selection)
 
   try {

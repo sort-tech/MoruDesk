@@ -50,12 +50,14 @@ export function sessionTreeIDs(session: SessionInfo[], sessionID?: string) {
   return ids
 }
 
-// Only a running Session can hold a pending permission or form, and events keep loaded requests current, so idle
+// Only a running Session, or one with work in the background, can hold a pending permission or form, and events keep loaded requests current, so idle
 // subagents are never read. One that still has cached requests is read too, so a reconnect clears requests answered
 // while the client was offline.
 export function sessionMayHoldRequests(data: Data, sessionID: string) {
   return (
     data.session.status(sessionID) === "running" ||
+    // MoruDesk: a command that waits long for approval moves to the background, and its session goes idle meanwhile.
+    data.job.list().some((job) => job.sessionID === sessionID) ||
     !!data.session.permission.list(sessionID)?.length ||
     !!data.session.form.list(sessionID)?.length
   )

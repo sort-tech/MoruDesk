@@ -69,6 +69,8 @@ export type ComposerQueue = {
 
 export type ComposerSession = {
   id: string
+  /** MoruDesk: a subagent's session, whose agent and model a send leaves alone. */
+  subagent?: boolean
   directory: string
   // The timeline's optimistic prompt: shown on `set` (or `hold` while the send waits for the Location's agents and models),
   // held after `settle` until its admission echo, removed on `clear`.
@@ -135,6 +137,11 @@ type ComposerAdapterBase = {
 
 export type ActiveComposerAdapter = ComposerAdapterBase & {
   kind: "active-session"
+  /**
+   * MoruDesk: set for a subagent's session. It keeps the agent and model its parent gave it: sending with the
+   * composer's own choice would turn a read-only agent into one that may edit.
+   */
+  readonly subagent?: { selection: Accessor<ComposerSelection | undefined> }
   session: () => ComposerSession
   interrupt: () => Promise<void>
   setEditor: (element: HTMLDivElement) => void

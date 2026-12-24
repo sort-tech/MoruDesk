@@ -133,15 +133,22 @@ describe("Agent", () => {
         Agent.Info.default(id).permissions,
       )
       expect(
-        Permission.evaluate("external_directory", path.join(Global.Path.data, "shell", "*", "*"), info?.permissions ?? [])
-          .effect,
+        Permission.evaluate(
+          "external_directory",
+          path.join(Global.Path.data, "shell", "*", "*"),
+          info?.permissions ?? [],
+        ).effect,
       ).toBe("allow")
       expect(
-        Permission.evaluate("external_directory", path.join(Global.Path.data, "tool-output", "*"), info?.permissions ?? [])
-          .effect,
+        Permission.evaluate(
+          "external_directory",
+          path.join(Global.Path.data, "tool-output", "*"),
+          info?.permissions ?? [],
+        ).effect,
       ).toBe("allow")
       expect(
-        Permission.evaluate("external_directory", path.join(Global.Path.config, "skills", "*"), info?.permissions ?? []).effect,
+        Permission.evaluate("external_directory", path.join(Global.Path.config, "skills", "*"), info?.permissions ?? [])
+          .effect,
       ).toBe("allow")
       expect(
         Permission.evaluate("external_directory", path.join(Global.Path.tmp, "*"), info?.permissions ?? []).effect,
@@ -185,8 +192,12 @@ describe("Agent", () => {
       expect(
         Permission.evaluate("external_directory", path.join(Global.Path.data, "tool-output", "*"), permissions).effect,
       ).toBe("allow")
-      expect(Permission.evaluate("external_directory", path.join(Global.Path.config, "skills", "*"), permissions).effect).toBe("allow")
-      expect(Permission.evaluate("external_directory", path.join(Global.Path.tmp, "*"), permissions).effect).toBe("allow")
+      expect(
+        Permission.evaluate("external_directory", path.join(Global.Path.config, "skills", "*"), permissions).effect,
+      ).toBe("allow")
+      expect(Permission.evaluate("external_directory", path.join(Global.Path.tmp, "*"), permissions).effect).toBe(
+        "allow",
+      )
       expect(Permission.evaluate("external_directory", "/outside/*", permissions).effect).toBe("ask")
       expect(Permission.evaluate("edit", "src/index.ts", permissions).effect).toBe("ask")
       expect(Permission.evaluate("shell", "ls", permissions).effect).toBe("ask")
@@ -216,8 +227,11 @@ describe("Agent", () => {
       expect(Permission.evaluate("read", "src/index.ts", explore?.permissions ?? []).effect).toBe("allow")
       expect(Permission.evaluate("external_directory", "/outside/*", explore?.permissions ?? []).effect).toBe("ask")
       expect(
-        Permission.evaluate("external_directory", path.join(Global.Path.config, "skills", "*"), explore?.permissions ?? [])
-          .effect,
+        Permission.evaluate(
+          "external_directory",
+          path.join(Global.Path.config, "skills", "*"),
+          explore?.permissions ?? [],
+        ).effect,
       ).toBe("allow")
       for (const item of agents) {
         expect(item.permissions.some((rule) => rule.action === "bash" && rule.effect !== "deny")).toBe(false)
@@ -225,7 +239,7 @@ describe("Agent", () => {
     }),
   )
 
-  it.effect("denies the subagent tool for built-in subagents", () =>
+  it.effect("lets only the general built-in subagent start its own", () =>
     Effect.gen(function* () {
       const agent = yield* Agent.Service
       yield* AgentPlugin.Plugin.effect(
@@ -239,8 +253,10 @@ describe("Agent", () => {
           const info = yield* agent.get(Agent.ID.make(id))
           if (!info) throw new Error(`expected built-in agent: ${id}`)
           expect(info.mode).toBe("subagent")
-          expect(info.permissions).toContainEqual({ action: "subagent", resource: "*", effect: "deny" })
-          expect(Permission.evaluate("subagent", "*", info.permissions).effect).toBe("deny")
+          // MoruDesk: explore only reads, so it may not start one that writes.
+          const effect = id === "general" ? "allow" : "deny"
+          expect(info.permissions).toContainEqual({ action: "subagent", resource: "*", effect })
+          expect(Permission.evaluate("subagent", "*", info.permissions).effect).toBe(effect)
         }),
       )
     }),

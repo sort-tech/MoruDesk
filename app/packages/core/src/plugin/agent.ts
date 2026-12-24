@@ -67,7 +67,8 @@ export const Plugin = define({
         item.mode = "subagent"
         item.permissions.push(
           { action: "question", resource: "*", effect: "deny" },
-          { action: "subagent", resource: "*", effect: "deny" },
+          // MoruDesk: a subagent may start its own only when a rule names it. See tool/plugin/subagent.ts.
+          { action: "subagent", resource: "*", effect: "allow" },
         )
       })
 

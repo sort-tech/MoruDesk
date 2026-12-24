@@ -23,6 +23,9 @@ export const makeJob = Effect.gen(function* () {
       }
     }),
     cancel: Effect.fn("JobHandler.cancel")(function* (id: string) {
+      // MoruDesk: a subagent's job has its session's ID. Its parent is told that a person stopped it.
+      const sessionID = (yield* jobs.get(id))?.type === "subagent" ? Session.ID.make(id) : undefined
+      if (sessionID) yield* sessions.interrupt(sessionID, { byUser: true })
       yield* jobs.cancel(id)
     }),
   }

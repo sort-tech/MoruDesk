@@ -385,7 +385,8 @@ function SessionScreenContent(props: {
                       <SessionPermissionCard
                         request={request()}
                         responding={composer.requests.permissionResponding()}
-                        answerable={!source.data.parentID() && !composer.requests.blocked()}
+                        answerable={!!composer.active()?.region.composer()}
+                        requester={composer.requester()}
                         onDecide={(response) => {
                           timeline.actions.resume()
                           composer.requests.decide(response)

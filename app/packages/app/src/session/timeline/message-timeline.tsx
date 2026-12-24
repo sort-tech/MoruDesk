@@ -31,6 +31,7 @@ import { createSelectedEffect } from "./selected-effect"
 import { containsDirectory } from "@opencode/util/path"
 import { isWorkspaceDirectory } from "@/workspaces/paths"
 import { parseCommentNote, readPromptPresentation } from "@/composer/comment-note"
+import { readMessageSender } from "@/composer/message-sender"
 import { parseMultiCodeCommand } from "./multicode-command"
 import { parseVoiceDelegation } from "./voice-delegation"
 import { useCommand } from "@/shell/commands/command"
@@ -45,6 +46,7 @@ import {
 import { SessionHeaderSpacer } from "@/session/header/session-header"
 import { SessionHeaderGap } from "@/session/header/drag-area"
 import { SessionWorkingIndicator } from "@/session/header/session-working-indicator"
+import { subagentTitle } from "@/session/subagent-status"
 import type { BlockingTask } from "@/session/requests/background"
 
 type SessionBackground = {
@@ -370,12 +372,21 @@ function MessageTimelineView(
 
   const settings = useSettings()
 
+  // MoruDesk: a subagent's own subagent names it; the main session is just called that.
+  const fromParent = createMemo(() => {
+    const id = parentID()
+    const title = id ? subagentTitle(data.session.get(id)) : undefined
+
+    return title ? language.t("multicode.subagent.fromNamed", { title }) : language.t("multicode.subagent.fromParent")
+  })
+
   const rowInput = {
     foldUserMessages: settings.general.foldUserMessages,
     sessionID: () => sessionID()!,
     status: sessionStatus,
     projection,
     presentation: (message: SessionMessageUser) => {
+      const sender = readMessageSender(message.metadata)
       const value = readPromptPresentation(message.metadata)
       const parsed = value ? undefined : parseCommentNote(message.text)
       const voice = parseVoiceDelegation(value?.displayText ?? message.text)
@@ -387,6 +398,11 @@ function MessageTimelineView(
         comments: value?.comments ?? (parsed ? [parsed] : []),
         references: value?.attachments,
         voice: !!voice,
+        sender:
+          sender &&
+          (sender.source === "parent"
+            ? fromParent()
+            : language.t("multicode.subagent.toldDirectly", { title: sender.title })),
       }
     },
     actions: props.actions,

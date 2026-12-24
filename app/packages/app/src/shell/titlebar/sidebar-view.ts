@@ -19,6 +19,10 @@ export type SidebarViewState = {
   show: SidebarShow
   filters: SidebarFilters
   collapsed: Record<string, boolean>
+  /** MoruDesk: sessions whose subagents are unfolded, by row key. */
+  unfolded: Record<string, boolean | undefined>
+  /** MoruDesk: sessions that list all their subagents rather than the newest few, by row key. */
+  full: Record<string, boolean | undefined>
 }
 
 export type SidebarRow = {
@@ -30,6 +34,8 @@ export type SidebarRow = {
   active: boolean
   /** The row key of the parent session, for subagent rows. */
   parentKey: string | undefined
+  /** MoruDesk: a subagent that lists however many there are: one at work, or on the way to the open one. */
+  keep: boolean
   status: SidebarStatus
   updated: number
   created: number
@@ -54,9 +60,19 @@ export type SidebarGroup<R extends SidebarRow> = {
   children: SidebarGroup<R>[] | undefined
 }
 
+/** MoruDesk: a View all row for a session, after the last row shown below it. */
+export type SidebarMore = { parentKey: string; count: number; depth: number }
+
 export type SidebarView<R extends SidebarRow> = {
   groups: SidebarGroup<R>[]
+  /** MoruDesk: every listed session with subagents, by row key. */
+  trees: ReadonlyMap<string, { unfolded: boolean }>
+  /** MoruDesk: View all rows, by the key of the row they follow. */
+  more: ReadonlyMap<string, SidebarMore[]>
 }
+
+/** MoruDesk: how many subagents a session lists before View all, not counting those that always show. */
+export const SIDEBAR_SUBAGENT_LIMIT = 5
 
 export const SIDEBAR_STATUSES: readonly SidebarStatus[] = ["running", "input", "unread", "failed", "idle"]
 
@@ -81,12 +97,38 @@ export function sidebarView<R extends SidebarRow>(rows: readonly R[], state: Sid
     .filter((row) => row.parentKey === undefined || !keys.has(row.parentKey))
     .toSorted((a, b) => Number(b.open) - Number(a.open) || compare(a, b) || byKey(a, b))
 
-  const withChildren = (row: R): R[] => [
-    row,
-    ...(children.get(row.key) ?? []).toSorted((a, b) => b.updated - a.updated || byKey(a, b)).flatMap(withChildren),
-  ]
+  const trees = new Map<string, { unfolded: boolean }>()
+  const more = new Map<string, SidebarMore[]>()
 
-  return { groups: buildGroups(top, withChildren, state) }
+  const withChildren = (row: R, depth = 0): R[] => {
+    // MoruDesk: in the order they were made, so none moves while it works. Newer session IDs sort first.
+    const all = (children.get(row.key) ?? []).toSorted((a, b) => a.created - b.created || byKey(b, a))
+
+    if (all.length === 0) return [row]
+    const unfolded = !!state.unfolded[row.key]
+    trees.set(row.key, { unfolded })
+
+    if (!unfolded) return [row]
+    const listed = state.full[row.key] ? all : newest(all)
+    const below = listed.flatMap((child) => withChildren(child, depth + 1))
+    const last = below.at(-1)
+
+    if (last && listed.length < all.length)
+      more.set(last.key, [...(more.get(last.key) ?? []), { parentKey: row.key, count: all.length, depth: depth + 1 }])
+
+    return [row, ...below]
+  }
+
+  return { groups: buildGroups(top, withChildren, state), trees, more }
+}
+
+/** The newest `SIDEBAR_SUBAGENT_LIMIT`, and any that must show, in their order. */
+function newest<R extends SidebarRow>(rows: R[]) {
+  const kept = rows.filter((row) => row.keep).length
+  const others = rows.filter((row) => !row.keep)
+  const rest = new Set(others.slice(Math.max(0, others.length - Math.max(0, SIDEBAR_SUBAGENT_LIMIT - kept))))
+
+  return rows.filter((row) => row.keep || rest.has(row))
 }
 
 const ATTENTION: Record<SidebarStatus, number> = { input: 0, failed: 1, unread: 2, running: 3, idle: 4 }
@@ -95,14 +137,15 @@ function keptRows<R extends SidebarRow>(rows: readonly R[], state: SidebarViewSt
   const visible = rows.filter((row) => row.active || isVisible(row, state))
   const byKey = new Map(visible.map((row) => [row.key, row]))
 
-  const attached = (row: R): boolean => {
+  const attached = (row: R, seen: ReadonlySet<string>): boolean => {
     if (row.active || row.parentKey === undefined) return true
     const parent = byKey.get(row.parentKey)
 
-    return parent !== undefined && attached(parent)
+    // Broken data can name two sessions as each other's parent.
+    return parent !== undefined && !seen.has(parent.key) && attached(parent, new Set([...seen, parent.key]))
   }
 
-  return visible.filter(attached)
+  return visible.filter((row) => attached(row, new Set([row.key])))
 }
 
 function isVisible(row: SidebarRow, state: SidebarViewState) {
@@ -195,7 +238,7 @@ function leaf<R extends SidebarRow>(
   withChildren: (row: R) => R[],
   collapsed: Record<string, boolean>,
 ): SidebarGroup<R> {
-  const rows = bucket.rows.flatMap(withChildren)
+  const rows = bucket.rows.flatMap((row) => withChildren(row))
 
   return {
     ...bucket,

@@ -103,6 +103,8 @@ export type SessionUserPresentation = {
   references?: SessionUserAttachmentReference[]
   /** A voice call's agent sent it on the user's behalf. */
   voice?: boolean
+  /** MoruDesk: a line above the message saying who sent it or to whom it was said, when that is not plain. */
+  sender?: string
 }
 
 export function createSessionTimelineRowRenderer(input: {
@@ -1227,6 +1229,7 @@ export function createSessionTimelineRowRenderer(input: {
                       comments={presentation()?.comments}
                       references={presentation()?.references}
                       voice={presentation()?.voice}
+                      sender={presentation()?.sender}
                       historicalAgent={context()?.agent ?? ""}
                       historicalModel={context()?.model ?? { id: "", providerID: "" }}
                       actions={input.actions}

@@ -18,6 +18,7 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 import { SessionSchema } from "./session/schema.js"
 import { SessionStore } from "./session/store.js"
+import { SubagentUser } from "./session/subagent-user.js"
 import { PermissionDeletion } from "./permission/deletion.js"
 import { PermissionPolicy } from "./permission/policy.js"
 import { PermissionSaved } from "./permission/saved.js"
@@ -73,6 +74,9 @@ export { Event } from "@opencode/schema/permission"
 export const Unattended = Context.Reference<Permission.Ruleset | undefined>("@opencode/Permission/Unattended", {
   defaultValue: () => undefined,
 })
+
+/** What a declined call shows as its result. */
+export const DECLINED = "The user declined this tool call"
 
 export class DeclinedError extends Schema.TaggedError<DeclinedError>()("Permission.DeclinedError", {}) {}
 
@@ -247,18 +251,24 @@ const layer = Layer.effect(
     }
 
     // MoruDesk: the latest message the user typed. A subagent's own first message is the model's, so a child asks its
-    // topmost parent.
+    // topmost parent, unless the user told the subagent something since. What the user told a subagent is not said to the
+    // parent or to another subagent, so there the parent's copy of it approves nothing.
     const typed = Effect.fnUntraced(function* (sessionID: SessionSchema.ID) {
+      const latest = (id: SessionSchema.ID) =>
+        sessions.messages({ sessionID: id, type: "user", limit: 1, order: "desc" }).pipe(
+          Effect.orElseSucceed(() => []),
+          Effect.map(([message]) => (message?.type === "user" ? message : undefined)),
+        )
+      const own = yield* latest(sessionID)
+      if (own && SubagentUser.isDirect(own.metadata)) return own.text
       let root = sessionID
       for (let depth = 0; depth < 20; depth++) {
         const parent = (yield* sessions.get(root))?.parentID
         if (!parent) break
         root = parent
       }
-      const [message] = yield* sessions
-        .messages({ sessionID: root, type: "user", limit: 1, order: "desc" })
-        .pipe(Effect.orElseSucceed(() => []))
-      return message?.type === "user" ? message.text : ""
+      const message = yield* latest(root)
+      return message && message.metadata?.source !== SubagentUser.SOURCE ? message.text : ""
     })
 
     const evaluateInput = Effect.fnUntraced(function* (input: AssertInput) {
@@ -402,6 +412,16 @@ const layer = Layer.effect(
               // WITH feedback (CorrectedError) intentionally stays typed so the leaf can turn
               // it into ToolFailure and the model continues.
               Effect.catchTag("Permission.DeclinedError", (error) => Effect.die(error)),
+              // MoruDesk: nobody can answer a stopped request, so every screen showing it closes it.
+              Effect.onInterrupt(() =>
+                pending.delete(item.request.id)
+                  ? bus.publish(Permission.Event.Replied, {
+                      sessionID: item.request.sessionID,
+                      requestID: item.request.id,
+                      reply: "reject",
+                    })
+                  : Effect.void,
+              ),
               Effect.ensuring(
                 Effect.sync(() => {
                   pending.delete(item.request.id)

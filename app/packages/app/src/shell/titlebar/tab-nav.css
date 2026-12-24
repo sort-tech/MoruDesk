@@ -492,7 +492,7 @@
 }
 
 /* Under a project header the avatar is left out, but shortcut numbers still show in its slot. */
-/* MultiCode: the empty slot takes no room either, so titles start at the row's edge; it returns while hints show. */
+/* MultiCode: the empty slot takes no room either; it returns while hints show. */
 [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
   display: none;
 }
@@ -602,4 +602,48 @@
 [data-slot="sidebar-project-row"]:has(> button:first-child:focus-visible) {
   outline: 2px solid var(--v2-border-border-focus);
   outline-offset: -2px;
+}
+
+/* MoruDesk: sessions line up with their project's name. The room before them holds the arrow that folds a session's
+   subagents, or its shortcut number while the mod key is held. */
+[data-slot="sidebar-customized"] [data-titlebar-tab][data-avatar="hidden"] [data-slot="tab-link"] {
+  padding-inline-start: 32px;
+}
+
+[data-slot="sidebar-customized"] [data-titlebar-tab][data-avatar="hidden"] [data-slot="project-avatar-slot"] {
+  position: absolute;
+  inset-inline-start: 8px;
+}
+
+[data-slot="sidebar-tree-toggle"],
+[data-slot="sidebar-tree-stop"] {
+  opacity: 0;
+}
+
+/* Folded, the arrow is the only sign of what is below. */
+[data-slot="sidebar-tree-toggle"][aria-expanded="false"],
+[data-slot="sidebar-tree-toggle"]:focus-visible,
+[data-slot="sidebar-tree-stop"]:focus-visible,
+:is([data-titlebar-tab-slot], [data-slot="sidebar-tree-row"]):hover
+  > :is([data-slot="sidebar-tree-toggle"], [data-slot="sidebar-tree-stop"]) {
+  opacity: 1;
+}
+
+[data-shortcut-hints] [data-titlebar-tab-slot] > [data-slot="sidebar-tree-toggle"] {
+  opacity: 0;
+}
+
+/* The stop button takes the place of the row's status. */
+[data-slot="sidebar-tree-row"]:has(> [data-slot="sidebar-tree-stop"]):is(
+    :hover,
+    :has(> [data-slot="sidebar-tree-stop"]:focus-visible)
+  )
+  [data-slot="project-session-status"] {
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  [data-slot="sidebar-tree-toggle"] {
+    opacity: 1;
+  }
 }

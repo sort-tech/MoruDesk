@@ -8,6 +8,7 @@ import { Workspace } from "@opencode/schema/workspace"
 import { AbsolutePath, PositiveInt, RelativePath } from "@opencode/schema/schema"
 import { Database } from "../database/database.js"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { DrivenByUser } from "./driven-by-user.js"
 import { SessionHistory } from "./history.js"
 import { MessageDecodeError } from "./error.js"
 import { SessionMessage } from "./message.js"
@@ -71,6 +72,8 @@ export interface Interface {
     readonly sessionID: Session.ID
     readonly afterSeq?: number
   }) => Effect.Effect<SessionMessage.Assistant | undefined, MessageDecodeError>
+  /** MoruDesk: whether only the user's own prompts drove a subagent since it was last idle. */
+  readonly drivenByUser: (sessionID: Session.ID) => Effect.Effect<boolean>
   readonly message: (
     messageID: SessionMessage.ID,
   ) => Effect.Effect<{ readonly sessionID: Session.ID; readonly message: SessionMessage.Info } | undefined>
@@ -248,6 +251,7 @@ const layer = Layer.effect(
           cursorSeq = rows[rows.length - 1]!.seq
         }
       }),
+      drivenByUser: (sessionID) => DrivenByUser.read(db, sessionID),
       message: Effect.fn("SessionStore.message")(function* (messageID) {
         const row = yield* messageRow(messageID)
         if (!row) return undefined

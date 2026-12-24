@@ -12,7 +12,7 @@ type SessionComposerRegionState = Pick<
 
 export type SessionComposerRegionViewController = Pick<
   SessionComposerRegionController,
-  "centered" | "onResponseSubmit" | "setDockRef" | "child" | "showComposer"
+  "centered" | "onResponseSubmit" | "setDockRef" | "child" | "composer"
 > & { state: SessionComposerRegionState }
 
 export function SessionComposerRegion(props: {
@@ -27,7 +27,7 @@ export function SessionComposerRegion(props: {
     const websearch = controller.state.websearch.request()
     const question = controller.state.questionRequest()
     const elicitation = controller.state.elicitationRequest()
-    const composer = controller.showComposer() && !controller.child() && !controller.state.blocked()
+    const composer = controller.composer()
 
     return { key: composer ? "composer" : "docks", websearch, question, elicitation, composer }
   })
@@ -47,18 +47,19 @@ export function SessionComposerRegion(props: {
         }}
       >
         <div class="relative z-[70] flex flex-col">
+          <Show when={controller.child()}>{props.subagent}</Show>
           {props.above}
           <ComposerMorph face={face()} instant={(face) => !!face.question}>
             {(current) => (
               <div class="flex flex-col">
-                <Grow when={current().websearch} fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow when={current().websearch} fade card>
                   <SessionWebSearchDock model={controller.state.websearch} onSubmit={controller.onResponseSubmit} />
                 </Grow>
-                <Grow when={current().question} instant fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow when={current().question} instant fade card>
                   {(request) => <SessionQuestionDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 
-                <Grow when={current().elicitation} fade card class={controller.child() ? "mb-2" : undefined}>
+                <Grow when={current().elicitation} fade card>
                   {(request) => <SessionElicitationDock request={request} onSubmit={controller.onResponseSubmit} />}
                 </Grow>
 
@@ -74,7 +75,6 @@ export function SessionComposerRegion(props: {
               </div>
             )}
           </ComposerMorph>
-          <Show when={controller.showComposer() && controller.child()}>{props.subagent}</Show>
         </div>
       </div>
     </div>

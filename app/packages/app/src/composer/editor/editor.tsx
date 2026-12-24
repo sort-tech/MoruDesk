@@ -527,6 +527,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
               disabled={view.draftOnly || mode() === "shell"}
               keybind={props.attachKeybind ?? ["Mod", "U"]}
               attachShortcut={props.attachShortcut ?? "Mod+U"}
+              textOnly={view.textOnly}
               onAttach={props.controller.attach}
               onCommands={props.controller.openCommands}
               onContext={props.controller.openContext}
@@ -1116,6 +1117,7 @@ function ComposerEditorAddMenu(props: {
   disabled?: boolean
   keybind?: string[]
   attachShortcut?: string
+  textOnly?: boolean
   onAttach: () => void
   onCommands: () => void
   onContext: () => void
@@ -1163,21 +1165,23 @@ function ComposerEditorAddMenu(props: {
               shortcut="@"
               onSelect={props.onContext}
             />
-            <AddMenuItem
-              icon="grid-plus"
-              label={i18n.t("ui.promptInput.commands")}
-              description={language.t("multicode.composer.add.commands")}
-              shortcut="/"
-              onSelect={props.onCommands}
-            />
-            <Menu.Separator />
-            <AddMenuItem
-              icon="terminal"
-              label={i18n.t("ui.promptInput.shell")}
-              description={language.t("multicode.composer.add.shell")}
-              shortcut="!"
-              onSelect={props.onShell}
-            />
+            <Show when={!props.textOnly}>
+              <AddMenuItem
+                icon="grid-plus"
+                label={i18n.t("ui.promptInput.commands")}
+                description={language.t("multicode.composer.add.commands")}
+                shortcut="/"
+                onSelect={props.onCommands}
+              />
+              <Menu.Separator />
+              <AddMenuItem
+                icon="terminal"
+                label={i18n.t("ui.promptInput.shell")}
+                description={language.t("multicode.composer.add.shell")}
+                shortcut="!"
+                onSelect={props.onShell}
+              />
+            </Show>
           </Menu.Content>
         </Menu.Portal>
       </Menu>
@@ -1905,7 +1909,7 @@ function ComposerEditorTouchBar(props: { controller: ComposerEditorModel; docked
               class="size-11 rounded-lg"
               icon={<span class="font-mono text-[17px] leading-5">{key.glyph}</span>}
               aria-label={i18n.t(key.label)}
-              disabled={view.draftOnly}
+              disabled={view.draftOnly || (view.textOnly && key.run !== "openContext")}
               onMouseDown={keep}
               onClick={() => props.controller[key.run]()}
             />

@@ -18,6 +18,7 @@ import { Model } from "@opencode/core/model"
 import { Provider } from "@opencode/core/provider"
 import { AbsolutePath } from "@opencode/core/schema"
 import { Agent } from "@opencode/core/agent"
+import { Instance } from "@opencode/core/instance/service"
 import { Job } from "@opencode/core/job"
 import { JobTable } from "@opencode/core/job/sql"
 import { KV } from "@opencode/core/kv"
@@ -143,6 +144,7 @@ const nodes = LayerNode.group([
   Session.node,
   SessionExecution.node,
   LocationServiceMap.node,
+  Instance.node,
   SessionStore.node,
 ])
 const replacements = [
@@ -210,7 +212,10 @@ const withSubagent = (location: Location.Ref) =>
         // The caller identity used by executeTool; subagent permission asserts against it.
         editor.update(toolIdentity.agent, (agent) => {
           agent.mode = "primary"
-          agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
+          agent.permissions.push(
+            { action: "*", resource: "*", effect: "allow" },
+            { action: "subagent", resource: "*", effect: "allow" },
+          )
         })
         editor.update(Agent.ID.make("reviewer"), (agent) => {
           agent.mode = "subagent"
@@ -345,14 +350,16 @@ describe("SubagentTool", () => {
     ),
   )
 
-  it.live("prevents subagents from launching subagents by default", () =>
+  it.live("prevents subagents from launching subagents below the third layer", () =>
     tmpdirScoped().pipe(
       Effect.flatMap((dir) =>
         Effect.gen(function* () {
           const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
           const sessions = yield* Session.Service
           const root = yield* sessions.create({ location })
-          const parent = yield* sessions.create({ parentID: root.id, title: "parent" })
+          const first = yield* sessions.create({ parentID: root.id, title: "first" })
+          const second = yield* sessions.create({ parentID: first.id, title: "second" })
+          const parent = yield* sessions.create({ parentID: second.id, title: "parent" })
           yield* withSubagent(parent.location)
           const locations = yield* LocationServiceMap.Service
           const registry = yield* Tool.Service.pipe(Effect.provide(locations.get(parent.location)))
@@ -372,7 +379,7 @@ describe("SubagentTool", () => {
             status: "error",
             error: {
               type: "tool.execution",
-              message: expect.stringContaining("Subagent depth limit reached (1)"),
+              message: expect.stringContaining("Subagent depth limit reached (3)"),
             },
           })
           expect((yield* sessions.list({ parentID: parent.id })).data).toHaveLength(0)
@@ -465,7 +472,7 @@ describe("SubagentTool", () => {
             model: childModel,
           })
           expect((yield* sessions.inbox(child.id)).find((message) => message.type === "user")?.payload.text).toBe(
-            "You are a subagent spawned by another session.\nreview this",
+            "You are a subagent spawned by another session.\nIf something you need is missing or unclear, do not guess: end your reply with the question you need answered.\nreview this",
           )
 
           const fallback = yield* executeTool(registry, {
@@ -531,7 +538,10 @@ describe("SubagentTool", () => {
             (yield* sessions.inbox(childID)).flatMap((message) =>
               message.type === "user" ? [message.payload.text] : [],
             ),
-          ).toEqual(["You are a subagent spawned by another session.\nreview this", "continue this"])
+          ).toEqual([
+            "You are a subagent spawned by another session.\nIf something you need is missing or unclear, do not guess: end your reply with the question you need answered.\nreview this",
+            "continue this",
+          ])
           expect(second).toMatchObject({
             status: "completed",
             output: { status: "running" },
@@ -1019,6 +1029,9 @@ describe("SubagentJob cancellation", () => {
         SubagentJob.layer.pipe(
           Layer.provide(Layer.succeed(SessionExecution.Service, execution)),
           Layer.provide(Layer.succeed(Job.Service, jobs)),
+          Layer.provide(Layer.succeed(SessionStore.Service, yield* SessionStore.Service)),
+          Layer.provide(Layer.succeed(Instance.Service, yield* Instance.Service)),
+          Layer.provide(Layer.succeed(Bus.Service, yield* Bus.Service)),
         ),
         scope,
       )

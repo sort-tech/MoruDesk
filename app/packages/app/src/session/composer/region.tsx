@@ -5,8 +5,8 @@ import { useDialog } from "@opencode/ui/context/dialog"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner } from "@opencode/ui/scroll-view"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useNavigate } from "@solidjs/router"
-import { Match } from "effect"
-import { createEffect, createMemo, mapArray, on, onCleanup, onMount, Show, type Accessor } from "solid-js"
+import { Match, Schema } from "effect"
+import { createEffect, createMemo, on, onCleanup, onMount, Show, type Accessor } from "solid-js"
 import { Composer } from "@/composer/composer"
 import { VoiceComposer } from "@/voice/composer"
 import { useComposerState } from "@/composer/persistence"
@@ -42,12 +42,7 @@ import { createSessionComposerController, type SessionComposerController } from 
 import { SessionQueuePanel } from "./queue-panel"
 import { SessionGoLimitTray } from "./go-limit-tray"
 import { SessionFreeLimitPanel, useFreeLimit } from "./free-limit-panel"
-import {
-  reuseActivityItems,
-  SessionActivityChips,
-  type SessionActivityItem,
-  type SessionActivityModel,
-} from "./activity-chips"
+import { reuseActivityItems, SessionActivityChips, type SessionActivityItem } from "./activity-chips"
 import { SessionComposerLane, useComposerLaneAlignment } from "./composer-lane"
 import { SessionTodoPill } from "./todo-pill"
 import { sessionTodos, todoFinished } from "./todos"
@@ -55,14 +50,19 @@ import { useOpenSessionRoute } from "../session-identity-header"
 import { resolveSessionComposerSelection } from "./selection"
 import { composerModelLabelKey, composerModelLabels, composerProviderName } from "@/composer/model-label"
 import { useProviders } from "@/providers/catalog/providers"
-import { modelIconID } from "@/providers/provider-icon"
 import { SubagentBar } from "./subagent-bar"
+import { SubagentPanel } from "./subagent-panel"
+import { subagentTitle } from "@/session/subagent-status"
+import { useSubagentStatus } from "@/session/use-subagent-status"
 import { createSessionRequestModel } from "../requests/model"
 import type { Region } from "@/runtime/plugin/panels"
 import { SessionLocationMissing } from "./location-missing"
 import { SessionPluginPills } from "./plugin-pills"
 import { createTimelineActions, type TimelineActionsView, type TimelinePendingActions } from "./timeline-actions"
 import type { MountedSession, SessionScreen } from "@opencode/plugin/gui"
+
+// MoruDesk: the marker core/src/codemode/agents.ts leaves on a script's subagent once the script is done with it.
+const isClosedAgent = Schema.is(Schema.Struct({ childID: Schema.String, closed: Schema.Literal(true) }))
 
 export function createActiveSessionRegion(input: {
   session: SessionModel
@@ -79,6 +79,7 @@ export function createActiveSessionRegion(input: {
   const local = useLocal()
   const location = useWorkspaceLocation()
   const navigate = useNavigate()
+  const openRoute = useOpenSessionRoute()
   const platform = usePlatform()
   const prompt = useComposerState()
   const explainProblem = useProblemHelp()
@@ -152,6 +153,12 @@ export function createActiveSessionRegion(input: {
     }, download)
   }
 
+  const closed = () => {
+    const marker = input.session.data.info()?.metadata?.codemodeAgent
+
+    return isClosedAgent(marker) && marker.childID === input.session.identity.params.id
+  }
+
   const openParent = () => {
     const id = input.session.data.parentID()
 
@@ -179,6 +186,38 @@ export function createActiveSessionRegion(input: {
     const path = event.composedPath()
     const target = path.find((item): item is HTMLElement => item instanceof HTMLElement)
     const active = activeElement()
+
+    // MoruDesk: in a subagent the first Escape leaves the composer and the next one goes back to the parent.
+    if (
+      promptRef &&
+      active === promptRef &&
+      event.key === "Escape" &&
+      !event.isComposing &&
+      input.session.data.isChild()
+    ) {
+      event.preventDefault()
+      promptRef.blur()
+
+      return
+    }
+
+    // MoruDesk: from the composer, Shift+Tab goes to the subagents, past whatever sits between them.
+    if (promptRef && active === promptRef && event.key === "Tab" && event.shiftKey && !event.isComposing) {
+      const panel = promptRef
+        .closest('[data-component="session-composer-dock"]')
+        ?.querySelector('[data-component="subagent-panel"]')
+
+      const stop =
+        panel?.querySelector<HTMLElement>('[data-subagent-open][tabindex="0"]') ??
+        panel?.querySelector<HTMLElement>('[data-slot="subagent-panel-toggle"]')
+
+      if (stop) {
+        event.preventDefault()
+        stop.focus()
+
+        return
+      }
+    }
 
     // As in chat apps, page keys in the composer page the conversation, even when the draft itself overflows. An open
     // suggestion popup has already claimed them, and modified page keys keep their native meaning.
@@ -238,7 +277,7 @@ export function createActiveSessionRegion(input: {
 
     if (event.key.length !== 1 || event.key === "Unidentified" || ((event.ctrlKey || event.metaKey) && !paste)) return
 
-    if (state.blocked() || input.session.data.isChild() || !promptRef) return
+    if (state.blocked() || closed() || !promptRef) return
     promptRef.focus()
     setCursorPosition(promptRef, prompt.cursor() ?? promptLength(prompt.current()))
   }
@@ -326,7 +365,7 @@ export function createActiveSessionRegion(input: {
     jumpToMessage: input.timeline.actions.jumpToMessage,
     revert,
     focusInput: () => {
-      if (promptRef && !input.session.data.isChild()) promptRef.focus()
+      if (promptRef && !closed()) promptRef.focus()
     },
     model: () => {
       const selection = controls().model.selection
@@ -347,6 +386,7 @@ export function createActiveSessionRegion(input: {
   const dock = {
     state,
     parentID: input.session.data.parentID,
+    closed,
     centered: input.screen.centered,
     // A reader far enough up to see the jump-to-latest button stays put; anyone closer is taken to the new prompt.
     onResponseSubmit: () => {
@@ -404,8 +444,8 @@ export function createActiveSessionRegion(input: {
     },
     quote: {
       source: () => prompt.capture().quoteSource,
-      // A child session has no composer to quote into, and a shell command takes no quotes.
-      available: () => !input.session.data.isChild() && prompt.capture().mode.current() !== "shell",
+      // A closed subagent has no composer to quote into, and a shell command takes no quotes.
+      available: () => !closed() && prompt.capture().mode.current() !== "shell",
       add: (text: string, source: QuoteSource, anchor?: ComposerQuoteAnchor) => {
         const item = { type: "quote" as const, text, commentID: uuid() }
         prompt.context.add(item)
@@ -443,6 +483,18 @@ export function createActiveSessionRegion(input: {
         }),
     },
     requests: state,
+    /** MoruDesk: the subagent a permission request comes from, when it is not the session on screen. */
+    requester: () => {
+      const current = input.session.identity.params.id
+      const id = state.permissionRequest()?.sessionID
+
+      if (!current || !id || id === current) return
+
+      return {
+        title: data.session.get(id)?.title || language.t("session.tab.session"),
+        open: () => openRoute(current, id),
+      }
+    },
   }
 }
 
@@ -491,49 +543,6 @@ export function ActiveSessionComposerRegion(props: {
     ),
   )
 
-  const activityModel = (sessionID: string): SessionActivityModel | undefined => {
-    const ref =
-      data.session.get(sessionID)?.model ??
-      data.session.message.list(sessionID).findLast((message) => message.type === "assistant")?.model
-
-    if (!ref) return
-    const provider = providers.all().get(ref.providerID)
-    const catalogModel = provider?.models?.[ref.id]
-    const label = modelLabels().get(composerModelLabelKey(ref.providerID, ref.id))
-
-    return {
-      providerIcon: modelIconID({ id: ref.providerID, canonical: provider?.canonical }, { id: ref.id }),
-      name: label?.model ?? catalogModel?.name ?? ref.id,
-      variant: ref.variant,
-    }
-  }
-
-  const subagentTasks = createMemo(() =>
-    props.model.region.state.background.tasks().filter((task) => task.type === "subagent"),
-  )
-
-  // The tasks are listed again on every update to the parent or to any child, so each child resolves its model in a
-  // memo of its own, which runs again only when that child's session or messages change.
-  const subagentModels = mapArray(
-    () => subagentTasks().map((task) => task.sessionID),
-    (sessionID) => createMemo(() => activityModel(sessionID)),
-  )
-
-  const subagents = createMemo<SessionActivityItem[]>((previous = []) => {
-    const models = subagentModels()
-
-    return reuseActivityItems(
-      previous,
-      subagentTasks().map((task, index) => ({
-        ...task,
-        agent: task.agent ?? data.session.get(task.sessionID)?.agent,
-        model: models[index](),
-        key: task.id,
-        target: task.id,
-      })),
-    )
-  })
-
   const shells = createMemo<SessionActivityItem[]>((previous = []) =>
     reuseActivityItems(
       previous,
@@ -549,6 +558,12 @@ export function ActiveSessionComposerRegion(props: {
       props.model.region.state.background.scripts().map((task) => ({ ...task, key: task.id, target: task.id })),
     ),
   )
+
+  const openSubagent = (sessionID: string) => {
+    const current = props.session.identity.params.id
+
+    if (current) openRoute(current, sessionID)
+  }
 
   const alignment = useComposerLaneAlignment()
   // Matches the server: the highest-priority document that sets `experimental` decides. Migrated V1 sessions keep their
@@ -573,16 +588,7 @@ export function ActiveSessionComposerRegion(props: {
   const stop = (item: SessionActivityItem) => {
     const background = props.model.region.state.background
 
-    // A subagent stops with everything its tree still runs.
     const request: Promise<unknown> = Match.value(item).pipe(
-      Match.when({ type: "subagent" }, (subagent) =>
-        Promise.all([
-          ...(data.session.status(subagent.sessionID) === "running"
-            ? [server.api.session.interrupt({ sessionID: subagent.sessionID })]
-            : []),
-          ...(subagent.jobs ?? []).map(background.cancelJob),
-        ]),
-      ),
       Match.when({ type: "script" }, (script) => background.cancelJob(script.target)),
       Match.orElse((shell) =>
         server.api.shell.remove({
@@ -642,10 +648,69 @@ export function ActiveSessionComposerRegion(props: {
     }
   }
 
-  const subagentStatus = () => {
-    if (props.session.data.working()) return "running"
+  const statusOf = useSubagentStatus()
 
-    return props.session.data.info()?.outcome
+  const subagentStatus = createMemo(() => {
+    const id = props.session.identity.sessionID()
+
+    return id ? statusOf(id) : undefined
+  })
+
+  // MoruDesk: from when it took up what it was last told, across the turns its own subagents' reports start.
+  const subagentStarted = createMemo(() => {
+    const info = props.session.data.info()
+    const messages = props.session.history.messages()
+    const told = messages.findLastIndex((message) => message.type === "user")
+    const reply = told < 0 ? undefined : messages.slice(told).find((message) => message.type === "assistant")
+
+    if (!reply) return info?.time.busy
+
+    return Math.min(reply.time.created, info?.time.busy ?? reply.time.created)
+  })
+
+  const subagentEnded = () => {
+    const status = subagentStatus()
+
+    if (status !== "succeeded" && status !== "failed" && status !== "interrupted") return
+    const time = props.session.data.info()?.time
+
+    return time?.idle ?? time?.updated
+  }
+
+  // MoruDesk: what the user and this subagent said since the parent last ran waits in the parent's inbox.
+  createEffect(() => {
+    const id = props.session.data.parentID()
+
+    if (id) void data.session.pending.sync(id).catch(() => undefined)
+  })
+
+  const waiting = () => {
+    const parent = props.session.data.parentID()
+
+    if (!parent || props.session.data.working() || data.session.status(parent) === "running") return false
+
+    return data.session.pending
+      .list(parent)
+      .some(
+        (item) =>
+          item.type === "synthetic" &&
+          item.payload.metadata?.quiet === true &&
+          item.payload.metadata.childID === props.session.identity.params.id,
+      )
+  }
+
+  const continueParent = () => {
+    const parent = props.session.data.parentID()
+
+    if (!parent) return
+    void data.session
+      .prompt({ sessionID: parent, text: language.t("multicode.subagent.continuePrompt") })
+      .then(props.model.region.openParent, (error) =>
+        showToast({
+          title: language.t("common.requestFailed"),
+          description: errorMessage(error, language.t("common.requestFailed")),
+        }),
+      )
   }
 
   const freeLimit = useFreeLimit(() => props.model.composer.model.paid)
@@ -660,34 +725,45 @@ export function ActiveSessionComposerRegion(props: {
               agent={info().agent}
               model={subagentModel()}
               status={subagentStatus()}
-              started={info().time.created}
-              ended={subagentStatus() === "running" ? undefined : (info().time.idle ?? info().time.updated)}
+              started={subagentStarted()}
+              ended={subagentEnded()}
+              parentTitle={subagentTitle(props.session.data.parent())}
               onBack={props.model.region.openParent}
+              onContinue={waiting() ? continueParent : undefined}
             />
           )}
         </Show>
       }
       above={
-        <Show when={!missing() && !props.session.data.isChild()}>
-          <SessionComposerLane>
-            <SessionActivityChips
-              subagents={subagents()}
-              shells={shells()}
-              scripts={scripts()}
-              shell={shell}
-              onOpen={(item) => {
-                const current = props.session.identity.params.id
-
-                if (current) openRoute(current, item.sessionID)
-              }}
-              onStop={stop}
-              onEmpty={props.model.region.focusPrompt}
-            />
-            <Show when={todosVisible()}>
-              <SessionTodoPill todos={todos()} />
-            </Show>
-            <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
-          </SessionComposerLane>
+        <Show when={!missing()}>
+          <Show when={!props.session.data.isChild()}>
+            <SessionComposerLane>
+              <SessionActivityChips
+                // MoruDesk: subagents have a panel of their own.
+                subagents={[]}
+                shells={shells()}
+                scripts={scripts()}
+                shell={shell}
+                onOpen={(item) => openSubagent(item.sessionID)}
+                onStop={stop}
+                onEmpty={props.model.region.focusPrompt}
+              />
+              <Show when={todosVisible()}>
+                <SessionTodoPill todos={todos()} />
+              </Show>
+              <SessionPluginPills session={props.view()} screen={props.screen} alignment={alignment} />
+            </SessionComposerLane>
+          </Show>
+          <Show when={props.session.identity.sessionID()}>
+            {(id) => (
+              <SubagentPanel
+                sessionID={id()}
+                statusOf={statusOf}
+                onOpen={openSubagent}
+                onLeave={props.model.region.focusPrompt}
+              />
+            )}
+          </Show>
           <SessionQueuePanel queue={props.model.queue} hidden={props.model.region.state.blocked()} />
           <BrowserControlTray messages={props.session.history.messages()} />
           <SessionGoLimitTray

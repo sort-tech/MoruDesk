@@ -1574,3 +1574,83 @@ describe("Session.inbox", () => {
     }),
   )
 })
+
+describe("MoruDesk: what the user tells a subagent", () => {
+  const childID = Session.ID.make("ses_prompt_child")
+  const family = (metadata?: Session.Info["metadata"]) =>
+    Effect.gen(function* () {
+      yield* setup
+      const { db } = yield* Database.Service
+      yield* db
+        .insert(SessionTable)
+        .values({
+          id: childID,
+          parent_id: sessionID,
+          project_id: Project.ID.global,
+          slug: "child",
+          directory: "/project",
+          title: "Sales survey",
+          version: "test",
+          agent: Agent.ID.make("explore"),
+          metadata,
+        })
+        .run()
+        .pipe(Effect.orDie)
+      wakeCalls.length = 0
+      return yield* Session.Service
+    })
+
+  it.effect("reaches its parent as the user's message, without waking the parent", () =>
+    Effect.gen(function* () {
+      const sessions = yield* family()
+      const prompt = yield* sessions.prompt({ sessionID: childID, text: "Leave Busan out", fromUser: true })
+      expect(prompt.payload.metadata).toEqual({ direct: true })
+
+      const [copy, ...rest] = yield* sessions.inbox(sessionID)
+      expect(rest).toEqual([])
+      expect(copy).toMatchObject({
+        type: "user",
+        payload: { metadata: { source: "subagent-user", childID, title: "Sales survey", text: "Leave Busan out" } },
+      })
+      expect(copy?.type === "user" ? copy.payload.text : "").toContain("Leave Busan out")
+      expect(wakeCalls).toEqual([childID])
+      expect((yield* sessions.get(childID)).agent).toBe(Agent.ID.make("explore"))
+
+      // The same prompt sent again is not said twice.
+      yield* sessions.prompt({ sessionID: childID, id: prompt.id, text: "Leave Busan out", fromUser: true })
+      expect(yield* sessions.inbox(sessionID)).toHaveLength(1)
+
+      // Taken back before the subagent read it, it was never said.
+      yield* sessions.cancelInbox({ sessionID: childID, inboxID: prompt.id })
+      expect(yield* sessions.inbox(sessionID)).toEqual([])
+    }),
+  )
+
+  it.effect("says nothing for a model's prompt, a script's child, or a session of its own", () =>
+    Effect.gen(function* () {
+      const sessions = yield* family({ codemodeAgent: { childID, structured: false } })
+      const scripted = yield* sessions.prompt({ sessionID: childID, text: "hello", fromUser: true })
+      expect(scripted.payload.metadata).toBeUndefined()
+      yield* sessions.setMetadata({ sessionID: childID, metadata: {} })
+      yield* sessions.prompt({ sessionID: childID, text: "go on" })
+      expect(yield* sessions.inbox(sessionID)).toEqual([])
+      const own = yield* sessions.prompt({ sessionID, text: "hello", fromUser: true })
+      expect(own.payload.metadata).toBeUndefined()
+      expect(yield* sessions.inbox(sessionID)).toHaveLength(1)
+    }),
+  )
+
+  it.effect("passes the reason for a declined request on to the parent", () =>
+    Effect.gen(function* () {
+      const sessions = yield* family()
+      yield* sessions.relayDecline(childID, { request: "shell git push", reason: "Commit only" })
+      yield* sessions.relayDecline(sessionID, { request: "shell git push", reason: "Commit only" })
+      const inbox = yield* sessions.inbox(sessionID)
+      expect(inbox).toHaveLength(1)
+      const text = inbox[0]?.type === "user" ? inbox[0].payload.text : ""
+      expect(text).toContain("shell git push")
+      expect(text).toContain("Commit only")
+      expect(wakeCalls).toEqual([])
+    }),
+  )
+})

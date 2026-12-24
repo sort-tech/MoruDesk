@@ -5,6 +5,7 @@ import { getFilename } from "@opencode/util/path"
 import { uuid } from "@opencode/util/uuid"
 import { FileSelection } from "@/workspaces/files/types"
 import { durableNote, LegacyBrowserNote, NoteComment, QuoteComment, type ContextItem } from "./schema"
+import { readMessageSender } from "./message-sender"
 
 const PromptFileComment = Persistence.struct({
   type: Schema.optional(Schema.Literal("file")),
@@ -50,6 +51,11 @@ const decodePromptComment = Schema.decodeUnknownOption(
 )
 
 export function readPromptPresentation(metadata: SessionMessageUser["metadata"]) {
+  const sender = readMessageSender(metadata)
+
+  // MoruDesk: lines were added to it for the model; what was said is the prompt.
+  if (sender) return { displayText: sender.text, attachments: [], comments: [] }
+
   return Option.getOrUndefined(
     Option.map(decodePromptPresentation(metadata), (presentation) => ({
       displayText: presentation.displayText,

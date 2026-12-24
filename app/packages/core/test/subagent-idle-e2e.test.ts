@@ -1,7 +1,7 @@
 import { describe, expect } from "bun:test"
 import path from "path"
 import { sql } from "drizzle-orm"
-import { AI, LanguageModel } from "@opencode/ai/effect"
+import { AI, LanguageModel, type LLMRequest } from "@opencode/ai/effect"
 import { OpenAIChat } from "@opencode/ai/internal/protocols"
 import { TestLLM } from "@opencode/ai/testing"
 import { Agent } from "@opencode/core/agent"
@@ -59,7 +59,11 @@ const pluginSupervisor = makeLocationNode({
   layer: Layer.effectDiscard(
     Effect.gen(function* () {
       const hooks = yield* PluginHooks.Service
-      yield* registerToolPlugin(SubagentTool.Plugin, {}, (name, callback) => hooks.register("tool", name, callback))
+      yield* registerToolPlugin(
+        SubagentTool.Plugin,
+        { session: { hook: (name, callback) => hooks.register("session", name, callback) } },
+        (name, callback) => hooks.register("tool", name, callback),
+      )
       yield* registerToolPlugin(ShellTool.Plugin)
     }),
   ),
@@ -204,9 +208,9 @@ const snapshotOnAck = (file: string) =>
     ),
   })
 
-type Response = ReturnType<typeof TestLLM.text>
+type Response = TestLLM.Response
 
-const script = (responses: Record<string, ReadonlyArray<Response>>) => {
+const script = (responses: Record<string, ReadonlyArray<ReturnType<typeof TestLLM.text>>>) => {
   const queues = new Map(Object.entries(responses).map(([agent, queue]) => [agent, [...queue]]))
   return (request: { readonly model: { readonly id: string } }) => {
     const next = queues.get(request.model.id)?.shift()
@@ -294,8 +298,13 @@ const prepareLocation = (
         for (const id of ["reviewer", "fallback"]) {
           editor.update(Agent.ID.make(id), (agent) => {
             agent.mode = "subagent"
+            agent.permissions.push({ action: "subagent", resource: "*", effect: "allow" })
           })
         }
+        editor.update(Agent.ID.make("wide"), (agent) => {
+          agent.mode = "subagent"
+          agent.permissions.push({ action: "*", resource: "*", effect: "allow" })
+        })
       }),
     ).pipe(Effect.provide(app.locations.get(location)))
   })
@@ -331,6 +340,41 @@ const harness = Effect.fnUntraced(function* (input?: HarnessInput) {
 
 const outputSessionID = (value: unknown) =>
   Schema.decodeUnknownSync(Schema.Struct({ sessionID: Session.ID }))(value).sessionID
+
+type Task = Response | ((release: Deferred.Deferred<void>) => Response)
+
+/** Answers each subagent by the "task-…" its prompt names first, so any number can run in any order. */
+const tasks = (steps: Record<string, ReadonlyArray<Task>>) => {
+  const queues = new Map(Object.entries(steps).map(([name, queue]) => [name, [...queue]]))
+  const release = Object.fromEntries(Object.keys(steps).map((name) => [name, Deferred.makeUnsafe<void>()]))
+  const started: string[] = []
+  const serve = (request: LLMRequest): Response => {
+    if (request.model.id === "build") return TestLLM.text("parent ack", "parent")
+    const name = JSON.stringify(request.messages).match(/task-\w+/)?.[0] ?? "unknown"
+    started.push(name)
+    const next = queues.get(name)?.shift()
+    if (!next) return TestLLM.text(`unexpected ${name}`, "unexpected")
+    return typeof next === "function" ? next(release[name]!) : next
+  }
+  return {
+    serve,
+    started,
+    release: (name: string) => Deferred.succeed(release[name]!, undefined),
+    /** Tasks the model has been asked about so far, once `count` requests came in and nothing else follows. */
+    settled: (count: number) =>
+      Effect.sync(() => started.length).pipe(
+        Effect.repeat({ until: (length) => length >= count, times: 500, schedule: Schedule.spaced(20) }),
+        Effect.andThen(Effect.sleep(150)),
+        Effect.map(() => [...started]),
+      ),
+  }
+}
+
+const when = (response: ReturnType<typeof TestLLM.text>) => (release: Deferred.Deferred<void>) =>
+  Stream.unwrap(Deferred.await(release).pipe(Effect.as(Stream.fromIterable(response))))
+
+const nested = (id: string, prompt: string, agent = "fallback") =>
+  TestLLM.toolCall(id, SubagentTool.name, { agent, description: prompt, prompt })
 
 const deliveredReports = (app: { readonly sessions: Session.Interface }, sessionID: Session.ID) =>
   app.sessions
@@ -688,12 +732,6 @@ describe("subagent idle reports end to end", () => {
         const launched = yield* h.call("call-child", { description: "child review" })
         const childID = outputSessionID(launched.metadata)
 
-        yield* waitForReports(h, h.parent.id, 1)
-        const firstRoot = (yield* deliveredReports(h, h.parent.id))[0]!
-        expect(firstRoot.text).toContain("child launched grandchild")
-        expect(firstRoot.text).toContain("Background work still running:")
-        expect(firstRoot.text).toMatch(/- (subagent \(fallback, sessionID: ses_|shell \()/)
-
         yield* waitForReports(h, childID, 1)
         const firstChild = (yield* deliveredReports(h, childID))[0]!
         const grandchildID = Schema.decodeUnknownSync(Session.ID)(firstChild.metadata?.childID)
@@ -701,22 +739,24 @@ describe("subagent idle reports end to end", () => {
         expect(firstChild.text).toContain("Background work still running:\n- shell (")
 
         // The child reports the grandchild's still-running shell to the root, attributed to
-        // the grandchild's session rather than skipping a level.
-        yield* waitForReports(h, h.parent.id, 2)
-        const secondRoot = (yield* deliveredReports(h, h.parent.id))[1]!
-        expect(secondRoot.text).toContain("child saw first grandchild report")
-        expect(secondRoot.text).toContain("Background work still running:\n- shell (")
-        expect(secondRoot.text).toContain(`in ${grandchildID})`)
+        // the grandchild's session rather than skipping a level. MoruDesk: the child waited for the grandchild, so
+        // what it said before is no report.
+        yield* waitForReports(h, h.parent.id, 1)
+        const firstRoot = (yield* deliveredReports(h, h.parent.id))[0]!
+        expect(firstRoot.text).toContain("child saw first grandchild report")
+        expect(firstRoot.text).toContain("Background work still running:\n- shell (")
+        expect(firstRoot.text).toContain(`in ${grandchildID})`)
 
         yield* Effect.promise(() => Bun.write(release, "go"))
         yield* waitForReports(h, childID, 2)
-        yield* waitForReports(h, h.parent.id, 3)
+        yield* waitForReports(h, h.parent.id, 2)
         const childReports = yield* deliveredReports(h, childID)
         const rootReports = yield* deliveredReports(h, h.parent.id)
         expect(childReports[1]!.text).toContain("grandchild finished")
         expect(childReports[1]!.text).not.toContain("Background work still running:")
         expect(childReports.every((report) => report.metadata?.childID === grandchildID)).toBe(true)
         expect(rootReports.some((report) => report.text.includes("child saw grandchild finish"))).toBe(true)
+        expect(rootReports.some((report) => report.text.includes("child launched grandchild"))).toBe(false)
         expect(rootReports.every((report) => report.metadata?.childID === childID)).toBe(true)
         // A grandchild's shell is named in the child's background list, but the grandchild
         // never sends its own `<background-result kind="subagent">` report to the root.
@@ -765,6 +805,43 @@ describe("subagent idle reports end to end", () => {
       }),
     )
   }
+
+  e2e.live(
+    "MoruDesk: the user talks to a finished subagent, and the parent reads it on its next turn",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        yield* h.llm.serve(
+          script({
+            reviewer: [TestLLM.text("survey done", "turn-1"), TestLLM.text("without Busan", "turn-2")],
+            build: [TestLLM.text("parent ack", "parent-1"), TestLLM.text("parent uses it", "parent-2")],
+          }),
+        )
+        const parentRequests = h.llm
+          .requests()
+          .pipe(Effect.map((requests) => requests.filter((request) => request.model.id === "build")))
+        const launched = yield* h.call("call-launch")
+        const childID = outputSessionID(launched.metadata)
+        yield* waitForReports(h, h.parent.id, 1)
+        yield* h.sessions.wait(h.parent.id)
+        const before = (yield* parentRequests).length
+
+        yield* h.sessions.prompt({ sessionID: childID, text: "Leave Busan out", fromUser: true })
+        yield* h.sessions.wait(childID)
+        yield* h.sessions.wait(h.parent.id)
+        expect(yield* parentRequests).toHaveLength(before)
+        expect((yield* h.sessions.inbox(h.parent.id)).map((item) => item.type)).toEqual(["user", "synthetic"])
+        expect((yield* h.sessions.get(childID)).agent).toBe(Agent.ID.make("reviewer"))
+
+        yield* h.sessions.prompt({ sessionID: h.parent.id, text: "Go on" })
+        yield* h.sessions.wait(h.parent.id)
+        const read = JSON.stringify((yield* parentRequests).at(-1)?.messages)
+        expect(read.indexOf("Leave Busan out")).toBeGreaterThan(-1)
+        expect(read.indexOf("without Busan")).toBeGreaterThan(read.indexOf("Leave Busan out"))
+        expect(read.indexOf("Go on")).toBeGreaterThan(read.indexOf("without Busan"))
+      }),
+    30_000,
+  )
 
   e2e.live(
     "replays the report committed before a crash without running the child again",
@@ -959,5 +1036,420 @@ describe("subagent idle reports end to end", () => {
       }).pipe(Effect.provide(Logger.layer([logger])))
     },
     30_000,
+  )
+})
+
+// MoruDesk
+describe("many subagents of one conversation", () => {
+  const launch = Effect.fnUntraced(function* (
+    h: Effect.Success<ReturnType<typeof harness>>,
+    names: ReadonlyArray<string>,
+  ) {
+    return yield* Effect.forEach(names, (name) =>
+      h
+        .call(`call-${name}`, { prompt: name, description: name })
+        .pipe(Effect.map((result) => ({ result, id: outputSessionID(result.metadata) }))),
+    )
+  })
+  const queued = (h: Effect.Success<ReturnType<typeof harness>>) =>
+    h.jobs.backgroundJobs.pipe(
+      Effect.map((jobs) => jobs.flatMap((job) => (job.kind === "subagent" && job.queued ? [job.id] : []))),
+    )
+
+  e2e.live(
+    "three work at once and the rest start in order as they finish",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const names = ["task-a", "task-b", "task-c", "task-d", "task-e"]
+        const plan = tasks(Object.fromEntries(names.map((name) => [name, [when(TestLLM.text(`${name} done`, name))]])))
+        yield* h.llm.serve(plan.serve)
+        const children = yield* launch(h, names)
+        expect((yield* plan.settled(3)).toSorted()).toEqual(["task-a", "task-b", "task-c"])
+        expect(yield* queued(h)).toEqual([children[3]!.id, children[4]!.id])
+        const started = h.jobs.backgroundJobs.pipe(
+          Effect.map((jobs) => jobs.find((job) => job.id === children[3]!.id)!.time.started),
+        )
+        const asked = yield* started
+        expect(children.map((child) => JSON.stringify(child.result).includes("starts by itself"))).toEqual([
+          false,
+          false,
+          false,
+          true,
+          true,
+        ])
+
+        yield* plan.release("task-b")
+        expect((yield* plan.settled(4)).slice(3)).toEqual(["task-d"])
+        expect(yield* queued(h)).toEqual([children[4]!.id])
+        // Its time runs from its turn.
+        expect(yield* started).toBeGreaterThan(asked)
+        yield* plan.release("task-a")
+        expect((yield* plan.settled(5)).slice(4)).toEqual(["task-e"])
+        yield* Effect.forEach(["task-c", "task-d", "task-e"], plan.release)
+        yield* waitForReports(h, h.parent.id, 5)
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "one that asks for permission leaves its place, and talking to a waiting one starts it",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ config: { experimental: { subagent_concurrency: 1 } } })
+        const names = ["task-a", "task-b", "task-c"]
+        const plan = tasks(Object.fromEntries(names.map((name) => [name, [when(TestLLM.text(`${name} done`, name))]])))
+        yield* h.llm.serve(plan.serve)
+        const children = yield* launch(h, names)
+        expect(yield* plan.settled(1)).toEqual(["task-a"])
+        yield* h.sessions.prompt({ sessionID: children[2]!.id, text: "Start now", fromUser: true })
+        expect(yield* plan.settled(2)).toEqual(["task-a", "task-c"])
+        expect(yield* queued(h)).toEqual([children[1]!.id])
+
+        yield* plan.release("task-c")
+        yield* waitForReports(h, h.parent.id, 1)
+        expect(yield* plan.settled(2)).toEqual(["task-a", "task-c"])
+        yield* Context.get(h.context, Bus.Service).publish(Permission.Event.Asked, {
+          id: Permission.ID.create(),
+          sessionID: children[0]!.id,
+          action: "shell",
+          resources: ["ls"],
+        })
+        expect(yield* plan.settled(3)).toEqual(["task-a", "task-c", "task-b"])
+        yield* Effect.forEach(["task-a", "task-b"], plan.release)
+        yield* waitForReports(h, h.parent.id, 3)
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "refuses more than twenty",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ config: { experimental: { subagent_concurrency: 1 } } })
+        const names = Array.from({ length: 20 }, (_, index) => `task-n${index}`)
+        const plan = tasks(Object.fromEntries(names.map((name) => [name, [when(TestLLM.text(`${name} done`, name))]])))
+        yield* h.llm.serve(plan.serve)
+        yield* launch(h, names)
+        expect(yield* h.call("call-more")).toMatchObject({
+          status: "error",
+          error: { message: expect.stringContaining("already work or wait") },
+        })
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "three that each wait for one of their own all finish, and report once with the whole answer",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const names = ["task-a", "task-b", "task-c"]
+        const plan = tasks(
+          Object.fromEntries(
+            names.flatMap((name) => [
+              [
+                name,
+                [
+                  nested(`call-below-${name}`, `task-below_${name.slice(-1)}`),
+                  TestLLM.text(`${name} waits`, `${name}-1`),
+                  TestLLM.text(`${name} whole answer`, `${name}-2`),
+                ],
+              ],
+              [`task-below_${name.slice(-1)}`, [when(TestLLM.text("part", `below-${name}`))]],
+            ]),
+          ),
+        )
+        yield* h.llm.serve(plan.serve)
+        const children = yield* launch(h, names)
+        yield* plan.settled(9)
+        expect(yield* deliveredReports(h, h.parent.id)).toEqual([])
+        expect((yield* h.jobs.backgroundJobs).filter((job) => job.status === "running")).toHaveLength(6)
+        yield* Effect.forEach(names, (name) => plan.release(`task-below_${name.slice(-1)}`))
+        yield* waitForReports(h, h.parent.id, 3)
+        const reports = yield* deliveredReports(h, h.parent.id)
+        expect(reports).toHaveLength(3)
+        expect(reports.every((report) => report.text.includes("whole answer"))).toBe(true)
+        expect(new Set(reports.map((report) => report.metadata?.childID))).toEqual(
+          new Set(children.map((child) => child.id)),
+        )
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "a subagent is woken once for several of its own",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [
+            nested("call-x", "task-x"),
+            nested("call-y", "task-y"),
+            TestLLM.text("waits", "a-1"),
+            TestLLM.text("whole answer", "a-2"),
+          ],
+          "task-x": [when(TestLLM.text("x done", "x"))],
+          "task-y": [when(TestLLM.text("y done", "y"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        yield* plan.release("task-x")
+        expect(yield* plan.settled(5)).toHaveLength(5)
+        yield* plan.release("task-y")
+        yield* waitForReports(h, h.parent.id, 1)
+        expect(yield* plan.settled(6)).toHaveLength(6)
+        expect(yield* deliveredReports(h, child!.id)).toHaveLength(2)
+        expect((yield* deliveredReports(h, h.parent.id)).map((report) => report.text)).toEqual([
+          expect.stringContaining("whole answer"),
+        ])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "stopping one stops what it started, and its parent hears of it once",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness({ config: { experimental: { subagent_concurrency: 2 } } })
+        const plan = tasks({
+          "task-a": [nested("call-x", "task-x"), nested("call-y", "task-y"), TestLLM.text("waits", "a-1")],
+          "task-x": [when(TestLLM.text("x done", "x"))],
+          "task-y": [when(TestLLM.text("y done", "y"))],
+          "task-z": [when(TestLLM.text("z done", "z"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        const [waiting] = yield* launch(h, ["task-z"])
+        expect(yield* queued(h)).toEqual([waiting!.id])
+
+        // One that waits for its turn has no execution to stop.
+        yield* h.sessions.interrupt(waiting!.id, { byUser: true })
+        yield* waitForReports(h, h.parent.id, 1)
+        yield* h.sessions.interrupt(child!.id, { byUser: true })
+        yield* waitForReports(h, h.parent.id, 2)
+        yield* Effect.forEach(["task-x", "task-y", "task-z"], plan.release)
+        expect(yield* plan.settled(5)).toHaveLength(5)
+        expect((yield* deliveredReports(h, h.parent.id)).map((report) => report.metadata)).toMatchObject([
+          { childID: waiting!.id, state: "cancelled" },
+          { childID: child!.id, state: "cancelled" },
+        ])
+        expect(
+          (yield* deliveredReports(h, h.parent.id)).every((report) => !report.text.includes("still running")),
+        ).toBe(true)
+        expect(yield* deliveredReports(h, child!.id)).toEqual([])
+        expect(yield* h.sessions.active).toEqual(new Set())
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "one that waits for its own ends as interrupted when one above it is stopped",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [nested("call-x", "task-x"), TestLLM.text("waits", "a-1")],
+          "task-x": [nested("call-w", "task-w"), TestLLM.text("waits", "x-1")],
+          "task-w": [when(TestLLM.text("w done", "w"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(5)
+        const [below] = (yield* h.sessions.list({ parentID: child!.id })).data
+        expect(below!.outcome).toBe("succeeded")
+
+        yield* h.sessions.interrupt(child!.id, { byUser: true })
+        yield* waitForReports(h, h.parent.id, 1)
+        expect((yield* h.sessions.get(below!.id)).outcome).toBe("interrupted")
+        expect(yield* deliveredReports(h, child!.id)).toEqual([])
+        expect(yield* deliveredReports(h, h.parent.id)).toHaveLength(1)
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "what the user asked a subagent for does not wake the main conversation, whatever it starts",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [
+            TestLLM.text("first answer", "a-1"),
+            nested("call-x", "task-x"),
+            TestLLM.toolCall("call-shell", ShellTool.name, {
+              command: "sleep 0.3; echo tests passed",
+              background: true,
+            }),
+            TestLLM.text("started both", "a-2"),
+            TestLLM.text("one of two", "a-3"),
+            TestLLM.text("all done", "a-4"),
+          ],
+          "task-x": [TestLLM.text("x done", "x")],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* waitForReports(h, h.parent.id, 1)
+        const parentRequests = h.llm
+          .requests()
+          .pipe(Effect.map((requests) => requests.filter((request) => request.model.id === "build").length))
+        const before = yield* parentRequests
+
+        yield* h.sessions.prompt({ sessionID: child!.id, text: "Run the tests too", fromUser: true })
+        yield* plan.settled(7)
+        yield* Effect.sleep(500)
+        expect(yield* h.sessions.active).toEqual(new Set())
+        expect(yield* parentRequests).toBe(before)
+        expect((yield* h.sessions.inbox(h.parent.id)).map((item) => item.type)).toEqual(["user", "synthetic"])
+        expect(yield* h.jobs.pendingBackground).toEqual([])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "what the user tells the lowest one reaches every session above it",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [nested("call-x", "task-x"), TestLLM.text("waits", "a-1")],
+          "task-x": [when(TestLLM.text("x done", "x"))],
+        })
+        yield* h.llm.serve(plan.serve)
+        const [child] = yield* launch(h, ["task-a"])
+        yield* plan.settled(3)
+        const grandchild = (yield* h.sessions.list({ parentID: child!.id })).data[0]!
+        const prompt = yield* h.sessions.prompt({ sessionID: grandchild.id, text: "Leave Busan out", fromUser: true })
+        const copies = Effect.forEach([child!.id, h.parent.id], (id) =>
+          h.sessions
+            .inbox(id)
+            .pipe(Effect.map((inbox) => inbox.flatMap((item) => (item.type === "user" ? [item.payload.text] : [])))),
+        )
+        const [near, far] = yield* copies
+        expect(near).toEqual([expect.stringContaining("Leave Busan out")])
+        expect(far).toEqual([expect.stringContaining("task-a › task-x")])
+        yield* h.sessions.cancelInbox({ sessionID: grandchild.id, inboxID: prompt.id })
+        expect(yield* copies).toEqual([[], []])
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "only an agent whose rules name it may start its own, down to three layers",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness()
+        const plan = tasks({
+          "task-a": [nested("call-x", "task-x"), TestLLM.text("waits", "a-1"), TestLLM.text("done", "a-2")],
+          "task-x": [nested("call-y", "task-y"), TestLLM.text("waits", "x-1"), TestLLM.text("done", "x-2")],
+          "task-y": [TestLLM.text("done", "y-1")],
+          "task-w": [TestLLM.text("done", "w-1")],
+        })
+        yield* h.llm.serve(plan.serve)
+        yield* launch(h, ["task-a"])
+        yield* h.call("call-w", { agent: "wide", prompt: "task-w", description: "task-w" })
+        yield* waitForReports(h, h.parent.id, 2)
+        const offered = (yield* h.llm.requests()).flatMap((request) => {
+          if (request.model.id === "build") return []
+          const name = JSON.stringify(request.messages).match(/task-\w+/)?.[0]
+          return [[name, request.tools.some((tool) => tool.name === SubagentTool.name)] as const]
+        })
+        expect(Object.fromEntries(offered)).toEqual({
+          "task-a": true,
+          "task-x": true,
+          "task-y": false,
+          "task-w": false,
+        })
+      }),
+    30_000,
+  )
+
+  e2e.live(
+    "a restart goes on with the ones that worked, and keeps the others waiting in order",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* tmpdirScoped()
+        const scope = yield* Scope.make()
+        const base = yield* setup({
+          config: { experimental: { subagent_concurrency: 2 } },
+          database: path.join(dir.path, "queue.sqlite"),
+        })
+        const start = Effect.fnUntraced(function* (scope: Scope.Scope) {
+          const app = yield* boot(scope, { database: base.database, global: base.global, llm: base.llmContext })
+          yield* prepareLocation(app, base.location)
+          return app
+        })
+        const first = yield* start(scope)
+        const registry = yield* Tool.Service.pipe(Effect.provide(first.locations.get(base.location)))
+        const parent = yield* first.sessions.create({ location: base.location })
+        const before = tasks({
+          "task-a": [nested("call-x", "task-x"), TestLLM.text("waits", "a-1")],
+          "task-x": [when(TestLLM.text("never", "x"))],
+          "task-b": [when(TestLLM.text("never", "b"))],
+          "task-c": [when(TestLLM.text("never", "c"))],
+          "task-d": [when(TestLLM.text("never", "d"))],
+        })
+        yield* base.llm.serve(before.serve)
+        const run = (name: string) =>
+          executeTool(registry, {
+            sessionID: parent.id,
+            ...toolIdentity,
+            call: {
+              type: "tool-call",
+              id: `call-${name}`,
+              name: SubagentTool.name,
+              input: { agent: "reviewer", description: name, prompt: name },
+            },
+          }).pipe(Effect.map((result) => outputSessionID(result.metadata)))
+        yield* run("task-a")
+        yield* before.settled(3)
+        const worked = yield* run("task-b")
+        const waited = [yield* run("task-c"), yield* run("task-d")]
+        expect((yield* before.settled(4)).toSorted()).toEqual(["task-a", "task-a", "task-b", "task-x"])
+        yield* Scope.close(scope, Exit.void)
+
+        const second = yield* Scope.make()
+        yield* Effect.addFinalizer(() => Scope.close(second, Exit.void))
+        const app = yield* start(second)
+        const after = tasks({
+          "task-a": [TestLLM.text("whole answer", "a-2")],
+          "task-x": [when(TestLLM.text("x done", "x"))],
+          "task-b": [when(TestLLM.text("b done", "b"))],
+          "task-c": [when(TestLLM.text("c done", "c"))],
+          "task-d": [when(TestLLM.text("d done", "d"))],
+        })
+        yield* base.llm.serve(after.serve)
+        yield* app.restart.resumeSuspendedSessions
+        expect((yield* after.settled(2)).toSorted()).toEqual(["task-b", "task-x"])
+        yield* after.release("task-b")
+        expect((yield* after.settled(3)).slice(2)).toEqual(["task-c"])
+        yield* after.release("task-c")
+        expect((yield* after.settled(4)).slice(3)).toEqual(["task-d"])
+        yield* Effect.forEach(["task-d", "task-x"], after.release)
+        yield* waitForReports(app, parent.id, 4)
+        const reports = yield* deliveredReports(app, parent.id)
+        expect(reports.filter((report) => report.text.includes("whole answer"))).toHaveLength(1)
+        const notices = (sessionID: Session.ID) =>
+          app.sessions
+            .context(sessionID)
+            .pipe(
+              Effect.map(
+                (messages) =>
+                  messages.filter((message) => message.type === "synthetic" && message.metadata?.notice === "restart")
+                    .length,
+              ),
+            )
+        expect(yield* notices(worked)).toBe(1)
+        expect(yield* Effect.forEach(waited, notices)).toEqual([0, 0])
+        expect(yield* app.jobs.pendingBackground).toEqual([])
+      }),
+    40_000,
   )
 })

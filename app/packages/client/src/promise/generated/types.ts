@@ -1102,6 +1102,7 @@ export type JobSubagent = {
   childSessionID: SessionID
   agent: string
   description: string
+  queued?: boolean
 }
 
 export type JobImage = {
@@ -3034,6 +3035,7 @@ export type ConfigEntry =
             | boolean
             | { model?: ConfigModelShort | { providerID: string; model: string; variant?: string } }
           subagent_depth?: number
+          subagent_concurrency?: number
           location_idle_timeout?: string | false
           machine_relays?: Array<string> | false
           policies?: Array<{

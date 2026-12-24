@@ -20,6 +20,8 @@ import { createMemoryUndo } from "@/session/timeline/memory-undo"
 import { createTurnDiffCache } from "@/session/timeline/turn-diffs"
 import { SessionReferenceMenu, type SessionReferenceMenuTarget } from "@/session/session-reference-menu"
 import { useSettings } from "@/settings/model"
+import { subagentStatusKey, subagentWorking } from "@/session/subagent-status"
+import { useSubagentStatus } from "@/session/use-subagent-status"
 import {
   INITIAL_SESSION_UI_NAVIGATE_STATE,
   transitionSessionUINavigate,
@@ -258,6 +260,17 @@ export function SessionUIProvider(
     }
   })
 
+  const subagentStatus = useSubagentStatus()
+
+  // MoruDesk: what a subagent's card says besides that it works or has finished.
+  const subagentNote = (id: string) => {
+    const status = subagentStatus(id)
+
+    return status && status !== "running" && status !== "succeeded" && status !== "failed" && status !== "interrupted"
+      ? language.t(subagentStatusKey(status))
+      : undefined
+  }
+
   const sessionUIData = createMemo(() => ({
     provider: providers.ready()
       ? { all: providers.all(), default: providers.default(), connected: providers.connected().map((item) => item.id) }
@@ -268,7 +281,7 @@ export function SessionUIProvider(
         .list()
         .map((session) => [
           session.id,
-          data.session.status(session.id) === "running" ? ({ type: "busy" } as const) : ({ type: "idle" } as const),
+          subagentWorking(subagentStatus(session.id)) ? ({ type: "busy" } as const) : ({ type: "idle" } as const),
         ]),
     ),
     session_diff: {},
@@ -282,6 +295,7 @@ export function SessionUIProvider(
         sessionID={params.id}
         agents={settings.visibility.customAgents()}
         flags={data.location.flags.list({ directory: directory() })}
+        subagentNote={subagentNote}
         shellRunning={(id) => !!data.shell.get(id)}
         shellOutput={(input) => serverSDK.api.shell.output(input)}
         readMedia={(uri, mime, signal) => serverSDK.media.load(uri, mime, signal)}

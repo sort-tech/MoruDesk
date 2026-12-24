@@ -182,6 +182,7 @@ const deliver = (input: {
         id: input.notificationID,
         sessionID: input.sessionID,
         ...message,
+        ...(info.byUser ? { metadata: { ...message.metadata, direct: true } } : {}),
         ...(input.worker ? { resume: false } : {}),
       })
       .pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void))

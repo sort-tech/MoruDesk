@@ -579,6 +579,34 @@ describe("Composer submission", () => {
     expect(calls.filter((call) => call === "accept-send")).toHaveLength(1)
   })
 
+  test("a subagent keeps the agent and model its parent gave it, whatever the composer has selected", async () => {
+    const calls: string[] = []
+    const metadata = Promise.withResolvers<unknown>()
+    const state = createMemoryComposerState({ prompt: "Leave Busan out" }).capture()
+
+    const target = session({
+      calls,
+      prompt: async (value) => metadata.resolve(value.metadata),
+      current: () => undefined,
+    })
+
+    await submitInput({
+      ...active(state, { ...target, subagent: true }),
+      subagent: {
+        selection: () => ({
+          agent: "explore",
+          model: { providerID: "provider-2", modelID: "small" },
+          variant: undefined,
+        }),
+      },
+    }).submit(new Event("submit"))
+
+    expect(await metadata.promise).toMatchObject({ agent: "explore" })
+    expect(calls).toContain("send")
+    expect(calls).not.toContain("switch-agent")
+    expect(calls).not.toContain("switch-model")
+  })
+
   test("an empty submit does not retain a preview", async () => {
     const calls: string[] = []
 

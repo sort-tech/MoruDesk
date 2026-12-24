@@ -335,6 +335,7 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
                 metadata: ctx.payload.metadata,
                 delivery: ctx.payload.delivery,
                 resume: ctx.payload.resume,
+                fromUser: true,
               })
               .pipe(
                 Effect.catchTag("Session.NotFoundError", missingSession),
@@ -681,7 +682,9 @@ export const SessionHandler = HttpApiBuilder.group(Api, "server.session", (handl
         "session.interrupt",
         Effect.fnUntraced(function* (ctx) {
           yield* requireSession(ctx.params.sessionID)
-          return { interrupted: yield* session.interrupt(ctx.params.sessionID, { resume: ctx.query.resume }) }
+          return {
+            interrupted: yield* session.interrupt(ctx.params.sessionID, { resume: ctx.query.resume, byUser: true }),
+          }
         }),
       )
       .handle(

@@ -15,7 +15,7 @@ import {
   terminalPassedDocument,
 } from "@opencode/session-ui/lab"
 import { SessionPreview } from "./lab-model"
-import type { SubagentStatus } from "./composer/subagent-bar"
+import type { SubagentStatus } from "./subagent-status"
 
 const description = "opencode · modular-session-ui"
 

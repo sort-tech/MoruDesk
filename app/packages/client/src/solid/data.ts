@@ -1367,16 +1367,17 @@ export function createData(config: CreateDataInput) {
           if (latestAssistant) latestAssistant.retry = undefined
         })
         if (event.type === "session.execution.interrupted" && event.data.reason === "shutdown") return
+        const outcome =
+          event.type === "session.execution.succeeded"
+            ? "succeeded"
+            : event.type === "session.execution.failed"
+              ? "failed"
+              : "interrupted"
         // Mirror the projected idle marker so turn boundaries match before the next message read.
         message.insert(event.data.sessionID, {
           id: SessionMessage.ID.fromEvent(event.id),
           type: "idle",
-          outcome:
-            event.type === "session.execution.succeeded"
-              ? "succeeded"
-              : event.type === "session.execution.failed"
-                ? "failed"
-                : "interrupted",
+          outcome,
           ...(event.type === "session.execution.failed" ? { error: event.data.error } : {}),
           time: { created: event.created },
         })
@@ -1393,6 +1394,12 @@ export function createData(config: CreateDataInput) {
           sync.invalidate(`session.message:${event.data.sessionID}`)
           refresh(() => result.session.message.sync(event.data.sessionID))
         }
+        // MoruDesk: so it does not read as its previous outcome until the read below returns.
+        if (store.session.info[event.data.sessionID])
+          setStore("session", "info", event.data.sessionID, {
+            outcome,
+            time: { ...store.session.info[event.data.sessionID]!.time, idle: event.created },
+          })
         // An event can overtake the first read; queue a revalidation when that read is still active.
         if (!store.session.info[event.data.sessionID] && !sync.has(`session:${event.data.sessionID}`)) return
         result.session.invalidate(event.data.sessionID)
@@ -2425,7 +2432,9 @@ export function createData(config: CreateDataInput) {
     job: {
       // Running jobs owned by the session or any session below it: a synced tree's listed members, plus jobs whose
       // owner loaded session info places below it.
-      list(sessionID: string) {
+      // MoruDesk: without a session, every running job this client knows of.
+      list(sessionID?: string) {
+        if (sessionID === undefined) return Object.values(store.job)
         const members = store.jobTree[sessionID]
         return Object.values(store.job).filter((job) => members?.[job.id] || jobWithin(job, sessionID))
       },

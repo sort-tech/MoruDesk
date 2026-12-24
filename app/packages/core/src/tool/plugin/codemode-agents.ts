@@ -165,7 +165,8 @@ export const Plugin = {
     ) =>
       Effect.gen(function* () {
         const parent = yield* sessions.get(execution.sessionID)
-        const depth = yield* SubagentDepth.reached(parent, sessions, config)
+        // MoruDesk: a script's agents have no limit on how many run, so they stay one layer deep.
+        const depth = yield* SubagentDepth.reached(parent, sessions, config, 1)
         if (depth !== undefined)
           return yield* fail(
             `agent() cannot start agents this deep (limit ${depth}). Increase "experimental.subagent_depth" to allow nested agents.`,

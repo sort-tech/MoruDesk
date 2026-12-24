@@ -30,6 +30,9 @@ export const make = (sessions: Session.Interface, jobs: Job.Interface) => {
           const knownChildren = yield* sessions.list({ parentID: sessionID, limit: 1000 }).pipe(Effect.orDie)
           for (const item of knownChildren.data) CodeModeAgents.markStopping(item.id)
           yield* Effect.gen(function* () {
+            // MoruDesk: one that waits for its turn, or for its own subagents, only has its job to end it. Cancelled
+            // first, it would keep the outcome of its last turn, as if it had finished.
+            if (!(yield* sessions.active).has(sessionID)) yield* sessions.interrupt(sessionID)
             yield* jobs.cancelSession(sessionID, { quiet: true })
             yield* sessions.interrupt(sessionID)
             yield* sessions.wait(sessionID).pipe(Effect.catchTag("Session.NotFoundError", () => Effect.void))
@@ -55,5 +58,38 @@ export const make = (sessions: Session.Interface, jobs: Job.Interface) => {
       }).pipe(Effect.ensuring(Effect.sync(() => CodeModeAgents.unmarkStopping(sessionID))))
     })
 
-  return { cancelPendingInbox, stopTree }
+  /**
+   * MoruDesk: stops everything a subagent started, with `self` stopping the subagent itself. Nothing below reports, so
+   * nothing wakes it again.
+   */
+  const stopBelow = <A>(sessionID: SessionSchema.ID, self: Effect.Effect<A>) =>
+    Effect.gen(function* () {
+      const children = sessions.list({ parentID: sessionID, limit: 1000 }).pipe(
+        Effect.orDie,
+        Effect.map((page) => page.data),
+      )
+      const marked = yield* children
+      for (const child of marked) CodeModeAgents.markStopping(child.id)
+      return yield* Effect.gen(function* () {
+        const owned = (yield* jobs.backgroundJobs).filter(
+          (job) => job.sessionID === sessionID && job.status === "running" && job.kind !== "subagent",
+        )
+        yield* Effect.forEach(owned, (job) => jobs.cancel(job.id, { quiet: true }), { discard: true })
+        const result = yield* self
+        // Listed again: it may have started one until it stopped.
+        yield* Effect.forEach(yield* children, (child) => stopTree(child.id), {
+          concurrency: "unbounded",
+          discard: true,
+        })
+        return result
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            for (const child of marked) CodeModeAgents.unmarkStopping(child.id)
+          }),
+        ),
+      )
+    })
+
+  return { cancelPendingInbox, stopTree, stopBelow }
 }

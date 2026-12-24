@@ -20769,6 +20769,11 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "subagent_concurrency": {
+                "type": "integer",
+                "maximum": 9007199254740991,
+                "exclusiveMinimum": 0
+              },
               "location_idle_timeout": {
                 "anyOf": [
                   {
@@ -21183,6 +21188,42 @@
                 "additionalProperties": false
               }
             },
+            "additionalProperties": false
+          },
+          "providerBaseURL": {
+            "type": "object",
+            "properties": {
+              "providerID": {
+                "type": "string"
+              },
+              "baseURL": {
+                "type": "string"
+              }
+            },
+            "required": ["providerID", "baseURL"],
+            "additionalProperties": false
+          },
+          "mcpEnvironment": {
+            "type": "object",
+            "properties": {
+              "server": {
+                "type": "string"
+              },
+              "environment": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "required": ["server", "environment"],
             "additionalProperties": false
           }
         },
@@ -24370,6 +24411,9 @@
           },
           "description": {
             "type": "string"
+          },
+          "queued": {
+            "type": "boolean"
           }
         },
         "required": ["kind", "id", "sessionID", "status", "time", "childSessionID", "agent", "description"],

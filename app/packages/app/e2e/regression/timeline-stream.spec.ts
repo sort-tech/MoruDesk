@@ -1168,19 +1168,38 @@ test.describe("background work", () => {
       sessions: [session(), session({ id: childID, parentID: sessionID, title: "Stale task", agent: "explore" })],
     })
 
-    const capsule = page.locator('[data-slot="session-activity-chip"]')
+    const sidebar = page.locator('[data-slot="vertical-tabs-sidebar"]')
+    const row = sidebar.locator('[data-slot="sidebar-tree-row"]').filter({ hasText: "Stale task" })
+    const panel = page.locator('[data-component="subagent-panel"]')
 
     await expect(
       page.locator('[data-timeline-part-id="call_stale"]').getByText("Stale task", { exact: true }),
     ).toBeVisible()
-    await expect(capsule).toHaveCount(0)
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText("Running")
     await timeline.transport.send(status("busy", 1, childID))
-    await expect(page.getByRole("button", { name: "1 subagent", exact: true })).toBeVisible()
+    await expect(row).toContainText("Running")
+    await expect(panel).toHaveCount(0)
+
+    // A pinned session takes its subagents along to its own section.
+    await sidebar.locator("[data-titlebar-tab-slot]").first().hover()
+    await sidebar.getByRole("button", { name: "More options", exact: true }).first().click()
+    await page.getByRole("menuitem", { name: "Pin", exact: true }).click()
+    await expect(sidebar.locator('[data-slot="sidebar-pinned"] [data-slot="sidebar-tree-row"]')).toContainText(
+      "Running",
+    )
+    await expect(row).toHaveCount(1)
+    await expect(panel).toHaveCount(0)
+
+    // Without the side bar, the list above the composer takes over, folded to one line.
+    await sidebar.getByRole("button", { name: "Toggle sidebar", exact: true }).click()
+    await expect(panel).toContainText("1 running")
+    await expect(panel.getByRole("button", { name: "Stale task", exact: true })).toHaveCount(0)
     await timeline.transport.send(status("idle", 1, childID))
-    await expect(capsule).toHaveCount(0)
+    await expect(panel).toHaveCount(0)
   })
 
-  test("shows the shortcut for a blocking shell and lists background work in the capsule", async ({ page }) => {
+  test("shows the shortcut for a blocking shell and lists background work above the composer", async ({ page }) => {
     const backgroundID = "ses_background_existing"
 
     const timeline = await setupTimeline(page, {
@@ -1269,7 +1288,7 @@ test.describe("background work", () => {
 
     await expect(used).toHaveText(/^Used\s*1\s*Shell$/)
     await expect(used).toHaveAttribute("aria-expanded", "false")
-    const summary = "1 subagent · 1 shell"
+    const summary = "1 shell"
     const list = page.getByRole("menu", { name: summary, exact: true })
     // The open menu hides the rest of the page from the accessibility tree, the capsule included.
     const capsule = page.getByRole("button", { name: summary, exact: true, includeHidden: true })
@@ -1280,7 +1299,7 @@ test.describe("background work", () => {
 
     await capsule.click()
     await expect(list.locator('[data-slot="menu-v2-group-label"]')).toHaveCount(0)
-    await expect(list.locator('[data-slot="menu-v2-separator"]')).toHaveCount(1)
+    await expect(list.locator('[data-slot="menu-v2-separator"]')).toHaveCount(0)
     await expect(list.getByText(summary, { exact: true })).toHaveCount(0)
     await expect(label).toBeVisible()
 
@@ -1307,7 +1326,7 @@ test.describe("background work", () => {
 
         return (
           panel!.y + panel!.height <= anchor!.y &&
-          rows.length === 2 &&
+          rows.length === 1 &&
           rows.every(
             ([left, start, end]) =>
               Math.abs(left - glyph!.x) < 0.5 &&
@@ -1318,8 +1337,7 @@ test.describe("background work", () => {
       })
       .toBe(true)
     await expect(list.getByRole("menuitem")).toHaveText([
-      // The fixture starts every task near the epoch, so each row ends with an hours-long run time.
-      /^Explore\s*Background task\d+h \d{2}m$/,
+      // The fixture starts every task near the epoch, so the row ends with an hours-long run time.
       /^sleep 120\d+h \d{2}m$/,
     ])
     // A shell opens its output in the menu rather than revealing its call in the timeline.
@@ -1332,13 +1350,6 @@ test.describe("background work", () => {
       (request) =>
         request.method() === "POST" && new URL(request.url()).pathname === `/api/session/${backgroundID}/interrupt`,
     )
-
-    const subagent = list.getByRole("menuitem", { name: /Background task/ })
-
-    await subagent.hover()
-    await subagent.getByRole("button", { name: "Interrupt subagent", exact: true }).click()
-    await interrupt
-    await expect(list).toBeVisible()
 
     const kill = await holdRoute(page, /\/api\/shell\/shell_backgrounded(\?|$)/, { method: "DELETE" })
     const shellRow = list.getByRole("menuitem", { name: /sleep 120/ })
@@ -1359,6 +1370,12 @@ test.describe("background work", () => {
     expect(kill.requests).toHaveLength(1)
     await page.keyboard.press("Escape")
     await expect(list).toHaveCount(0)
+
+    const subagent = page.locator(`[data-slot="sidebar-tree-row"][data-session-row$="${backgroundID}"]`)
+
+    await subagent.hover()
+    await subagent.getByRole("button", { name: "Interrupt subagent", exact: true }).click()
+    await interrupt
     await expect(backgroundCard.locator('[data-component="session-progress-indicator-v2"]')).toBeVisible()
     await used.click()
     await expect(
@@ -1465,8 +1482,7 @@ test.describe("background work", () => {
 
     const header = page.locator("[data-session-title]")
 
-    await page.getByRole("button", { name: "1 subagent", exact: true }).click()
-    await page.getByRole("menuitem", { name: /Only running task/ }).click()
+    await page.locator('[data-slot="sidebar-tree-row"]').getByText("Only running task", { exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/session/${childID}$`))
     await expect(header.getByRole("heading")).toHaveText("Only running task")
 

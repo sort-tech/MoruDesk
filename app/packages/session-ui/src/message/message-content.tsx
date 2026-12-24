@@ -268,6 +268,8 @@ export function CurrentUserMessageDisplay(props: {
   comments?: SessionUserComment[]
   references?: SessionUserAttachmentReference[]
   voice?: boolean
+  /** MoruDesk: who sent it, or to whom it was said, when that is not plain. */
+  sender?: string
   run?: UserRun
   /** The newest delivered prompt, whose revert undoes the last turn. */
   latest?: boolean
@@ -309,7 +311,7 @@ export function CurrentUserMessageDisplay(props: {
   const comments = createMemo(() => props.comments ?? [])
   // Quotes give a message without text a bubble of its own.
   const bubble = createMemo(() => !!props.text || comments().length > 0)
-  const copyText = () => (props.voice ? props.text : props.message.text)
+  const copyText = () => (props.voice || props.sender ? props.text : props.message.text)
 
   // Mobile shows the current agent and model in the composer and switch notices, so repeating them per message is noise.
   const mobile = createMediaQuery("(max-width: 767px)")
@@ -636,6 +638,9 @@ export function CurrentUserMessageDisplay(props: {
       }}
       data-timeline-part-id={props.text ? `${props.message.id}:text:0` : undefined}
     >
+      <Show when={props.sender}>
+        <div data-slot="user-message-sender">{props.sender}</div>
+      </Show>
       {renderAttachments()}
       <Show when={bubble()}>
         <div data-slot="user-message-body" data-voice={props.voice ? "true" : undefined}>

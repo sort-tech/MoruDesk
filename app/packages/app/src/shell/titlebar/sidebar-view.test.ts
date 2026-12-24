@@ -8,6 +8,7 @@ function row(overrides: Partial<SidebarRow> & { key: string }): SidebarRow {
     open: true,
     active: false,
     parentKey: undefined,
+    keep: false,
     status: "idle",
     updated: 0,
     created: 0,
@@ -23,6 +24,8 @@ function state(overrides: Partial<SidebarViewState> = {}): SidebarViewState {
     show: { recent: true, subagents: true, serverLabels: false },
     filters: { status: [], server: [], project: [] },
     collapsed: {},
+    unfolded: {},
+    full: {},
     ...overrides,
   }
 }
@@ -98,17 +101,18 @@ describe("sidebarView", () => {
     const rows = [
       row({ key: "parent", order: 1, projectID: "p1" }),
       row({ key: "other", order: 0, projectID: "p2" }),
-      row({ key: "sub-old", open: false, parentKey: "parent", projectID: "p2", updated: 1 }),
-      row({ key: "sub-new", open: false, parentKey: "parent", projectID: undefined, updated: 5 }),
+      row({ key: "sub-old", open: false, parentKey: "parent", projectID: "p2", created: 1, updated: 9 }),
+      row({ key: "sub-new", open: false, parentKey: "parent", projectID: undefined, created: 5 }),
       row({ key: "grandchild", open: false, parentKey: "sub-old", updated: 0 }),
       row({ key: "orphan", open: false, parentKey: "missing" }),
       row({ key: "orphan-child", open: false, parentKey: "orphan" }),
     ]
 
-    const groups = sidebarView(rows, state({ grouping: "project" })).groups
+    const unfolded = { parent: true, "sub-old": true }
+    const groups = sidebarView(rows, state({ grouping: "project", unfolded })).groups
     expect(groups.map((group) => [group.key, group.open, group.rows.map((item) => item.key)])).toEqual([
       ["project:p2", 1, ["other"]],
-      ["project:p1", 1, ["parent", "sub-new", "sub-old", "grandchild"]],
+      ["project:p1", 1, ["parent", "sub-old", "grandchild", "sub-new"]],
     ])
   })
 
@@ -145,7 +149,70 @@ describe("sidebarView", () => {
 
     const hidden = { recent: true, subagents: false, serverLabels: false }
     expect(keys(rows, state({ show: hidden }))).toEqual(["parent"])
-    expect(keys(rows, state({ show: { ...hidden, subagents: true } }))).toEqual(["parent", "sub"])
+    expect(keys(rows, state({ unfolded: { parent: true }, show: { ...hidden, subagents: true } }))).toEqual([
+      "parent",
+      "sub",
+    ])
+  })
+
+  const family = (count: number, keep: number[] = []) => [
+    row({ key: "main" }),
+    ...Array.from({ length: count }, (_, index) =>
+      row({ key: `sub-${index}`, open: false, parentKey: "main", created: index, keep: keep.includes(index) }),
+    ),
+  ]
+
+  test("folds a session's subagents until it is unfolded, at every depth", () => {
+    const rows = [...family(1), row({ key: "deep", open: false, parentKey: "sub-0" })]
+    const folded = sidebarView(rows, state())
+    expect(keys(rows, state())).toEqual(["main"])
+    expect([...folded.trees]).toEqual([["main", { unfolded: false }]])
+
+    const unfolded = sidebarView(rows, state({ unfolded: { main: true } }))
+    expect(keys(rows, state({ unfolded: { main: true } }))).toEqual(["main", "sub-0"])
+    expect([...unfolded.trees]).toEqual([
+      ["main", { unfolded: true }],
+      ["sub-0", { unfolded: false }],
+    ])
+    expect(keys(rows, state({ unfolded: { main: true, "sub-0": true } }))).toEqual(["main", "sub-0", "deep"])
+  })
+
+  test("lists the newest subagents, with every one that must show in its own place, until View all", () => {
+    const unfolded = { main: true }
+    const view = sidebarView(family(8, [0]), state({ unfolded }))
+    expect(view.groups[0]?.rows.map((item) => item.key)).toEqual(["main", "sub-0", "sub-4", "sub-5", "sub-6", "sub-7"])
+    expect([...view.more]).toEqual([["sub-7", [{ parentKey: "main", count: 8, depth: 1 }]]])
+
+    const every = Array.from({ length: 8 }, (_, index) => index)
+    expect(keys(family(8, every), state({ unfolded }))).toHaveLength(9)
+    expect(keys(family(8), state({ unfolded, full: { main: true } }))).toHaveLength(9)
+    expect(sidebarView(family(5), state({ unfolded })).more.size).toBe(0)
+  })
+
+  test("puts View all after the last row below a session, its subagents' own included", () => {
+    const rows = [...family(6), row({ key: "deep", open: false, parentKey: "sub-5" })]
+    const view = sidebarView(rows, state({ unfolded: { main: true, "sub-5": true } }))
+    expect([...view.more.keys()]).toEqual(["deep"])
+  })
+
+  test("sessions made at the same moment keep the order they were made in, newer IDs sorting first", () => {
+    const rows = [
+      row({ key: "main" }),
+      row({ key: "a-second", open: false, parentKey: "main" }),
+      row({ key: "b-first", open: false, parentKey: "main" }),
+    ]
+
+    expect(keys(rows, state({ unfolded: { main: true } }))).toEqual(["main", "b-first", "a-second"])
+  })
+
+  test("sessions that name each other as parents are left out", () => {
+    const rows = [
+      row({ key: "main" }),
+      row({ key: "a", open: false, parentKey: "b" }),
+      row({ key: "b", open: false, parentKey: "a" }),
+    ]
+
+    expect(keys(rows, state({ unfolded: { a: true, b: true } }))).toEqual(["main"])
   })
 
   test("collapsed groups hide their open keys but keep the active row", () => {

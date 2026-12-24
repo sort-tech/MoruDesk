@@ -31,6 +31,7 @@ export function SessionUserMessage(props: {
   comments?: SessionUserComment[]
   references?: SessionUserAttachmentReference[]
   voice?: boolean
+  sender?: string
   historicalAgent: string
   historicalModel: SessionMessageAssistant["model"]
   actions?: SessionUserActions
@@ -52,6 +53,7 @@ export function SessionUserMessage(props: {
       comments={props.comments}
       references={props.references}
       voice={props.voice}
+      sender={props.sender}
       agent={props.historicalAgent}
       model={props.historicalModel}
       actions={props.actions}

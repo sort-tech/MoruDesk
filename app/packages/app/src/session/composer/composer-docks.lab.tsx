@@ -150,7 +150,7 @@ function ComposerDocksPreview(props: DockArgs) {
     onResponseSubmit: () => queueMicrotask(() => setState("question", false)),
     setDockRef() {},
     child: () => state.subagent,
-    showComposer: () => !blocked() || state.subagent,
+    composer: () => !blocked(),
   } satisfies SessionComposerRegionViewController
 
   const queue: SessionQueueView = {

@@ -20,6 +20,8 @@ export function SessionPermissionCard(props: {
   responding: boolean
   /** The composer is on screen, so the user can also type the answer there. */
   answerable: boolean
+  /** The subagent that asks, when it is not the session on screen. */
+  requester?: { title: string; open: () => void }
   onDecide: (response: "once" | "always" | "reject") => void
 }) {
   const language = useLanguage()
@@ -104,6 +106,17 @@ export function SessionPermissionCard(props: {
         }
       >
         <div data-slot="permission-details">
+          <Show when={props.requester}>
+            {(requester) => (
+              <div data-slot="permission-requester">
+                <span>{language.t("multicode.permission.requester", { title: requester().title })}</span>
+                <Button variant="ghost" size="small" onClick={() => requester().open()}>
+                  {language.t("multicode.permission.open")}
+                </Button>
+              </div>
+            )}
+          </Show>
+
           <div data-slot="permission-hint">
             {browserAction() || language.t(`multicode.permission.about.${summary().kind}`)}
           </div>

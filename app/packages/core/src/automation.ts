@@ -287,7 +287,8 @@ const layer = Layer.effect(
         if (location.project.id !== owner.projectID)
           return yield* new InvalidError({ reason: "The creating session's location is no longer in its project" })
         const config = yield* Config.Service
-        const limit = yield* SubagentDepth.reached(owner, sessions, config)
+        // MoruDesk: an automation runs with nobody watching, so its subagents stay one layer deep.
+        const limit = yield* SubagentDepth.reached(owner, sessions, config, 1)
         if (limit !== undefined) return yield* new InvalidError({ reason: `Subagent depth limit reached (${limit})` })
         const agents = yield* Agent.Service
         const agent = yield* agents.resolve(id)
@@ -707,7 +708,13 @@ const layer = Layer.effect(
               const error = sent.failure
               if (error instanceof InvalidError || error instanceof FileSystem.DirectoryNotFoundError)
                 return yield* error
-              return yield* codeFailed(row, now, { ok: false, output: outcome.output, error: error.message }, event, manual)
+              return yield* codeFailed(
+                row,
+                now,
+                { ok: false, output: outcome.output, error: error.message },
+                event,
+                manual,
+              )
             }
             return
           }

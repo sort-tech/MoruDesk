@@ -4,6 +4,8 @@ import type { SessionRequestModel } from "../requests/model"
 export function createSessionComposerRegionController(input: {
   state: SessionRequestModel
   parentID: Accessor<string | undefined>
+  /** MoruDesk: a script's subagent the script is done with. The server takes no more prompts for it. */
+  closed: Accessor<boolean>
   centered: Accessor<boolean>
   onResponseSubmit: () => void
   openParent: () => void
@@ -21,7 +23,7 @@ export function createSessionComposerRegionController(input: {
     setDockRef: input.setDockRef,
     parentID: input.parentID,
     child: () => !!input.parentID(),
-    showComposer: () => !input.state.blocked() || !!input.parentID(),
+    composer: () => !input.state.blocked() && !input.closed(),
   }
 }
 

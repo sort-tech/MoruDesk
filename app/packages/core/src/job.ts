@@ -24,6 +24,7 @@ import { Database } from "./database/database.js"
 import { JobList } from "./job/list.js"
 import { type Recovery, RecoverySchema } from "./job/recovery.js"
 import { JobTable } from "./job/sql.js"
+import { DrivenByUser } from "./session/driven-by-user.js"
 import { SessionMessage } from "./session/message.js"
 import { SessionInboxTable, SessionTable } from "./session/sql.js"
 import { SessionSchema } from "./session/schema.js"
@@ -81,6 +82,8 @@ export type Info = {
   notificationID?: SessionMessage.ID
   /** Cancelled with `quiet`: the caller reported the cancel itself, so no completion notice follows. */
   quiet?: true
+  /** MoruDesk: the user asked the subagent that owns this work for it. */
+  byUser?: true
 }
 
 type Active = {
@@ -91,6 +94,7 @@ type Active = {
   generation: number
   blockingSessions: Map<SessionSchema.ID, number>
   isBackgrounded: boolean
+  queued: boolean
   settling: boolean
   consumed: boolean
   reported: boolean
@@ -190,6 +194,10 @@ export interface Interface {
     id: string,
   ) => Effect.Effect<{ readonly generation: number; readonly running: boolean } | undefined>
   readonly prepareSubagentReport: (id: string, boundGeneration?: number) => Effect.Effect<SubagentReportState>
+  /** MoruDesk: running subagents a session started, until their reports reach it. */
+  readonly subagentsOf: (sessionID: SessionSchema.ID) => Effect.Effect<readonly string[]>
+  /** MoruDesk: marks a subagent that waits for its turn to start, or no longer waits. */
+  readonly setQueued: (id: string, queued: boolean) => Effect.Effect<void>
   readonly recordSubagentReport: (report: SubagentOutboxReport) => Effect.Effect<void>
   readonly deleteBackgroundRow: (notificationID: SessionMessage.ID) => Effect.Effect<void>
 }
@@ -263,7 +271,8 @@ export const make = Effect.gen(function* () {
   // Clients follow listed jobs through this instead of polling the list.
   const updated = (listed: JobInfo | undefined) =>
     bus && listed ? bus.publish(Event.Updated, { info: listed }).pipe(Effect.asVoid) : Effect.void
-  const listed = (info: Info, recovery: Recovery | undefined) => (recovery ? JobList.item(info, recovery) : undefined)
+  const listed = (info: Info, recovery: Recovery | undefined, queued = false) =>
+    recovery ? JobList.item(info, recovery, queued) : undefined
 
   const consume = (id: string, generation: Scope.Closeable) =>
     SynchronizedRef.update(state.jobs, (jobs) => {
@@ -381,6 +390,9 @@ export const make = Effect.gen(function* () {
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const started_at = yield* Clock.currentTimeMillis
+        const byUser =
+          input.recovery && (input.recovery.byUser ?? (yield* DrivenByUser.read(db, ownerSessionID(input.recovery))))
+        const recovery = input.recovery && (byUser ? { ...input.recovery, byUser } : input.recovery)
         const done = yield* Deferred.make<Info>()
         const backgrounded = yield* Deferred.make<Info>()
         const result = yield* SynchronizedRef.modifyEffect(
@@ -405,6 +417,7 @@ export const make = Effect.gen(function* () {
                 started_at,
                 metadata: input.metadata,
                 ...(notificationID ? { notificationID } : {}),
+                ...(byUser ? { byUser } : {}),
               },
               done,
               backgrounded,
@@ -412,11 +425,12 @@ export const make = Effect.gen(function* () {
               generation: yield* Ref.updateAndGet(state.generations, (generation) => generation + 1),
               blockingSessions: new Map<SessionSchema.ID, number>(),
               isBackgrounded: input.background === true,
+              queued: false,
               settling: false,
               consumed: false,
               reported: false,
               cancelledByCaller: false,
-              recovery: input.recovery,
+              recovery,
               cancel: input.cancel,
             }
             // Background work becomes durable before its run is forked, so no drain can observe
@@ -764,6 +778,33 @@ export const make = Effect.gen(function* () {
     },
   )
 
+  const subagentsOf: Interface["subagentsOf"] = Effect.fn("Job.subagentsOf")(function* (sessionID) {
+    return [...(yield* SynchronizedRef.get(state.jobs)).values()].flatMap((job) =>
+      job.recovery?.kind === "subagent" &&
+      job.recovery.parentSessionID === sessionID &&
+      job.isBackgrounded &&
+      !job.consumed &&
+      (job.info.status === "running" || job.settling)
+        ? [job.info.id]
+        : [],
+    )
+  })
+
+  const setQueued: Interface["setQueued"] = Effect.fn("Job.setQueued")(function* (id, queued) {
+    const now = yield* Clock.currentTimeMillis
+    const changed = yield* SynchronizedRef.modify(
+      state.jobs,
+      (jobs): readonly [JobInfo | undefined, Map<string, Active>] => {
+        const job = jobs.get(id)
+        if (!job || job.info.status !== "running" || job.queued === queued) return [undefined, jobs]
+        // Its time runs from when its turn comes, not from when it was asked for.
+        const info = job.queued ? { ...job.info, started_at: now } : job.info
+        return [listed(info, job.recovery, queued), new Map(jobs).set(id, { ...job, info, queued })]
+      },
+    )
+    yield* updated(changed)
+  })
+
   // Called from inside Bus.publish's BEGIN IMMEDIATE commit callback: pure SQL only, never state.jobs.
   const recordSubagentReport: Interface["recordSubagentReport"] = Effect.fn("Job.recordSubagentReport")(
     function* (report) {
@@ -805,6 +846,8 @@ export const make = Effect.gen(function* () {
     isCancelled,
     currentGeneration,
     prepareSubagentReport,
+    subagentsOf,
+    setQueued,
     recordSubagentReport,
     deleteBackgroundRow,
   })
