@@ -141,6 +141,13 @@ const RESERVE_MIN = 16_000
  * the cache. Single steps grew by up to ~22k tokens at p99 in real sessions.
  */
 const RESERVE_SHARE = 0.15
+/**
+ * MoruDesk: the prompt a small window has room for before `RESERVE_MIN` is given up in full. The instructions and tools
+ * alone take about 15k: on a 32,768 window, common for local models, 16k kept free left so little that every message
+ * compacted. Measured there with files read whole: at 24k a file just read no longer fitted beside the conversation,
+ * was cut in the summary, and was read again and again.
+ */
+const PROMPT_MIN = 20_000
 /** A common window size, assumed for the compaction request when the model's window is unknown. */
 const UNKNOWN_WINDOW = 200_000
 /**
@@ -342,12 +349,12 @@ export const layer = Layer.effect(
       if (trigger.reason !== "manual" && !settings.auto) return { status: "skipped" }
       let wasted = 0
       if (trigger.reason === "auto") {
-        const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+        const ceiling = currentCeiling(context, settings.buffer)
         if (!due(context, ceiling, trigger.estimate)) return { status: "skipped" }
         // The window is a guess, and compacting for it would replace what the user just wrote by a summary. The server
         // gets to say first whether it takes the prompt.
-        if (context.model.assumedWindow && losesPrompt(context, retention(settings, ceiling).prompt))
-          return { status: "skipped" }
+        const { prompt } = retention(settings, calculateCeiling(context.model.limit, settings.buffer))
+        if (context.model.assumedWindow && losesPrompt(context, prompt)) return { status: "skipped" }
         wasted = startsPast(context, ceiling) ? (ineffective.get(context.session.id) ?? 0) + 1 : 0
         if (wasted >= MAX_INEFFECTIVE) {
           // The user may change something before the next message, so that one starts over.
@@ -410,9 +417,13 @@ export const layer = Layer.effect(
       if (!settings.background || !settings.auto) return
       const context = yield* load
       if (context.model.compaction?.type === "native") return
+      // MoruDesk: beside a held summary only the start of a file just read is kept, and on a small window reading it
+      // again fills the window again. Summarizing when it is due covers the whole file.
+      const window = inputWindow(context.model.limit)
+      if (window > 0 && window < PROMPT_MIN + RESERVE_MIN) return
       // An unknown window has an infinite ceiling, which this never reaches. Past the ceiling it still starts: at the
       // end of a turn, the next prompt then swaps it in instead of waiting for a summary.
-      const ceiling = calculateCeiling(context.model.limit, settings.buffer)
+      const ceiling = currentCeiling(context, settings.buffer)
       const estimate = given ?? estimatePrompt(context)
       const first = context.messages.find((message) => hasMeasuredPrompt(message, context.model.ref))
       const cycleStart = first?.type === "assistant" && first.tokens ? promptTokens(first.tokens) : 0
@@ -609,7 +620,7 @@ export const layer = Layer.effect(
       // still fit the summary. Below that, the history before the tail is sent instead, as before: unchanged when it fits,
       // which still reuses the cache for that shorter prefix, and as text otherwise. Dropping exchanges to make room
       // for the tail would leave them in neither the summary nor the tail. Where 15% of the window is under
-      // `RESERVE_MIN`, the ceiling equals `summaryRoom`, so automatic compaction always takes this fallback.
+      // `RESERVE_MIN`, the ceiling is no lower than `summaryRoom`, so automatic compaction always takes this fallback.
       const fit =
         trigger.reason === "overflow"
           ? budget
@@ -1125,6 +1136,18 @@ const startsPast = (context: SessionContext.Loaded, ceiling: number) => {
   return first?.type === "assistant" && first.tokens !== undefined && promptTokens(first.tokens) >= ceiling
 }
 
+/**
+ * MoruDesk: the size at which this conversation compacts. One that was past the ceiling right after its last
+ * compaction, as with a long message on a small window, would only come back to where it is, at every message. It may
+ * grow until the reply needs the room.
+ */
+const currentCeiling = (context: SessionContext.Loaded, buffer: Settings["buffer"]) => {
+  const ceiling = calculateCeiling(context.model.limit, buffer)
+  if (!startsPast(context, ceiling)) return ceiling
+  const window = inputWindow(context.model.limit)
+  return Math.max(ceiling, window - Math.min(RESERVE_MIN, Math.floor(window * RESERVE_SHARE)))
+}
+
 const tailLimit = (budget: number) => Math.floor(budget * PRECOMPUTED_TAIL_SHARE)
 
 export const promptTokens = (tokens: { input: number; cache: { read: number; write: number } }) =>
@@ -1324,7 +1347,7 @@ export const estimatePrompt = (context: SessionContext.Loaded): Estimate => {
 /**
  * The largest request the model takes while leaving room for its reply: `RESERVE_SHARE` of the window, or
  * `RESERVE_MIN` when that is more. A summary request that must be shrunk is aimed at the same size. A window too small
- * to give up `RESERVE_MIN` keeps `RESERVE_SHARE`.
+ * to give up `RESERVE_MIN` and still hold `PROMPT_MIN` gives up what is above that, and at least `RESERVE_SHARE`.
  */
 export const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"], buffer: Settings["buffer"]) => {
   // With no window at all, only a provider rejection can limit the request.
@@ -1333,7 +1356,7 @@ export const calculateCeiling = (limit: SessionContext.Loaded["model"]["limit"],
   const tokens = typeof buffer === "string" ? Math.round((window * Number.parseFloat(buffer)) / 100) : buffer
   // A buffer that leaves no room, such as one set for a larger model, is ignored.
   if (tokens !== undefined && tokens < window) return window - tokens
-  return window - Math.max(Math.floor(window * RESERVE_SHARE), window >= 2 * RESERVE_MIN ? RESERVE_MIN : 0)
+  return window - Math.max(Math.floor(window * RESERVE_SHARE), Math.min(RESERVE_MIN, window - PROMPT_MIN))
 }
 
 /**
