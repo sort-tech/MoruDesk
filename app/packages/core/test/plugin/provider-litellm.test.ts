@@ -50,7 +50,7 @@ describe("LiteLLMPlugin", () => {
     )
   })
 
-  test("puts gpt-oss models first so one becomes the default", () => {
+  test("puts gemma4 models first, then gpt-oss, so one becomes the default", () => {
     const ids = chatModels([
       info("exaone3.5-32b", { mode: "chat" }),
       info("solar-open-100b", { mode: "chat" }),
@@ -59,7 +59,16 @@ describe("LiteLLMPlugin", () => {
       info("ygpa-gpt-oss", { mode: "chat" }),
       info("gemma4-31b", { mode: "chat" }),
     ]).map((model) => model.id)
-    expect(ids).toEqual(["gpt-oss-120b", "ygpa-gpt-oss", "exaone3.5-32b", "solar-open-100b", "gemma4-31b"])
+    expect(ids).toEqual(["gemma4-31b", "gpt-oss-120b", "ygpa-gpt-oss", "exaone3.5-32b", "solar-open-100b"])
+  })
+
+  test("prefers gemma4 under any of its names, not older gemma or one that can't use tools", () => {
+    const first = (...names: string[]) => chatModels(["exaone", "gpt-oss", ...names].map((name) => info(name)))[0]?.id
+    for (const name of ["gemma4", "gemma4:31b", "gemma-4-31b-it", "google/gemma_4", "ygpa-gemma", "gemma-27b"])
+      expect(first(name)).toBe(name)
+    for (const name of ["gemma3-27b", "gemma-3n-e4b", "gemma2:9b", "gemma-3", "embeddinggemma"])
+      expect(first(name)).toBe("gpt-oss")
+    expect(chatModels([info("gemma4", { supports_function_calling: false }), info("gpt-oss")])[0]?.id).toBe("gpt-oss")
   })
 
   test("puts the general gateway's (gb-) models before other sites' when names share a gateway", () => {
@@ -69,7 +78,7 @@ describe("LiteLLMPlugin", () => {
       info("gb-qwen3.8", { mode: "chat" }),
       info("gb-gpt-oss", { mode: "chat" }),
     ]).map((model) => model.id)
-    expect(ids).toEqual(["gb-gpt-oss", "sy-gpt-oss", "gb-qwen3.8", "sy-gemma"])
+    expect(ids).toEqual(["sy-gemma", "gb-gpt-oss", "sy-gpt-oss", "gb-qwen3.8"])
     expect(pickMedia([...gateway("sy"), ...gateway("gb")], {})).toEqual({
       LITELLM_IMAGE_MODEL: "gb-image",
       LITELLM_VIDEO_MODEL: "gb-video",
