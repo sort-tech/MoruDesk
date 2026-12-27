@@ -1,5 +1,5 @@
 ---
-description: 영상 생성
+description: 영상 만들기
 ---
 
 <multicode-instructions command="video">
