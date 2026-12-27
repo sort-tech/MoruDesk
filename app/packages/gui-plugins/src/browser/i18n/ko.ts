@@ -180,12 +180,12 @@ export default {
   "signins.failed.format": "쿠키 파일이 아닙니다.",
   "signins.failed.storage": "MoruDesk가 이 컴퓨터에 로그인 정보를 저장할 수 없습니다.",
   "signins.keychain":
-    "{{browser}}의 로그인 정보를 가져오려면 macOS에서 암호를 요청합니다(“security”로 표시됨). ‘항상 허용’이 아니라 ‘허용’을 선택하세요. ‘항상 허용’을 선택하면 모든 앱이 묻지 않고 읽을 수 있습니다.",
+    "{{browser}}의 로그인 정보를 가져올 때 macOS가 암호를 요청합니다(“security”로 표시됨). ‘항상 허용’이 아니라 ‘허용’을 선택하세요. ‘항상 허용’을 선택하면 모든 앱이 묻지 않고 읽을 수 있습니다.",
   "signins.failed.keychain":
     "macOS가 {{browser}}의 로그인 정보에 접근하지 못하게 막았습니다. 다시 시도하고 ‘항상 허용’이 아니라 ‘허용’을 선택하세요.",
-  "signins.unsaved": "종료하면 로그인 정보가 저장되지 않으며 가져오기를 사용할 수 없습니다.",
+  "signins.unsaved": "MoruDesk를 종료하면 로그인 정보가 저장되지 않습니다. 지금은 가져오기를 사용할 수 없습니다.",
   "signins.unsaved.mac":
-    "종료하면 로그인 정보가 저장되지 않으며 가져오기를 사용할 수 없습니다. MoruDesk를 다시 시작하고 macOS가 물으면 허용을 선택하세요.",
+    "MoruDesk를 종료하면 로그인 정보가 저장되지 않습니다. 지금은 가져오기를 사용할 수 없습니다. MoruDesk를 다시 시작하고 macOS가 물으면 허용을 선택하세요.",
   "settings.title": "브라우저",
   "settings.open": "브라우저 설정",
   "settings.unavailable": "브라우저는 데스크톱 앱에서 사용할 수 있습니다.",
@@ -333,7 +333,7 @@ export default {
   "prompt.permission.always": "항상 허용",
   "prompt.permission.session": "MoruDesk를 종료할 때까지 허용",
   "prompt.permission.agent": "에이전트가 이 탭에서 작업 중입니다. 이 답변은 이번 한 번만 적용됩니다.",
-  "prompt.permission.system": "허용하면 macOS가 MoruDesk의 사용을 허용할지 다시 묻습니다.",
+  "prompt.permission.system": "허용하면 macOS가 MoruDesk에 사용을 허용할지 다시 묻습니다.",
   "prompt.system.camera.win32":
     "Windows에서 앱의 카메라 사용을 차단했습니다. 설정 > 개인 정보 및 보안 > 카메라에서 카메라 액세스를 켜세요.",
   "prompt.system.microphone.win32":
@@ -389,17 +389,16 @@ export default {
   "restore.outside": "이 파일은 이제 세션의 워크스페이스 밖에 있습니다. 현재 워크스페이스의 파일을 여세요.",
   "restore.refused": "저장된 이 주소는 이 세션에서 더 이상 허용되지 않습니다.",
   "failed.unreachable.title": "사이트에 연결할 수 없습니다",
-  "failed.unreachable.description":
-    "주소에 오타가 없는지 확인하세요. 주소가 맞다면 사이트가 중단된 상태일 수 있습니다.",
+  "failed.unreachable.description": "주소에 오타가 없는지 확인하세요. 주소가 맞다면 사이트가 중단되었을 수 있습니다.",
   "failed.offline.title": "인터넷에 연결되어 있지 않습니다",
   "failed.offline.description": "인터넷 연결을 확인한 후 새로고침하세요.",
   "failed.slow.title": "사이트 응답 시간이 초과되었습니다",
   "failed.slow.description": "사이트가 혼잡할 수 있습니다. 잠시 기다린 후 새로고침하세요.",
   "failed.insecure.title": "안전하지 않은 연결입니다",
   "failed.insecure.description":
-    "사이트의 보안 인증서를 확인할 수 없어 페이지를 열지 않았습니다. 사용자의 정보를 보호하기 위한 조치입니다.",
-  "failed.redirects.title": "사이트에서 리디렉션한 횟수가 너무 많습니다",
-  "failed.redirects.description": "사이트가 계속 다른 주소로 이동시켰습니다. 나중에 다시 시도하세요.",
+    "사이트의 보안 인증서를 확인할 수 없어 페이지를 열지 않았습니다. 사용자의 정보를 보호하려는 조치입니다.",
+  "failed.redirects.title": "사이트의 리디렉션이 너무 많습니다",
+  "failed.redirects.description": "사이트가 계속 다른 주소로 보냈습니다. 나중에 다시 시도하세요.",
   "failed.blocked.title": "페이지가 차단되었습니다",
   "failed.blocked.description": "MoruDesk 또는 확장 프로그램이 이 페이지를 불러오지 못하게 막았습니다.",
   "failed.crashed.title": "페이지가 작동을 멈췄습니다",
