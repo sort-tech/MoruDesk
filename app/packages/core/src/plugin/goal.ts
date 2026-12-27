@@ -351,7 +351,8 @@ export const Plugin = define({
     yield* ctx.command.transform((editor) => {
       editor.add({
         name: "goal",
-        description: "keep working until an objective is met [pause|resume|clear]",
+        // MoruDesk: in Korean, as the slash list shows it as written.
+        description: "목표를 이룰 때까지 계속 작업 [pause|resume|clear]",
         execute: (input) =>
           Effect.gen(function* () {
             const text = unquote(input.prompt.text.trim())

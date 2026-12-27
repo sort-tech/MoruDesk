@@ -1,5 +1,5 @@
 ---
-description: 이미지 생성
+description: 이미지 만들기
 ---
 
 <multicode-instructions command="image">

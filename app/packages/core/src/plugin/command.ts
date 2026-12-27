@@ -27,8 +27,10 @@ export const Plugin = define({
     )
     loaded.prompts = yield* mcp.prompts()
     yield* ctx.command.transform((editor) => {
+      // MoruDesk: the slash list shows descriptions as written, so `init` is in Korean like MoruDesk's own commands.
+      // `review` stays: config/commands/review.md replaces it.
       for (const [name, description, template] of [
-        ["init", "guided AGENTS.md setup", PROMPT_INITIALIZE],
+        ["init", "프로젝트 안내 파일(AGENTS.md) 만들기·고치기", PROMPT_INITIALIZE],
         ["review", "review changes [commit|branch|pr], defaults to uncommitted", PROMPT_REVIEW],
       ] as const) {
         editor.add({

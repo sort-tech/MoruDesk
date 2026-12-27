@@ -72,7 +72,7 @@ describe("CommandPlugin.Plugin", () => {
 
       expect(yield* command.get("init")).toMatchObject({
         name: "init",
-        description: "guided AGENTS.md setup",
+        description: "프로젝트 안내 파일(AGENTS.md) 만들기·고치기",
       })
       expect(yield* command.get("review")).toMatchObject({
         name: "review",

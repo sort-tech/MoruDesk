@@ -1,6 +1,6 @@
 export default {
   "command.title": "곁가지 질문하기",
-  "command.description": "대화에 추가하지 않고 답변을 한 번 받습니다",
+  "command.description": "대화에 추가하지 않고 답변 한 번 받기",
   "tab.title": "/btw",
   "tab.unread": "새 답변",
   "question.required": "/btw 뒤에 질문을 입력하세요",
