@@ -48,8 +48,8 @@ export default {
   "error.serverExited": "WSL 서버가 시작 후 종료되었습니다(코드={{code}} 신호={{signal}})",
   "error.serverExitedBeforeHealthy":
     "WSL 서버가 정상 상태가 되기 전에 종료되었습니다(코드={{code}} 신호={{signal}}){{output}}",
-  "error.healthTimeout": "{{distro}} 사이드카의 상태 확인이 {{timeout}}ms 후 시간 초과되었습니다",
-  "error.commandTimeout": "{{command}} {{args}} 명령어가 {{timeout}}ms 후 시간 초과되었습니다",
+  "error.healthTimeout": "{{distro}} 사이드카의 상태 확인이 {{timeout}}ms를 초과했습니다",
+  "error.commandTimeout": "{{command}} {{args}} 명령어 실행이 {{timeout}}ms를 초과했습니다",
   "error.failedPort": "포트를 가져오지 못했습니다",
   "menu.remove": "제거",
   "error.busy": "{{distro}} 배포판이 다른 작업을 처리 중입니다. 완료된 후 다시 시도하세요.",
